@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.1-beta.1]
+## [2.0.1-beta.1] - 2026-12-25
 
 First public release. Earlier versions were developed privately.
 

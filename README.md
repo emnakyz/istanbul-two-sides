@@ -201,8 +201,7 @@ The game uses third-party models, characters, textures and skies under their own
 
 ## License
 
-<!-- MIT proposed for the original source; the LICENSE file is added at publication. -->
-Original source code: see [LICENSE](LICENSE). Third-party assets and libraries are **not** covered by it; they keep their own licences, listed under [Asset credits](#asset-credits).
+Original source code: [MIT](LICENSE). The name "Istanbul: Two Sides" and its logo are not licensed for reuse ([NOTICE.md](NOTICE.md)). Third-party assets and libraries are **not** covered by it; they keep their own licences, listed under [Asset credits](#asset-credits).
 
 ## AI-assisted development
 

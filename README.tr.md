@@ -201,8 +201,7 @@ Oyun, kendi lisanslarına tabi üçüncü taraf modeller, karakterler, dokular v
 
 ## Lisans
 
-<!-- MIT proposed for the original source; the LICENSE file is added at publication. -->
-Özgün kaynak kodu için [LICENSE](LICENSE) dosyasına bakın. Üçüncü taraf varlıklar ve kütüphaneler bu lisansın kapsamında **değildir**; [Varlık emekleri](#varlık-emekleri) bölümünde listelenen kendi lisanslarını korurlar.
+Özgün kaynak kodu [MIT](LICENSE) lisanslıdır. "Istanbul: Two Sides" adı ve logosu yeniden kullanım için lisanslanmaz ([NOTICE.md](NOTICE.md)). Üçüncü taraf varlıklar ve kütüphaneler bu lisansın kapsamında **değildir**; [Varlık emekleri](#varlık-emekleri) bölümünde listelenen kendi lisanslarını korurlar.
 
 ## Yapay zekâ destekli geliştirme
 
