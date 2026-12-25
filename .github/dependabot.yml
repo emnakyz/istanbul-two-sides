@@ -9,6 +9,9 @@ updates:
         update-types: [minor, patch]
     # Engine packages are updated by hand: every update needs the browser tests on a real GPU
     ignore:
+      # Major upgrades are planned work, not automatic pull requests
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
       - dependency-name: three
         update-types: [version-update:semver-major, version-update:semver-minor]
       - dependency-name: '@types/three'
