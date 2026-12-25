@@ -34,7 +34,7 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
     "vite": "8.4.6",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   },
   "description": "An open-world 3D browser game set across two continents in Istanbul, built with Three.js, TypeScript and Rapier Physics.",
   "author": "Muhammet Emin Akyüz",
