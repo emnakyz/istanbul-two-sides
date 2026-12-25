@@ -129,7 +129,7 @@ All keys, including photo mode: [docs/CONTROLS.md](docs/CONTROLS.md).
 
 ## Local installation
 
-Needs Node.js `^20.19`, `^22.13` or `>=24`.
+Needs Node.js `^20.19`, `^22.13` or `>=24`. Node 22 is recommended (CI uses it); on Node 20 some lint dependencies print engine warnings.
 
 ```bash
 git clone https://github.com/emnakyz/istanbul-two-sides.git
@@ -173,6 +173,7 @@ npm test                  # 109 unit tests
 npm run assets:validate   # checks shipped models and textures
 npm run check:dist        # after a build: no development tools or unwanted files in dist/
 npm run test:e2e          # browser tests: installed Chrome, real GPU, Windows
+npx playwright install chromium   # once, before the first smoke test: downloads the test browser
 npm run test:smoke        # after a build: starts the release build with software WebGL
 ```
 

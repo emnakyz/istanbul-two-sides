@@ -129,7 +129,7 @@ Fotoğraf modu dahil tüm tuşlar: [docs/CONTROLS.md](docs/CONTROLS.md).
 
 ## Yerel kurulum
 
-Node.js `^20.19`, `^22.13` ya da `>=24` gerekir.
+Node.js `^20.19`, `^22.13` ya da `>=24` gerekir. Node 22 önerilir (CI onu kullanır); Node 20’de bazı lint bağımlılıkları sürüm uyarısı verir.
 
 ```bash
 git clone https://github.com/emnakyz/istanbul-two-sides.git
@@ -173,6 +173,7 @@ npm test                  # 109 birim testi
 npm run assets:validate   # yayımlanan model ve dokuları denetler
 npm run check:dist        # derlemeden sonra: dist/ içinde geliştirme aracı ya da istenmeyen dosya yok
 npm run test:e2e          # tarayıcı testleri: kurulu Chrome, gerçek GPU, Windows
+npx playwright install chromium   # ilk smoke testinden önce bir kez: test tarayıcısını indirir
 npm run test:smoke        # derlemeden sonra: yayın derlemesini yazılım WebGL ile açar
 ```
 
