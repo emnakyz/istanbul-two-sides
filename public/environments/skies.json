@@ -1,0 +1,72 @@
+{
+ "morning": {
+  "hdri": "table_mountain_1_puresky",
+  "sunAzimuth": 40.61,
+  "sunElevation": 12.83,
+  "avgLuminance": 0.205,
+  "peakLuminance": 65797,
+  "sunColor": [
+   1,
+   0.892,
+   0.578
+  ],
+  "horizonColor": "#e8f0f2",
+  "jpgExposure": 2.6522
+ },
+ "noon": {
+  "hdri": "kloofendal_48d_partly_cloudy_puresky",
+  "sunAzimuth": 55.72,
+  "sunElevation": 47.87,
+  "avgLuminance": 0.349,
+  "peakLuminance": 60687,
+  "sunColor": [
+   0.993,
+   1,
+   0.914
+  ],
+  "horizonColor": "#b1b7c7",
+  "jpgExposure": 0.9838
+ },
+ "golden": {
+  "hdri": "kloppenheim_06_puresky",
+  "sunAzimuth": 51.92,
+  "sunElevation": 7.92,
+  "avgLuminance": 0.72,
+  "peakLuminance": 20,
+  "sunColor": [
+   1,
+   0.661,
+   0.351
+  ],
+  "horizonColor": "#c6b8ad",
+  "jpgExposure": 0.5264
+ },
+ "sunset": {
+  "hdri": "belfast_sunset_puresky",
+  "sunAzimuth": 42.58,
+  "sunElevation": 3.9,
+  "avgLuminance": 1.079,
+  "peakLuminance": 25,
+  "sunColor": [
+   1,
+   0.644,
+   0.351
+  ],
+  "horizonColor": "#c7baa5",
+  "jpgExposure": 0.2358
+ },
+ "night": {
+  "hdri": "kloppenheim_02_puresky",
+  "sunAzimuth": 54.32,
+  "sunElevation": 17.05,
+  "avgLuminance": 0.185,
+  "peakLuminance": 36559,
+  "sunColor": [
+   0.799,
+   0.863,
+   1
+  ],
+  "horizonColor": "#454c52",
+  "jpgExposure": 0.1731
+ }
+}

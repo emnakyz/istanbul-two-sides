@@ -1,0 +1,70 @@
+# Performance
+
+Frame rate depends strongly on the graphics card, screen resolution and preset. The figures below are from one computer and are not a guarantee.
+
+## Measurements
+
+Measured 2026-12-25 on a Ryzen 5 5600, RTX 4060 8 GB, 16 GB RAM, Chrome 159 (headless, frame limit and vsync off), High preset (the default), 1920x1080: a 5 s sample at each place after 8 s of simulation, with the test build. One computer, not a guarantee.
+
+| Place | Average FPS | 1% low |
+|---|---|---|
+| Pendik seafront | 136 | 104 |
+| Pendik centre | 119 | 89 |
+| Kadıköy square | 133 | 94 |
+| Üsküdar sahil | 140 | 103 |
+| Bridge | 210 | 150 |
+| Ortaköy | 262 | 123 |
+| Beşiktaş caddesi | 151 | 100 |
+| Karaköy | 150 | 86 |
+| Galata | 141 | 103 |
+| Galata Bridge | 146 | 108 |
+| Eminönü | 88 | 43 |
+| Sultanahmet | 142 | 95 |
+| Galata, night | 140 | 100 |
+| Beşiktaş, rain | 188 | 99 |
+| Kadıköy, night rain | 179 | 97 |
+
+First load on the same computer (release build served locally): about 67 MB transferred and 12 s until playable; about 19 s at a simulated 50 Mbit/s.
+
+## How to measure
+
+`scripts/perf.mjs` drives an installed Chrome with the real GPU, visits a list of places (including night and rain) and records frame times, draw calls, triangles and memory. It needs the test build, because it uses the inspection handle.
+
+```bash
+npx vite build --mode e2e --outDir dist-e2e
+npx vite preview --port 4174 --outDir dist-e2e
+# in a second terminal
+node scripts/perf.mjs yuksek 1920x1080
+```
+
+The result is written to `reports/`. Run nothing else on the graphics card at the same time. The frame limit is switched off, so a normal window shows at most the monitor's refresh rate.
+
+`scripts/soak.mjs [minutes]` runs a longer stability drive against the same server and samples resources.
+
+## In the game
+
+F3 shows frame rate, frame time, draw calls, triangles, memory objects, traffic, pedestrians, chunks, physics bodies and the GPU name.
+
+## Graphics presets
+
+| Preset (in game) | Low (Düşük) | Medium (Orta) | High (Yüksek, default) | Ultra |
+|---|---|---|---|---|
+| Resolution scale | 70 % | 85 % | 100 % | 100 % |
+| Shadow level | 1 | 1 | 2 | 3 |
+| Ambient occlusion, bloom | off | on | on | on |
+| Anti-aliasing | off | SMAA | SMAA | MSAA |
+| Draw distance | 260 m | 420 m | 700 m | 1000 m |
+| Textures | half | full | full | full |
+| Pedestrians / traffic | 8 / 8 | 12 / 11 | 18 / 15 | 22 / 18 |
+
+Each value can be changed separately ("Özel", custom). The optional adaptive setting lowers the resolution, down to 60 %, when the frame rate drops. If the game runs slowly, choose a lower preset and check that hardware acceleration is on in the browser.
+
+## Techniques
+
+- City chunks generated in Web Workers and passed back without copying.
+- One coarse mesh for the parts of the city that are not loaded.
+- One material with texture layers for all buildings; instancing for props.
+- Lower levels of detail for vehicles, trees and boats.
+- Collider creation limited to a few milliseconds per frame.
+- Shaders compiled behind the loading screen.
+- Foot IK and faces only for characters near the player.

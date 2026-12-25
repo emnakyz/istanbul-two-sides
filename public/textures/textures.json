@@ -1,0 +1,86 @@
+{
+ "asphalt": {
+  "metres": 3
+ },
+ "asphalt_patch": {
+  "metres": 3
+ },
+ "paving": {
+  "metres": 1.9
+ },
+ "paving_promenade": {
+  "metres": 1.8
+ },
+ "curb_concrete": {
+  "metres": 1.5
+ },
+ "concrete": {
+  "metres": 2.5
+ },
+ "plaster": {
+  "metres": 2.5
+ },
+ "plaster_dirty": {
+  "metres": 3
+ },
+ "brick": {
+  "metres": 1.4
+ },
+ "roof_tiles": {
+  "metres": 2.9
+ },
+ "stone_blocks": {
+  "metres": 3
+ },
+ "marble": {
+  "metres": 2
+ },
+ "wood_planks": {
+  "metres": 1.5
+ },
+ "metal_painted": {
+  "metres": 1.5
+ },
+ "metal_shutter": {
+  "metres": 2
+ },
+ "grass": {
+  "metres": 1.4
+ },
+ "soil": {
+  "metres": 2
+ },
+ "sand_or_pebbles": {
+  "metres": 2.2
+ },
+ "granite_cobble": {
+  "metres": 1.6
+ },
+ "tiles_ceramic": {
+  "metres": 1.3
+ },
+ "facade_modern_1": {
+  "metres": 24,
+  "floors": 8
+ },
+ "facade_modern_2": {
+  "metres": 18,
+  "emission": true,
+  "floors": 6
+ },
+ "facade_modern_3": {
+  "metres": 48,
+  "emission": true,
+  "floors": 16
+ },
+ "facade_old_1": {
+  "metres": 18,
+  "emission": true,
+  "floors": 6
+ },
+ "facade_old_2": {
+  "metres": 18,
+  "emission": true,
+  "floors": 6
+ }
+}

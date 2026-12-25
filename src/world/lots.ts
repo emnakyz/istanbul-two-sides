@@ -1,0 +1,104 @@
+/** Places building lots along every road edge and validates them against roads, areas and each other. */
+import { Rng } from '../core/rng';
+import { AREAS, CHUNK, CURB, LANDMARKS, areaBox, areaField, coastField, hasChunk, heightAt, playDist, type Style, type V2 } from './plan';
+import { along, offsetPose, type Edge, type RoadNetwork } from './roads';
+
+export type { Style } from './plan';
+export interface Lot {
+  id: number; x: number; z: number; yaw: number; w: number; d: number; floors: number; style: Style; seed: number; shop: boolean;
+  /** Ground-floor level and lowest terrain under the footprint. */
+  y0: number; yMin: number; blindL: boolean; blindR: boolean; roadId: string; region: string;
+}
+export const lotCorners = (l: { x: number; z: number; yaw: number; w: number; d: number }, grow = 0): V2[] => {
+  const c = Math.cos(l.yaw), s = Math.sin(l.yaw), hw = l.w / 2 + grow, hd = l.d / 2 + grow;
+  return ([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]] as const).map(([a, b]) => [l.x + a * c + b * s, l.z - a * s + b * c] as V2);
+};
+/** Separating-axis overlap of two rotated rectangles. */
+export function overlap(a: V2[], b: V2[]): boolean {
+  for (const p of [a, b]) for (let i = 0; i < 2; i++) {
+    const nx = p[i + 1]![1] - p[i]![1], nz = p[i]![0] - p[i + 1]![0];
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const v of a) { const t = v[0] * nx + v[1] * nz; a0 = Math.min(a0, t); a1 = Math.max(a1, t); }
+    for (const v of b) { const t = v[0] * nx + v[1] * nz; b0 = Math.min(b0, t); b1 = Math.max(b1, t); }
+    if (a1 <= b0 || b1 <= a0) return false;
+  }
+  return true;
+}
+const FLOORS: Record<Style, readonly [number, number]> = { old: [4, 6], renovated: [5, 7], modern: [7, 10], commercial: [4, 6], seaside: [2, 3], workshop: [1, 2] };
+
+/** Sides of a road that get buildings: +1 right, -1 left of the point order. */
+export const fronts = (f: string | undefined): (1 | -1)[] => (f === 'none' ? [] : f === 'left' ? [-1] : f === 'right' ? [1] : [1, -1]);
+
+export function placeLots(net: RoadNetwork): Lot[] {
+  let rng = new Rng(34034); const lots: Lot[] = [], grid = new Map<number, Lot[]>(), keep = AREAS.filter((a) => a.keepOut).map((a) => ({ a, b: areaBox(a) }));
+  const near = (x: number, z: number): Lot[] => { const o: Lot[] = [], i = Math.floor(x / 64), j = Math.floor(z / 64); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) o.push(...(grid.get((i + a) * 4096 + j + b) ?? [])); return o; };
+  const room: Record<string, number> = { galata: 7, stadium: 8, barracks: 8, port: 6 }; // open ground around buildings with stairs or a forecourt
+  const solid = LANDMARKS.filter((l) => !l.on).map((l) => lotCorners({ x: l.x, z: l.z, yaw: l.yaw, w: l.foot[0], d: l.foot[1] }, room[l.kind] ?? 1));
+  const free = (c: V2[]): boolean => {
+    // Corners and middles first: they reject most candidates
+    for (const k of [0, 3, 1, 5, 2, 4]) {
+      for (let i = 0; i < 4; i++) {
+        const a = c[i]!, b = c[(i + 1) % 4]!;
+        const x = a[0] + ((b[0] - a[0]) * k) / 6, z = a[1] + ((b[1] - a[1]) * k) / 6;
+        if (coastField(x, z) > -6 || net.fields(x, z)[1] < 0.02) return false;
+        for (const { a: q, b: o } of keep) if (x > o[0] - 1 && x < o[2] + 1 && z > o[1] - 1 && z < o[3] + 1 && areaField(q, x, z) < 0.6) return false;
+      }
+    }
+    return !solid.some((s) => overlap(s, c));
+  };
+  // Rank order: main streets get their fronts first, side streets fill in.
+  // Pendik comes first with one sequence, as in V1; elsewhere every street side has its own, so that a change stays local.
+  const later = (e: Edge): number => (e.road.region === 'pendik' ? 0 : 1);
+  for (const e of [...net.edges].sort((a, b) => later(a) - later(b) || a.road.rank - b.road.rank || a.id - b.id)) for (const side of fronts(e.road.fronts)) {
+    if (later(e)) rng = new Rng(e.id * 2 + (side > 0 ? 1 : 0) + 7100);
+    const r = e.road, mix = r.mix ?? [['old', 1] as const];
+    let s = 1;
+    while (s < e.len - 8) {
+      const total = mix.reduce((n, m) => n + m[1], 0); let pick = rng.next() * total, style: Style = 'old';
+      for (const [st, w] of mix) { pick -= w; if (pick <= 0) { style = st; break; } }
+      const w = style === 'modern' ? rng.range(17, 23) : style === 'commercial' ? rng.range(15, 22) : rng.range(11, 17), d = rng.range(11.5, 14.5);
+      let placed = false;
+      for (const ww of [w, 13, 10.5]) {
+        const p = along(e, s + ww / 2);
+        const setback = style === 'modern' && r.rank === 0 && r.fronts ? 2.4 : r.rank >= 2 ? 0.35 : 0.12;
+        const c = offsetPose(p, side * (e.hw + r.walk + setback + d / 2));
+        const nx = side * p.tz, nz = -side * p.tx; // towards the road
+        const lot: Lot = { id: lots.length, x: c[0], z: c[1], yaw: Math.atan2(nx, nz), w: ww, d, floors: rng.int(...(r.floors ?? FLOORS[style])), style, seed: rng.int(1, 1e9), shop: rng.chance(r.shops ?? 0.3), y0: 0, yMin: 0, blindL: false, blindR: false, roadId: r.id, region: r.region };
+        const cs = lotCorners(lot), slim = lotCorners(lot, -0.35);
+        if (near(c[0], c[1]).some((o) => Math.hypot(o.x - lot.x, o.z - lot.z) < 34 && overlap(slim, lotCorners(o, -0.35))) || !free(cs)) continue;
+        const hs = cs.map((q) => heightAt(q[0], q[1]) + CURB);
+        lot.y0 = Math.max(hs[2]!, hs[3]!) + 0.06; lot.yMin = Math.min(...hs) - 0.6;
+        // A back side higher than the floor level would let the slope poke inside.
+        if (Math.max(hs[0]!, hs[1]!) > lot.y0 + 1.4) lot.y0 = Math.max(hs[0]!, hs[1]!) - 1.2;
+        lots.push(lot); const k = Math.floor(c[0] / 64) * 4096 + Math.floor(c[1] / 64), g = grid.get(k); if (g) g.push(lot); else grid.set(k, [lot]); placed = true;
+        s += ww + (rng.chance(r.rank >= 2 ? 0.3 : 0.16) ? rng.range(2.5, 5) : 0.04);
+        break;
+      }
+      if (!placed) s += 1.5;
+    }
+  }
+  rng = new Rng(90210);
+  for (let gx = -3060; gx < -384; gx += 21) for (let gz = -2040; gz < 200; gz += 21) {
+    if (!hasChunk(Math.floor(gx / CHUNK), Math.floor(gz / CHUNK))) continue; const x = gx + rng.range(-3, 3), z = gz + rng.range(-3, 3), out = playDist(x, z); if (out < 5 || net.fields(x, z)[1] < 7 || coastField(x, z) > -14) continue;
+    const n = net.nearest(x, z), p = along(n.edge, n.s), side = (x - p.x) * -p.tz + (z - p.z) * p.tx > 0 ? 1 : -1, style: Style = rng.pick(['old', 'renovated', 'modern', 'old'] as const), [f0, f1] = FLOORS[style];
+    const lot: Lot = { id: lots.length, x, z, yaw: Math.atan2(side * p.tz, -side * p.tx), w: rng.range(12, 18), d: rng.range(11, 13.5), floors: rng.int(f0, Math.min(8, f1)), style, seed: rng.int(1, 1e9), shop: false, y0: 0, yMin: 0, blindL: false, blindR: false, roadId: n.edge.road.id, region: n.edge.road.region }, cs = lotCorners(lot), slim = lotCorners(lot, 0.6);
+    if (near(x, z).some((o) => Math.hypot(o.x - x, o.z - z) < 34 && overlap(slim, lotCorners(o))) || !free(cs)) continue;
+    const hs = cs.map((q) => heightAt(q[0], q[1]) + CURB); lot.y0 = Math.max(hs[2]!, hs[3]!) + 0.06; lot.yMin = Math.min(...hs) - 0.6; if (Math.max(hs[0]!, hs[1]!) > lot.y0 + 1.4) lot.y0 = Math.max(hs[0]!, hs[1]!) - 1.2;
+    lots.push(lot); const k = Math.floor(x / 64) * 4096 + Math.floor(z / 64), g = grid.get(k); if (g) g.push(lot); else grid.set(k, [lot]);
+  }
+  for (const l of lots) for (const sd of [-1, 1]) {
+    const c = Math.cos(l.yaw), s = Math.sin(l.yaw), a = sd * (l.w / 2 + 1.1);
+    const hit = [-0.3, 0, 0.3].filter((k) => { const b = k * l.d, x = l.x + a * c + b * s, z = l.z - a * s + b * c; return near(x, z).some((o) => o !== l && inside(o, x, z)); }).length >= 2;
+    if (hit) { if (sd < 0) l.blindL = true; else l.blindR = true; }
+  }
+  return lots;
+}
+export function inside(l: { x: number; z: number; yaw: number; w: number; d: number }, x: number, z: number, grow = 0): boolean {
+  const c = Math.cos(l.yaw), s = Math.sin(l.yaw), dx = x - l.x, dz = z - l.z;
+  return Math.abs(dx * c - dz * s) < l.w / 2 + grow && Math.abs(dx * s + dz * c) < l.d / 2 + grow;
+}
+/** Distance to a rotated rectangle (0 inside). */
+export function rectDist(l: { x: number; z: number; yaw: number; w: number; d: number }, x: number, z: number): number {
+  const c = Math.cos(l.yaw), s = Math.sin(l.yaw), dx = x - l.x, dz = z - l.z;
+  return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - l.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - l.d / 2));
+}

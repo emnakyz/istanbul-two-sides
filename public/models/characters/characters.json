@@ -1,0 +1,336 @@
+{
+ "characters": {
+  "hero": {
+   "sex": "m",
+   "height": 1.821,
+   "tris": 7588,
+   "role": "hero",
+   "desc": "dark casual jacket, grey shirt, jeans"
+  },
+  "ped_01": {
+   "sex": "m",
+   "height": 1.822,
+   "tris": 6000,
+   "role": "pedestrian",
+   "desc": "man, knitted sweater"
+  },
+  "ped_02": {
+   "sex": "m",
+   "height": 1.805,
+   "tris": 6000,
+   "role": "pedestrian",
+   "desc": "man, hoodie and jeans"
+  },
+  "ped_03": {
+   "sex": "m",
+   "height": 1.796,
+   "tris": 6000,
+   "role": "pedestrian",
+   "desc": "older man, shirt and chinos"
+  },
+  "ped_04": {
+   "sex": "m",
+   "height": 1.823,
+   "tris": 6000,
+   "role": "pedestrian",
+   "desc": "businessman, navy suit"
+  },
+  "ped_05": {
+   "sex": "m",
+   "height": 1.81,
+   "tris": 6000,
+   "role": "waiter",
+   "desc": "waiter, white shirt and black trousers"
+  },
+  "ped_06": {
+   "sex": "m",
+   "height": 1.831,
+   "tris": 6000,
+   "role": "construction",
+   "desc": "construction worker, helmet and hi-vis vest"
+  },
+  "ped_07": {
+   "sex": "m",
+   "height": 1.816,
+   "tris": 6000,
+   "role": "delivery",
+   "desc": "delivery man, plaid shirt and beanie"
+  },
+  "ped_08": {
+   "sex": "f",
+   "height": 1.736,
+   "tris": 6000,
+   "role": "pedestrian",
+   "desc": "woman, headscarf and long coat"
+  },
+  "ped_09": {
+   "sex": "f",
+   "height": 1.722,
+   "tris": 6000,
+   "role": "pedestrian",
+   "desc": "woman, brown jacket and jeans"
+  },
+  "ped_10": {
+   "sex": "f",
+   "height": 1.744,
+   "tris": 5999,
+   "role": "pedestrian",
+   "desc": "woman, knitted cardigan"
+  },
+  "ped_11": {
+   "sex": "f",
+   "height": 1.73,
+   "tris": 6000,
+   "role": "pedestrian",
+   "desc": "older businesswoman, glasses"
+  },
+  "ped_12": {
+   "sex": "f",
+   "height": 1.75,
+   "tris": 6000,
+   "role": "pedestrian",
+   "desc": "young woman, green top"
+  },
+  "police_01": {
+   "sex": "m",
+   "height": 1.856,
+   "tris": 8298,
+   "role": "police",
+   "desc": "police officer, peaked cap"
+  },
+  "npc_kemal": {
+   "sex": "m",
+   "height": 1.812,
+   "tris": 7836,
+   "role": "mission",
+   "desc": "Kemal, bearded middle-aged man in a vest"
+  },
+  "npc_elif": {
+   "sex": "f",
+   "height": 1.736,
+   "tris": 8288,
+   "role": "mission",
+   "desc": "Elif, young woman in a blazer"
+  }
+ },
+ "clips": {
+  "m": {
+   "walk": {
+    "speed": 1.402,
+    "loop": true,
+    "duration": 1.067
+   },
+   "walk_slow": {
+    "speed": 0.821,
+    "loop": true,
+    "duration": 1.467
+   },
+   "run": {
+    "speed": 3.075,
+    "loop": true,
+    "duration": 0.767
+   },
+   "sprint": {
+    "speed": 5.911,
+    "loop": true,
+    "duration": 0.533
+   },
+   "idle": {
+    "speed": 0,
+    "loop": true,
+    "duration": 10.0
+   },
+   "idle_look": {
+    "speed": 0,
+    "loop": true,
+    "duration": 11.867
+   },
+   "idle_shift": {
+    "speed": 0,
+    "loop": true,
+    "duration": 8.167
+   },
+   "talk": {
+    "speed": 0,
+    "loop": true,
+    "duration": 12.0
+   },
+   "talk_2": {
+    "speed": 0,
+    "loop": true,
+    "duration": 8.2
+   },
+   "listen": {
+    "speed": 0,
+    "loop": true,
+    "duration": 7.467
+   },
+   "phone": {
+    "speed": 0,
+    "loop": true,
+    "duration": 7.867
+   },
+   "sit": {
+    "speed": 0,
+    "loop": true,
+    "duration": 6.667,
+    "hipHeight": 0.592
+   },
+   "turn_left": {
+    "speed": 0,
+    "root": {
+     "ease": "smoothstep",
+     "yaw": 90
+    },
+    "loop": true,
+    "duration": 2.333
+   },
+   "turn_right": {
+    "speed": 0,
+    "root": {
+     "ease": "smoothstep",
+     "yaw": -90
+    },
+    "loop": true,
+    "duration": 2.167
+   },
+   "wave": {
+    "speed": 0,
+    "loop": false,
+    "duration": 2.833
+   },
+   "cheer": {
+    "speed": 0,
+    "loop": false,
+    "duration": 4.2
+   },
+   "interact": {
+    "speed": 0,
+    "contact": 0.55,
+    "loop": false,
+    "duration": 1.7
+   },
+   "jump": {
+    "speed": 0,
+    "takeoff": 0.2,
+    "loop": false,
+    "duration": 0.533
+   },
+   "fall": {
+    "speed": 0,
+    "loop": true,
+    "duration": 1.2
+   },
+   "land": {
+    "speed": 0,
+    "loop": false,
+    "duration": 0.6
+   },
+   "drive": {
+    "speed": 0,
+    "loop": true,
+    "duration": 4.0,
+    "hipHeight": 0.3,
+    "wheel": [
+     0.0,
+     0.73,
+     0.388
+    ]
+   },
+   "enter_car": {
+    "speed": 0,
+    "root": {
+     "ease": "smoothstep",
+     "from": [
+      0.95,
+      -0.05,
+      -90
+     ],
+     "to": [
+      0,
+      0,
+      0
+     ]
+    },
+    "loop": false,
+    "duration": 1.4
+   },
+   "exit_car": {
+    "speed": 0,
+    "root": {
+     "ease": "smoothstep",
+     "from": [
+      0,
+      0,
+      0
+     ],
+     "to": [
+      0.95,
+      0.05,
+      90
+     ]
+    },
+    "loop": false,
+    "duration": 1.4
+   }
+  },
+  "f": {
+   "walk": {
+    "speed": 1.295,
+    "loop": true,
+    "duration": 1.233
+   },
+   "walk_slow": {
+    "speed": 0.887,
+    "loop": true,
+    "duration": 1.5
+   },
+   "run": {
+    "speed": 3.157,
+    "loop": true,
+    "duration": 0.833
+   },
+   "idle": {
+    "speed": 0,
+    "loop": true,
+    "duration": 10.0
+   },
+   "idle_look": {
+    "speed": 0,
+    "loop": true,
+    "duration": 4.467
+   },
+   "idle_shift": {
+    "speed": 0,
+    "loop": true,
+    "duration": 12.567
+   },
+   "talk": {
+    "speed": 0,
+    "loop": true,
+    "duration": 8.4
+   },
+   "talk_2": {
+    "speed": 0,
+    "loop": true,
+    "duration": 10.2
+   },
+   "listen": {
+    "speed": 0,
+    "loop": true,
+    "duration": 6.667
+   },
+   "phone": {
+    "speed": 0,
+    "loop": true,
+    "duration": 10.967
+   },
+   "sit": {
+    "speed": 0,
+    "loop": true,
+    "duration": 6.667,
+    "hipHeight": 0.611
+   }
+  }
+ }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-e2e/
+release/
+reports/
+test-results/
+playwright-report/
+.env
+.env.*
+*.log

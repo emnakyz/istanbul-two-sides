@@ -1,0 +1,113 @@
+/** Entry point: wires the game, the mission director and the interface together. */
+import * as THREE from 'three';
+import { Game, START } from './core/Game';
+import { DEFAULTS, PRESETS, sanitizeSettings, type Settings } from './core/settings';
+import { Sound } from './core/audio';
+import { SHOTS } from './core/cinematic';
+import { clamp } from './core/rng';
+import { asset } from './assets/loader';
+import { Director } from './gameplay/director';
+import type { Store } from './gameplay/save';
+import { MISSIONS } from './gameplay/missions';
+import { UI } from './ui/ui';
+import { CityMap } from './ui/map';
+import { TERRAIN, coastField, regionAt } from './world/plan';
+
+/** Development server and the browser-test build only; a release build drops everything behind it. */
+const DEBUG = import.meta.env.DEV || import.meta.env.MODE === 'e2e';
+// The storage keys keep their first names, so that saved games stay valid
+const SETTINGS_KEY = 'kayip-sehir.ayarlar';
+const readSettings = (): Settings => { try { return sanitizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null')); } catch (e) { console.warn('Ayarlar okunamadı, varsayılanlar kullanılıyor:', e); return structuredClone(DEFAULTS); } };
+
+/** A browser that blocks storage throws on the mere access; the game then keeps its save in memory only. */
+const storage = (): Store => { try { return localStorage; } catch { const m = new Map<string, string>(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }; } };
+
+const game = new Game(document.getElementById('view') as HTMLCanvasElement), sound = new Sound(); game.settings = readSettings(); asset.halfTextures = game.settings.graphics.textures === 1;
+let director!: Director, map!: CityMap, showStats = false, statsT = 0, near: ReturnType<Game['nearCar']> = null, nearT = 0, leaveUnsaved = false;
+
+const play = (): void => { game.state = 'playing'; game.input.enabled = true; ui.setHud(true); ui.show(null); game.input.lock(); sound.unlock(); game.view.canvas.focus(); };
+const halt = (state: 'paused' | 'map' | 'menu'): void => { game.state = state; game.input.enabled = false; game.input.unlock(); };
+const pause = (): void => { if (game.state !== 'playing') return; halt('paused'); ui.show('pause'); };
+const openMap = (): void => { if (game.state === 'playing') halt('map'); const p = game.focusPoint; ui.centreMap(p.x, p.z); ui.show('map'); };
+const PHOTO_HELP = 'WASD: gez · Q E: alçal, yüksel · Fare: bak · Tekerlek: yakınlaştır · Z X: eğ · ← →: saat · Enter: kaydet · H: yazıyı gizle · F8: çık';
+let photoHour = 0, photoHelp = true, shoot = false;
+const openPhoto = (): void => { photoHour = game.hour; photoHelp = true; game.photo.start(game.focusPoint); game.state = 'photo'; ui.setHud(false); ui.photo(PHOTO_HELP); };
+const closePhoto = (): void => { game.hour = photoHour; ui.photo(null); play(); };
+/** Runs right after a frame was drawn, while the canvas still holds it. */
+const savePhoto = (): void => game.view.canvas.toBlob((b) => { if (!b) { ui.photo('Fotoğraf kaydedilemedi'); return; } const a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = `istanbul-two-sides-photo-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); ui.photo('Fotoğraf indirildi'); setTimeout(() => { if (game.state === 'photo') ui.photo(photoHelp ? PHOTO_HELP : null); }, 2000); }, 'image/png');
+let filming = false;
+/** Plays the tour from the menu or from free roam, then puts everything back. */
+async function film(): Promise<void> {
+  if (filming) { filming = false; return; }
+  const from = game.state, p = game.player.pos.clone(), yaw = game.player.yaw, hour = game.hour, rain = game.weather.target; if (from !== 'menu' && from !== 'playing') return;
+  if (from === 'playing' && (game.ride.phase !== 'foot' || game.ferries.aboard || director.run.active || director.talking)) { ui.toast(game.ferries.aboard ? 'Şehir turu vapurdayken açılamaz' : game.ride.phase !== 'foot' ? 'Şehir turu için önce araçtan in' : 'Görev sürerken şehir turu açılamaz', 'bad'); return; }
+  filming = true; game.input.enabled = false; ui.setHud(false); ui.show(null);
+  for (const s of SHOTS) { if (!filming) break; await ui.fade(true); ui.cinema(s.name); game.state = 'cinema'; game.hour = s.hour; game.setWeather(s.rain ?? 0); game.weather.snap(); game.cinema.set(s); await game.world.stream.settle(...s.at); game.cinema.set(s); await ui.fade(false); while (filming && !game.cinema.over) await new Promise((r) => setTimeout(r, 50)); }
+  filming = false; await ui.fade(true); ui.cinema(null); game.hour = hour; game.setWeather(rain); game.weather.snap(); game.cam.snap(); await game.placePlayer(p.x, p.z, yaw, p.y); if (from === 'menu') { halt('menu'); ui.show('menu'); } else play(); await ui.fade(false);
+}
+const back = (): void => { if (ui.back()) return; if (game.state === 'map' || game.state === 'paused') { if (ui.screen !== 'failed') play(); } };
+const saveName = (): string => `istanbul-two-sides-save-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+
+const ui = new UI(document.getElementById('ui')!, {
+  newGame: () => { sound.unlock(); void enter(async () => { await director.apply(null); void director.begin('m1'); }); },
+  load: () => { const s = director.store.load(); if (!s) { ui.show('menu'); ui.notice('Geçerli bir kayıt bulunamadı'); return; } void enter(async () => { await director.apply(s.data); if (s.fromBackup) ui.toast('Son kayıt bozuktu, yedek kayıt açıldı', 'bad'); }); },
+  resume: () => play(), back, openMap, save: () => { director.save(); ui.setHud(true); play(); },
+  toMenu: () => {
+    if (!director.save(true) && !leaveUnsaved) { leaveUnsaved = true; ui.notice('Oyun kaydedilemedi. Kaydı Ayarlar’dan dışa aktarabilir ya da Ana Menü’ye yeniden basıp kaydetmeden çıkabilirsin.'); return; }
+    leaveUnsaved = false; void director.apply(null); halt('menu'); ui.setHud(false); ui.show(null); ui.show('menu'); },
+  retry: () => { play(); void director.retry(); }, quitMission: () => { director.quit(); play(); },
+  settings: (s) => { const old = game.settings; game.settings = sanitizeSettings(s); if (JSON.stringify(old.graphics) !== JSON.stringify(game.settings.graphics)) { game.applyGraphics(); } sound.volume(game.settings.volume); try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(game.settings)); } catch (e) { console.warn('Ayarlar kaydedilemedi:', e); } },
+  settingsNow: () => game.settings, hasSave: () => director.store.load() !== null,
+  exportSave: () => { const d = game.state === 'menu' ? director.store.load()?.data : director.snapshot(); if (!d) { ui.notice('Dışa aktarılacak kayıt yok'); return; } const a = document.createElement('a'), u = URL.createObjectURL(new Blob([director.store.export(d)], { type: 'application/json' })); a.href = u; a.download = saveName(); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); },
+  importSave: (t) => { const d = director.store.import(t); if (!d) { ui.notice('Bu dosya geçerli bir kayıt değil. Mevcut kaydın değişmedi.'); return; } const kept = director.store.write(d); void enter(async () => { await director.apply(d); if (!kept) ui.toast('Kayıt tarayıcıya yazılamadı: sayfa kapanınca kaybolur', 'bad'); }); },
+  waypoint: (x, z) => { const w = director.waypoint; director.setWaypoint(w && Math.hypot(w[0] - x, w[1] - z) < 10 ? null : [clamp(x, TERRAIN.x0, TERRAIN.x1), clamp(z, TERRAIN.z0, TERRAIN.z1)]); },
+  missions: () => MISSIONS.map((m) => ({ m, state: director.run.completed.includes(m.id) ? 'done' : director.run.active === m ? 'active' : m.needs.every((n) => director.run.completed.includes(n)) ? 'open' : 'locked' })),
+});
+ui.onFailed = (m, why) => { halt('paused'); ui.show('failed', { m, why }); };
+async function enter(fn: () => void | Promise<void>): Promise<void> { await ui.fade(true); await fn(); play(); await ui.fade(false); }
+
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Escape') { if (game.state === 'playing') pause(); else if (game.state === 'photo') closePhoto(); else if (filming) filming = false; else back(); }
+  else if (e.code === 'KeyM') { if (game.state === 'playing') openMap(); else if (ui.screen === 'map') back(); }
+  else if (e.code === 'F8') { if (game.state === 'playing' && !director.talking) openPhoto(); else if (game.state === 'photo') closePhoto(); }
+  else if (e.code === 'F9') void film();
+  else if (e.code === 'F10') ui.hud.classList.toggle('off');
+  else if (game.state === 'photo' && e.code === 'Enter') shoot = true;
+  else if (game.state === 'photo' && e.code === 'KeyH') { photoHelp = !photoHelp; ui.photo(photoHelp ? PHOTO_HELP : null); }
+  else if (e.code === 'F3') { showStats = !showStats; ui.stats.hidden = !showStats; }
+  else if (DEBUG && e.code === 'F4' && game.physics) game.physics.debugOn = !game.physics.debugOn;
+});
+game.input.onLockLost = () => { if (game.state === 'photo') closePhoto(); pause(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+const pinV = new THREE.Vector3();
+function hud(): void {
+  const p = game.focusPoint, v = game.driving, d = director, on = game.ride.phase === 'foot', run = d.run, step = run.current, playing = game.state === 'playing';
+  if (game.time - nearT > 0.12 || game.time < nearT) { nearT = game.time; near = playing ? game.nearCar() : null; }
+  const hour = Math.floor(game.hour), clock = `${String(hour).padStart(2, '0')}:${String(Math.floor((game.hour % 1) * 60)).padStart(2, '0')}`, n = game.world.net.nearest(p.x, p.z, p.y), poi = game.world.land.pois.map((q) => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).sort((a, b) => a.d - b.d)[0]!;
+  const onRoad = n.d < n.edge.hw + n.edge.road.walk + 2, goal = d.goal, gd = goal ? Math.hypot(goal.x - p.x, goal.z - p.z) : 0, ship = on && !game.ferries.aboard ? game.ferries.near(p.x, p.z) : null; let prompt: [string, string] | null = null;
+  if (playing && !d.talking) { if (d.nearStart) prompt = ['E', `Görevi başlat: ${d.nearStart.title}`]; else if (on && step?.kind === 'talk' && gd < 3.2) prompt = ['E', step.text]; else if (on && step?.kind === 'use' && gd < 2.4) prompt = ['E', step.prompt]; else if (near && !(near.v?.driver)) prompt = ['F', near.v === d.car && d.car ? 'Görev aracına bin' : 'Araca bin']; else if (on && ship) prompt = ship.eta > 0 ? ['F', `${ship.to.name} vapuru ${Math.ceil(ship.eta / 5) * 5} sn sonra yanaşır`] : ['F', `Vapura bin: ${ship.to.name}`]; else if (v && Math.abs(v.speed) < 1 && (step?.kind === 'use' || step?.kind === 'talk') && gd < 25) prompt = ['F', 'Araçtan in']; }
+  ui.update({ money: d.money, clock, health: game.player.health, street: game.ferries.aboard ? 'İstanbul Boğazı' : onRoad ? n.edge.road.name : poi.d < 60 ? poi.q.name : p.z > 118 && p.x > -384 ? 'Pendik Sahili' : regionAt(p.x, p.z).name, area: game.ferries.aboard ? `${game.ferries.aboard.line.stops[game.ferries.aboard.stop].name} vapuru` : onRoad && poi.d < 45 ? poi.q.name : '', mission: run.active ? `${run.active.no} — ${run.active.title}` : null, objective: step ? step.text : d.nearStart || goal ? 'Kırmızı işarete git ve yeni görevi başlat' : 'Şehri keşfet', hint: step?.hint ?? '', left: run.left, car: v ? { kmh: v.kmh, lights: v.lights, hand: v.input.hand, health: v.health, reverse: v.reversing } : null, prompt, needClick: playing && !game.input.locked, fps: game.settings.showFps ? game.fps : null });
+  // Objective pin: projected position, clamped to the screen edges
+  if (goal && playing && !d.talking && gd > 3) { const cam = game.view.camera; pinV.set(goal.x, d.goalY + 2.7, goal.z).project(cam); const behind = pinV.z > 1, w = innerWidth, h = innerHeight; let x = (pinV.x * 0.5 + 0.5) * w, y = (-pinV.y * 0.5 + 0.5) * h; if (behind) { x = w - x; y = h - 90; } x = clamp(x, 60, w - 60); y = clamp(y, 90, h - 60); if (behind && x > 60 && x < w - 60) x = x < w / 2 ? 60 : w - 60; ui.pin(x, y, `${Math.round(gd)} m`, !run.active); } else ui.pin(0, 0, null, false);
+  map.route = d.route; map.minimap(ui.radar, p.x, p.z, v ? v.yaw : game.player.yaw, game.cam.yaw, d.blips(), !!v);
+}
+function stats(): void {
+  const r = game.view.renderer, i = r.info; ui.stats.textContent = [`FPS            ${game.fps.toFixed(0)}`, `Kare süresi    ${game.frameMs.toFixed(1)} ms`, `Çizim çağrısı  ${game.view.info.calls}`, `Üçgen          ${(game.view.info.tris / 1e6).toFixed(2)} M`, `Geometri       ${i.memory.geometries}`, `Doku           ${i.memory.textures}`, `Shader         ${i.programs?.length ?? 0}`, `Trafik aracı   ${game.traffic.cars.length} + ${game.garage.active.length} fiziksel`, `Yaya           ${game.peds.active}`, `Yüklü parça    ${game.world.chunksLoaded}`, `Fizik gövdesi  ${game.physics.bodies}`, `Kalite         ${game.settings.graphics.preset}`, `Çözünürlük     ${game.view.resolution}`, `Konum          ${game.focusPoint.x.toFixed(1)}, ${game.focusPoint.z.toFixed(1)}`, `GPU            ${game.view.gpu.slice(0, 52)}`].join('\n');
+}
+
+try {
+  await game.load(async (l, t) => { ui.loading(l, t * 0.97); await new Promise((r) => setTimeout(r)); });
+  director = new Director(game, ui.stage, storage()); await director.load(); map = new CityMap(game.world); game.onFaint = () => void director.faint(); game.onMessage = (s) => ui.toast(s); sound.volume(game.settings.volume);
+  game.onHorn = (far) => (far === null ? sound.beep(true) : sound.far(far)); game.onHornEnd = () => sound.beep(false); game.ferries.onHorn = (x, z) => sound.ship(Math.hypot(x - game.focusPoint.x, z - game.focusPoint.z)); game.onImpact = (dv) => sound.impact(dv);
+  game.onFrame = (dt) => {
+    if (game.state === 'playing') { if (game.input.hit('KeyE')) director.interact = true; director.update(dt); }
+    if (game.state === 'photo') { game.hour = (game.hour + game.input.axis('ArrowLeft', 'ArrowRight') * dt * 1.5 + 24) % 24; if (shoot) { shoot = false; savePhoto(); } }
+    const v = game.driving, p = game.focusPoint; sound.update(dt, { paused: game.state !== 'playing', car: v ? { speed: v.speed, top: 46, throttle: v.input.throttle, slip: v.slip } : null, walk: game.ride.phase === 'foot' && game.player.grounded ? game.player.speed : 0, coast: Math.max(0, -coastField(p.x, p.z)), rain: game.weather.rain });
+    if (game.state === 'playing') hud(); else if (ui.screen === 'map') { map.route = director.route; ui.drawMap(map, { x: p.x, z: p.z, yaw: v ? v.yaw : game.player.yaw }, director.blips()); }
+    statsT += dt; if (showStats && statsT > 0.25) { statsT = 0; stats(); }
+  };
+  ui.loading('Hazır', 1); game.state = 'menu'; ui.show('menu'); game.start();
+  // Test and inspection handle
+  if (DEBUG) Object.assign(window, { dbg: { PRESETS, game, director, ui, map, sound, THREE, START, view: game.view, sky: game.sky, world: game.world, play, pause } });
+} catch (e) { console.error(e); ui.fatal(e instanceof Error ? e.message : String(e)); }

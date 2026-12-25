@@ -1,0 +1,9 @@
+name: Feature request
+description: An idea for the game
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "Issues are public. Do not post private data."
+  - { type: textarea, id: idea, attributes: { label: What would you like }, validations: { required: true } }
+  - { type: textarea, id: why, attributes: { label: Why it would make the game better } }

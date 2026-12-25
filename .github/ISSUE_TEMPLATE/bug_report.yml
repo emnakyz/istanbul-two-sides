@@ -1,0 +1,15 @@
+name: Bug report
+description: Something in the game does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Issues are public. Do not post account details, e-mail addresses, file paths with your user name or other private data."
+  - { type: input, id: browser, attributes: { label: Browser and version }, validations: { required: true } }
+  - { type: input, id: os, attributes: { label: Operating system }, validations: { required: true } }
+  - { type: input, id: gpu, attributes: { label: Graphics card, description: F3 in the game shows it } }
+  - { type: dropdown, id: preset, attributes: { label: Graphics setting, options: [Düşük (low), Orta (medium), Yüksek (high), Ultra, Özel (custom)] } }
+  - { type: textarea, id: steps, attributes: { label: Steps to reproduce }, validations: { required: true } }
+  - { type: textarea, id: expected, attributes: { label: Expected behaviour }, validations: { required: true } }
+  - { type: textarea, id: actual, attributes: { label: Actual behaviour }, validations: { required: true } }
+  - { type: textarea, id: shots, attributes: { label: Screenshots (optional), description: Crop anything private away } }

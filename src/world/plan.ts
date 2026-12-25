@@ -1,0 +1,221 @@
+/** Plan of the playable city, from Pendik over the Bosphorus and Galata bridges to Sultanahmet: roads, land, terrain, areas. +X east, +Z south, metres. No three.js. */
+import { ANATOLIA_AREAS, ANATOLIA_BUS, ANATOLIA_COAST, ANATOLIA_DRIVES, ANATOLIA_LANDMARKS, ANATOLIA_REGIONS, ANATOLIA_ROADS, ANATOLIA_SIGNALS, ANATOLIA_VIEWS, ANATOLIA_WALL } from './plan/anatolia';
+import { EUROPE_AREAS, EUROPE_BUS, EUROPE_COAST, EUROPE_DRIVES, EUROPE_LANDMARKS, EUROPE_REGIONS, EUROPE_ROADS, EUROPE_SIGNALS, EUROPE_VIEWS, EUROPE_WALL, ISLET } from './plan/europe';
+import { EMINONU_AREAS, EMINONU_BUS, EMINONU_DRIVES, EMINONU_LANDMARKS, EMINONU_REGIONS, EMINONU_ROADS, EMINONU_SIGNALS, EMINONU_VIEWS, EMINONU_WALL, PENINSULA } from './plan/eminonu';
+import { PENDIK_AREAS, PENDIK_BUS, PENDIK_DRIVES, PENDIK_LANDMARKS, PENDIK_REGION, PENDIK_ROADS, PENDIK_SIGNALS, RAIL_Z, V1_COAST } from './plan/pendik';
+import { GRID } from './plan/terrain-grid';
+import type { Area, BusStop, Drive, Landmark, RegionDef, RoadDef, V2, Viewpoint } from './plan/types';
+import { ISLANDS } from './plan/islands';
+
+export type { Area, AreaMat, BusStop, Drive, Landmark, RegionDef, RoadDef, Style, V2, Viewpoint } from './plan/types';
+export { RAIL_Z };
+export const CURB = 0.14, SEA_LEVEL = 0;
+/** Extent of all generated ground, edge at multiples of 128 so that chunks line up with V1. */
+export const TERRAIN = { x0: -3072, x1: 384, z0: -2048, z1: 208 };
+
+export const REGIONS: readonly RegionDef[] = [PENDIK_REGION, ...ANATOLIA_REGIONS, ...EUROPE_REGIONS, ...EMINONU_REGIONS];
+/** Pendik first: its edge ids stay those of V1. */
+export const ROADS: readonly RoadDef[] = [...PENDIK_ROADS, ...ANATOLIA_ROADS, ...EUROPE_ROADS, ...EMINONU_ROADS];
+export const SIGNALS: readonly string[] = [...PENDIK_SIGNALS, ...ANATOLIA_SIGNALS, ...EUROPE_SIGNALS, ...EMINONU_SIGNALS];
+export const AREAS: readonly Area[] = [...PENDIK_AREAS, ...ANATOLIA_AREAS, ...EUROPE_AREAS, ...EMINONU_AREAS];
+export const LANDMARKS: readonly Landmark[] = [...PENDIK_LANDMARKS, ...ANATOLIA_LANDMARKS, ...EUROPE_LANDMARKS, ...EMINONU_LANDMARKS];
+export const DRIVES: readonly Drive[] = [...PENDIK_DRIVES, ...ANATOLIA_DRIVES, ...EUROPE_DRIVES, ...EMINONU_DRIVES];
+export const BUS_STOPS: readonly BusStop[] = [...PENDIK_BUS, ...ANATOLIA_BUS, ...EUROPE_BUS, ...EMINONU_BUS];
+export const VIEWS: readonly Viewpoint[] = [...ANATOLIA_VIEWS, ...EUROPE_VIEWS, ...EMINONU_VIEWS];
+export const onDrive = (x: number, z: number, r = 0): boolean => DRIVES.some(({ a, b, hw }) => {
+  const ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez), s = ((x - a[0]) * ex + (z - a[1]) * ez) / l, d = ((x - a[0]) * -ez + (z - a[1]) * ex) / l;
+  return Math.abs(d) < hw + r && s > -r && s < l + r;
+});
+
+/** The two joints and the towers: metres along the axis from landing BA. `gap` to the terrain is only guaranteed between the towers. */
+export const BRIDGE = { road: 'kopru', from: 'BA', to: 'BE', towers: [187, 683], girder: 2.2, halfWidth: 12.6 } as const;
+
+/** Direction boards: junction → neighbour junction → what lies that way. On each approach print the texts of the other arms. */
+export const DESTINATIONS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  A1: { A2: ['Pendik İskele'], W0: ['Kartal', 'Kadıköy'], C1: ['Çarşı', 'İstasyon'] },
+  B1: { W1: ['Kartal', 'Boğaz Köprüsü'], B2: ['Pendik İstasyon'], H1: ['Sahil'] },
+  Ka2: { Ka1: ['Pendik'], Ka3: ['Maltepe', 'Kadıköy'], Ka14: ['Kartal Meydan'] },
+  Ka6: { Ka5: ['Pendik'], Ka7: ['Maltepe', 'Boğaz Köprüsü'], Ka18: ['Kartal Meydan', 'Sahil'] },
+  Ma2: { Ma1: ['Kartal', 'Pendik'], Ma3: ['Bostancı', 'Kadıköy'], Ma11: ['Maltepe Çarşı'] },
+  Ma8: { Ma7: ['Kartal', 'Pendik'], Ma9: ['Bostancı', 'Boğaz Köprüsü'], Ma14: ['Maltepe Çarşı', 'Sahil'] },
+  Bo2: { Bo1: ['Maltepe', 'Pendik'], Bo3: ['Moda', 'Kadıköy'], Bo11: ['Bağdat Caddesi', 'Boğaz Köprüsü'] },
+  Bo5: { Bo4: ['Maltepe'], Bo6: ['Kadıköy'], Bo11: ['Bostancı İskele'], Bo8: ['Boğaz Köprüsü'] },
+  Bo8: { Bo7: ['Maltepe', 'Pendik'], Bo9: ['Kadıköy', 'Üsküdar', 'Boğaz Köprüsü'], Bo5: ['Bostancı İskele'] },
+  Kd9: { Kd8: ['Bostancı'], Kd10: ['Rıhtım', 'İskele'], Kd15: ['Moda'], Kd16: ['Üsküdar', 'Boğaz Köprüsü'] },
+  Kd5: { Kd4: ['Moda'], Kd10: ['Altıyol', 'Bostancı'], Kd6: ['Haydarpaşa', 'Üsküdar'] },
+  Kd12: { Kd11: ['Bostancı', 'Pendik'], Kd13: ['Kadıköy'], Us6: ['Üsküdar', 'Boğaz Köprüsü'] },
+  Kd7: { Kd6: ['Kadıköy'], Kd14: ['Bostancı'], X13: ['Harem', 'Üsküdar'] },
+  Us4: { Us3: ['Harem', 'Kadıköy'], Us5: ['Kuzguncuk', 'Beylerbeyi'], Us9: ['Boğaz Köprüsü'] },
+  Us9: { Us4: ['Üsküdar İskele'], Us10: ['Boğaz Köprüsü'], Us8: ['Kadıköy'] },
+  Us11: { Us10: ['Üsküdar', 'Kadıköy'], X15: ['Boğaz Köprüsü', 'Beylerbeyi'], Us12: ['Üsküdar İskele'] },
+  By12: { BA: ['Avrupa Yakası', 'Ortaköy', 'Beşiktaş'], By9: ['Üsküdar', 'Kadıköy'], By10: ['Beylerbeyi'], XA: ['Çamlıca'] },
+  By2: { By1: ['Üsküdar'], By3: ['Çengelköy'], By6: ['Boğaz Köprüsü'] },
+  Or1: { BE: ['Anadolu Yakası', 'Üsküdar', 'Kadıköy'], Or11: ['Beşiktaş', 'Karaköy'], Or7: ['Ortaköy'], XE: ['Levent'] },
+  Or11: { Or1: ['Boğaz Köprüsü', 'Levent'], Be3: ['Beşiktaş', 'Karaköy'], Or10: ['Ortaköy'] },
+  Or4: { Or3: ['Kuruçeşme'], Or5: ['Beşiktaş', 'Karaköy'], Or9: ['Boğaz Köprüsü'] },
+  Be1: { X16: ['Ortaköy'], Be4: ['Dolmabahçe', 'Karaköy'], Be2: ['Boğaz Köprüsü', 'Levent'] },
+  Do1: { X17: ['Beşiktaş', 'Ortaköy'], Do2: ['Kabataş', 'Karaköy'], Do3: ['Taksim'] },
+  Kr1: { X19: ['Kabataş', 'Beşiktaş'], Kr2: ['Karaköy', 'Haliç'], Ga1: ['Galata Kulesi'] },
+  Kr3: { Kr2: ['Kabataş', 'Beşiktaş'], Kr4: ['Eminönü', 'Sultanahmet'], Ga4: ['Galata Kulesi'] },
+  Kr4: { Kr3: ['Karaköy', 'Beşiktaş'], GA: ['Eminönü', 'Sultanahmet'], Kr5: ['Haliç'], Ga5: ['Galata Kulesi'] },
+  Em1: { GE: ['Karaköy', 'Beşiktaş'], Em3: ['Sirkeci', 'Sultanahmet'], Em2: ['Haliç'] },
+  Em3: { Em1: ['Galata Köprüsü'], X21: ['Sarayburnu'], Si1: ['Sultanahmet'] },
+  Di1: { Ay1: ['Ayasofya', 'Gülhane'], Si2: ['Sirkeci', 'Eminönü'], Di2: ['Beyazıt'] },
+};
+
+// ------------------------------------------------------------------ Land outline
+/** Land polygons, each closed far inland. V1_COAST[0..11] is the unchanged Pendik shore. */
+export const ANATOLIA: readonly V2[] = [...V1_COAST.slice(0, -2), [520, 168], [520, -2300], [-1540, -2300], ...[...ANATOLIA_COAST].reverse()];
+export const EUROPE = EUROPE_COAST;
+export { ISLET, PENINSULA };
+export const LAND: readonly { id: string; poly: readonly V2[] }[] = [{ id: 'anatolia', poly: ANATOLIA }, { id: 'europe', poly: EUROPE_COAST }, { id: 'islet', poly: ISLET }, { id: 'yarimada', poly: PENINSULA }];
+
+export function polySdf(p: readonly V2[], x: number, z: number): number {
+  let d = Infinity, inside = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = p[i]!, b = p[j]!, ax = a[0], az = a[1], bx = b[0], bz = b[1];
+    const ex = bx - ax, ez = bz - az, wx = x - ax, wz = z - az;
+    const t = Math.max(0, Math.min(1, (wx * ex + wz * ez) / (ex * ex + ez * ez))), dx = wx - ex * t, dz = wz - ez * t, q = dx * dx + dz * dz;
+    if (q < d) d = q; // squared until the end: Math.hypot took most of the city generator's time
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+  }
+  d = Math.sqrt(d); return inside ? -d : d;
+}
+export function pathDist(p: readonly V2[], x: number, z: number): number {
+  let d = Infinity;
+  for (let i = 0; i + 1 < p.length; i++) {
+    const a = p[i]!, b = p[i + 1]!, ex = b[0] - a[0], ez = b[1] - a[1], wx = x - a[0], wz = z - a[1];
+    const t = Math.max(0, Math.min(1, (wx * ex + wz * ez) / (ex * ex + ez * ez || 1))), dx = wx - ex * t, dz = wz - ez * t, q = dx * dx + dz * dz;
+    if (q < d) d = q;
+  }
+  return Math.sqrt(d);
+}
+export function areaField(a: Area, x: number, z: number): number {
+  if (a.poly) return polySdf(a.poly, x, z);
+  if (a.circle) return Math.hypot(x - a.circle[0], z - a.circle[1]) - a.circle[2];
+  return pathDist(a.path!, x, z) - a.width! / 2;
+}
+
+interface CoastCell { cx: number; cz: number; inside: boolean; segs: readonly (readonly [number, number, number, number])[] }
+const COAST_CELL = 32, COAST_CLAMP = 40, coastCells = new Map<number, number | CoastCell>();
+/** Exact signed distance, negative on land, clamped to ±40. A 32 m cell is either far from every shore (constant) or holds the few shore segments in reach. */
+export function coastField(x: number, z: number): number {
+  const i = Math.floor(x / COAST_CELL), j = Math.floor(z / COAST_CELL), k = i * 4096 + j;
+  let c = coastCells.get(k);
+  if (c === undefined) {
+    const cx = (i + 0.5) * COAST_CELL + 0.137, cz = (j + 0.5) * COAST_CELL + 0.071; // off the round coordinates of the plan, so that the reference point never lies on the shore line
+    const reach = COAST_CLAMP + 23, segs: [number, number, number, number][] = []; let inside = false;
+    for (const { poly } of LAND) { if (polySdf(poly, cx, cz) < 0) inside = true; poly.forEach((a, n) => { const b = poly[(n + 1) % poly.length]!; if (pathDist([a, b], cx, cz) < reach) segs.push([a[0], a[1], b[0], b[1]]); }); }
+    c = segs.length ? { cx, cz, inside, segs } : inside ? -COAST_CLAMP : COAST_CLAMP;
+    coastCells.set(k, c);
+  }
+  if (typeof c === 'number') return c;
+  // The side is the side of the cell centre, flipped for every shore segment between the centre and the point
+  const { cx, cz } = c, dx = x - cx, dz = z - cz; let best = COAST_CLAMP * COAST_CLAMP, inside = c.inside;
+  for (const [ax, az, bx, bz] of c.segs) {
+    const ex = bx - ax, ez = bz - az, wx = x - ax, wz = z - az; let t = (wx * ex + wz * ez) / (ex * ex + ez * ez); t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = wx - ex * t, pz = wz - ez * t, d2 = px * px + pz * pz; if (d2 < best) best = d2;
+    if (dx * (az - cz) - dz * (ax - cx) > 0 !== dx * (bz - cz) - dz * (bx - cx) > 0 && ex * wz - ez * wx > 0 !== ex * (cz - az) - ez * (cx - ax) > 0) inside = !inside;
+  }
+  return inside ? -Math.sqrt(best) : Math.sqrt(best);
+}
+
+// ------------------------------------------------------------------ Terrain
+/** V1 formula: valid for x >= -384. */
+const RAIL_BED = 21.5;
+function pendikHeight(x: number, z: number): number {
+  let t = (112 - z) / 420; t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t);
+  let h = 1.7 + t * (24 + 3.2 * Math.sin(x / 88 + 0.7) + 1.6 * Math.sin(x / 47 - z / 61));
+  if (z < -194 && z > -234) { // level yard behind the station, then the cutting (or bank) that carries the railway
+    const ease = (v: number): number => { const k = v < 0 ? 0 : v > 1 ? 1 : v; return k * k * (3 - 2 * k); };
+    const yard = ease((-194 - z) / 5) * (1 - ease((Math.abs(x) - 60) / 9)); h += (22.42 - h) * yard;
+    h = RAIL_BED + (h - RAIL_BED) * ease((Math.abs(z - RAIL_Z + 2.5) - 7.2) / 6.3);
+  }
+  return h;
+}
+const { x0: GX, z0: GZ, step: GS, nx: GN, nz: GM } = GRID, gridH = Float32Array.from(GRID.cm, (v) => v / 100);
+/** Uniform cubic B-spline over the baked control points (C2: no visible creases, smooth normals). */
+export function gridHeight(x: number, z: number): number {
+  let u = (x - GX) / GS, v = (z - GZ) / GS;
+  u = u < 1 ? 1 : u > GN - 2.0001 ? GN - 2.0001 : u; v = v < 1 ? 1 : v > GM - 2.0001 ? GM - 2.0001 : v;
+  const i = u | 0, j = v | 0, s = u - i, t = v - j, s2 = s * s, t2 = t * t, s3 = s2 * s, t3 = t2 * t;
+  const a0 = (1 - 3 * s + 3 * s2 - s3) / 6, a1 = (4 - 6 * s2 + 3 * s3) / 6, a2 = (1 + 3 * s + 3 * s2 - 3 * s3) / 6, a3 = s3 / 6;
+  const b0 = (1 - 3 * t + 3 * t2 - t3) / 6, b1 = (4 - 6 * t2 + 3 * t3) / 6, b2 = (1 + 3 * t + 3 * t2 - 3 * t3) / 6, b3 = t3 / 6;
+  const H = gridH, p = (j - 1) * GN + i - 1, q = p + GN, r = q + GN, w = r + GN;
+  return b0 * (a0 * H[p]! + a1 * H[p + 1]! + a2 * H[p + 2]! + a3 * H[p + 3]!) + b1 * (a0 * H[q]! + a1 * H[q + 1]! + a2 * H[q + 2]! + a3 * H[q + 3]!)
+    + b2 * (a0 * H[r]! + a1 * H[r + 1]! + a2 * H[r + 2]! + a3 * H[r + 3]!) + b3 * (a0 * H[w]! + a1 * H[w + 1]! + a2 * H[w + 2]! + a3 * H[w + 3]!);
+}
+const BLEND = 88;
+/** Terrain height everywhere. x >= -384 is exactly V1; west of it the baked surface takes over within 88 m. */
+export function heightAt(x: number, z: number): number {
+  if (x >= -384) return pendikHeight(x, z);
+  if (x <= -384 - BLEND) return gridHeight(x, z);
+  let t = (x + 384 + BLEND) / BLEND; t = t * t * (3 - 2 * t);
+  return gridHeight(x, z) * (1 - t) + pendikHeight(x, z) * t;
+}
+
+// ------------------------------------------------------------------ Playable limits
+/** Invisible walls on the land side (open polylines). The sea needs none: falling in triggers the water recovery. */
+export const WALLS: readonly (readonly V2[])[] = [ANATOLIA_WALL, EUROPE_WALL, EMINONU_WALL];
+/** Same limits as closed polygons (land plus a strip of water), for `inPlay` and the "henüz kapalı" message. */
+export const PLAYABLE: readonly (readonly V2[])[] = [
+  [...ANATOLIA_WALL, [-1860, -1640], [-1846, -1560], [-1900, -1420], [-1990, -1200], [-2050, -1130], [-2140, -1010], [-2140, -920], [-2040, -880], [-2060, -540], [-2000, -380], [-1930, -230], [-1800, -140], [-1560, -110], [-1440, -30], [-1300, 0], [-1240, 60], [-1140, 180], [-985, 236], [-850, 200], [-600, 236], [-420, 230]],
+  [...EUROPE_WALL, [-2780, -600], [-2680, -650], [-2590, -760], [-2570, -930], [-2490, -1110], [-2390, -1330], [-2240, -1540], [-2180, -1640], [-2170, -1760], [-2130, -1900]],
+  [...EMINONU_WALL, [-2676, -80], [-2652, -200], [-2656, -320], [-2690, -420], [-2770, -478], [-2860, -492]],
+];
+export const inPlay = (x: number, z: number): boolean => PLAYABLE.some((p) => polySdf(p, x, z) < 0);
+
+/** Uniform Catmull-Rom through 2D points. */
+export function catmull(p: readonly V2[], seg: number, t: number): V2 {
+  const a = p[Math.max(0, seg - 1)]!, b = p[seg]!, c = p[seg + 1]!, d = p[Math.min(p.length - 1, seg + 2)]!;
+  const f = (i: 0 | 1): number => {
+    const m0 = (c[i] - a[i]) / 2, m1 = (d[i] - b[i]) / 2, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * b[i] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * c[i] + (t3 - t2) * m1;
+  };
+  return [f(0), f(1)];
+}
+export const lerp2 = (a: V2, b: V2, t: number): V2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export { ISLANDS };
+
+// ------------------------------------------------------------------ Queries used by the generator and the game
+export const CHUNK = 128;
+/** Distance to the edge of the playable area, negative inside. */
+export const playDist = (x: number, z: number): number => Math.min(...PLAYABLE.map((p) => polySdf(p, x, z)));
+/** Inside the playable area, at least `m` metres from its edge. */
+const DECKS = ROADS.filter((r) => r.deck).map((r) => r.pts.map((p) => [p[0], p[1]] as V2)), DECK_PTS = DECKS.flat();
+export const playable = (x: number, z: number, m = 0): boolean => PLAYABLE.some((p) => polySdf(p, x, z) < -m) || DECKS.some((d) => pathDist(d, x, z) < 14);
+const chunkCache = new Map<number, boolean>();
+/** True for chunks that are generated in detail: the playable land, a strip around it and the bridge. Everything else is backdrop. */
+export function hasChunk(cx: number, cz: number): boolean {
+  const k = cx * 4096 + cz; let v = chunkCache.get(k);
+  if (v === undefined) {
+    const x0 = cx * CHUNK, z0 = cz * CHUNK; v = false;
+    if (x0 >= TERRAIN.x0 && x0 < TERRAIN.x1 && z0 >= TERRAIN.z0 && z0 < TERRAIN.z1) {
+      for (let i = 0; i <= 4 && !v; i++) for (let j = 0; j <= 4 && !v; j++) { const x = x0 + i * 32, z = z0 + j * 32; v = coastField(x, z) < 20 && (x > -384 || playDist(x, z) < 90); }
+      v ||= DECK_PTS.some((p) => p[0] > x0 - 40 && p[0] < x0 + CHUNK + 40 && p[1] > z0 - 40 && p[1] < z0 + CHUNK + 40);
+    }
+    chunkCache.set(k, v);
+  }
+  return v;
+}
+
+/** Lawn on land without a road, pavement or area: negative = grass. Strips by the sea, land behind the city edge, and gardens behind the buildings. */
+export function lawnField(x: number, z: number, coast: number, walk: number): number {
+  const shore = x > -384 ? 116 - z : -36 - coast, back = walk < 4 ? 9 : x > -384 ? z + 205 : -4 - playDist(x, z);
+  const garden = 14 + 7 * Math.sin(x * 0.083 + Math.sin(z * 0.047) * 2) * Math.sin(z * 0.091 + Math.sin(x * 0.053) * 2) - walk;
+  return Math.max(-4, Math.min(shore, back, garden));
+}
+/** Region whose box holds the point; the smallest one wins where boxes overlap. */
+export function regionAt(x: number, z: number): RegionDef {
+  let best = REGIONS[0]!, size = Infinity;
+  for (const r of REGIONS) { const [x0, z0, x1, z1] = r.box; if (x < x0 || x > x1 || z < z0 || z > z1) continue; const a = (x1 - x0) * (z1 - z0); if (a < size) { size = a; best = r; } }
+  return best;
+}
+export function areaBox(a: Area): [number, number, number, number] {
+  if (a.circle) return [a.circle[0] - a.circle[2], a.circle[1] - a.circle[2], a.circle[0] + a.circle[2], a.circle[1] + a.circle[2]];
+  const p = a.poly ?? a.path!, w = (a.width ?? 0) / 2;
+  return [Math.min(...p.map((q) => q[0])) - w, Math.min(...p.map((q) => q[1])) - w, Math.max(...p.map((q) => q[0])) + w, Math.max(...p.map((q) => q[1])) + w];
+}
+/** The planted beds of ISLANDS as lawns; they lie on top of AREAS. */
+export const BED = { hx: 5, hz: 2.3, rim: 0.32, h: 0.42 } as const;
+export const ISLAND_AREAS: readonly Area[] = ISLANDS.filter((i) => i[3] === 0).map(([x, z, yaw], n) => { const c = Math.cos(yaw), s = Math.sin(yaw), at = (u: number, v: number): V2 => [x + u * c + v * s, z - u * s + v * c], { hx, hz } = BED; return { id: `bed-${n}`, mat: 'grass', keepOut: true, poly: [at(-hx, -hz), at(hx, -hz), at(hx, hz), at(-hx, hz)] }; });
