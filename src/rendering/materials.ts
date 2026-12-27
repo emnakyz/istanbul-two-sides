@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { asset } from '../assets/loader';
 import { LANDMARKS } from '../world/plan';
 
 /** Uniforms shared by every patched material. */
@@ -153,50 +152,8 @@ export function plain(m: THREE.Material): THREE.MeshStandardMaterial {
   const s = new THREE.MeshStandardMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(s, m as THREE.MeshStandardMaterial); return s;
 }
 
-interface TexInfo { metres: number }
-const TEX_BASE = 'textures/';
-
 export class MaterialLibrary {
   readonly all: THREE.Material[] = [];
-  private info: Record<string, TexInfo> = {};
-  anisotropy = 8;
-  private readonly cache = new Map<string, THREE.Texture>();
-
-  async init(): Promise<void> {
-    this.info = await asset.json<Record<string, TexInfo>>(TEX_BASE + 'textures.json');
-    G.uNoise.value = makeNoise();
-  }
-  has(id: string): boolean { return id in this.info; }
-
-  private async tex(id: string, kind: 'color' | 'normal' | 'arm'): Promise<THREE.Texture> {
-    const k = `${id}/${kind}`;
-    let t = this.cache.get(k);
-    if (!t) {
-      t = await asset.texture(`${TEX_BASE}${id}/${kind}.jpg`);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.anisotropy;
-      t.colorSpace = kind === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      const m = this.info[id]?.metres ?? 2; t.repeat.set(1 / m, 1 / m);
-      this.cache.set(k, t);
-    }
-    return t;
-  }
-
-  /** PBR material whose UVs are metric (1 uv = 1 m). */
-  async pbr(id: string, o: { color?: number; normal?: number; rough?: number; amp?: number; antiTile?: boolean; ground?: boolean; scale?: number; env?: number; matte?: boolean; slabs?: number } = {}): Promise<THREE.MeshStandardMaterial> {
-    const [map, normalMap, arm] = await Promise.all([this.tex(id, 'color'), this.tex(id, 'normal'), this.tex(id, 'arm')]);
-    const m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: arm, aoMap: arm, vertexColors: true, color: o.color ?? 0xffffff, roughness: o.rough ?? 1, metalness: 0 });
-    // aoMap samples the second UV set by default; reuse the first one.
-    arm.channel = 0; m.aoMapIntensity = 0.9;
-    m.normalScale.setScalar(o.normal ?? 1);
-    m.envMapIntensity = o.env ?? 1;
-    if (o.scale) for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap'] as const) { const c = m[k]!.clone(); c.repeat.multiplyScalar(1 / o.scale); m[k] = c; }
-    patchSurface(m, { amp: o.amp ?? 0.16, antiTile: o.antiTile, ground: o.ground });
-    if (o.matte) patch(m, 'matte', (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = 0.12; material.specularColorBlended *= 0.5;'); });
-    if (o.slabs) patch(m, 'slabs', (s) => { s.uniforms.uSlab = { value: o.slabs }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSlab;').replace('#include <color_fragment>', `#include <color_fragment>
-      { vec2 q = vWPos.xz / uSlab, c = floor(q), e = abs(fract(q) - 0.5), w = fwidth(q); float j = max(smoothstep(0.494 - w.x, 0.494 + w.x, e.x), smoothstep(0.494 - w.y, 0.494 + w.y, e.y));
-        diffuseColor.rgb *= (0.88 + 0.16 * fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453)) * (1.0 - 0.45 * j * clamp(1.0 - max(w.x, w.y) * 2.0, 0.0, 1.0)); }`); });
-    this.all.push(m); m.name = id;
-    return m;
-  }
+  init(): void { G.uNoise.value = makeNoise(); }
   add<T extends THREE.Material>(m: T): T { this.all.push(m); return m; }
 }

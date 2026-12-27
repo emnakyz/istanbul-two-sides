@@ -26,15 +26,6 @@
   "tris": 1032,
   "collider": "box"
  },
- "barrier_steel": {
-  "size": [
-   2.2,
-   1.07,
-   0.6
-  ],
-  "tris": 1344,
-  "collider": "box"
- },
  "bench": {
   "size": [
    1.8,
@@ -134,17 +125,6 @@
    -62.4
   ]
  },
- "cargo_ship_lod1": {
-  "size": [
-   18.55,
-   31.1,
-   125.42
-  ],
-  "tris": 1688,
-  "collider": "none",
-  "lodOf": "cargo_ship",
-  "origin": "waterline"
- },
  "cart": {
   "size": [
    2.06,
@@ -180,15 +160,6 @@
   ],
   "tris": 5521,
   "collider": "box"
- },
- "crane": {
-  "size": [
-   45.9,
-   46,
-   7.38
-  ],
-  "tris": 15920,
-  "collider": "none"
  },
  "crate": {
   "size": [
@@ -352,15 +323,6 @@
    3.47,
    0
   ]
- },
- "manhole": {
-  "size": [
-   0.67,
-   0.01,
-   0.67
-  ],
-  "tris": 96,
-  "collider": "none"
  },
  "palm": {
   "size": [

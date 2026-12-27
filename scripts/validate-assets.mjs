@@ -37,7 +37,9 @@ for (const [id, c] of Object.entries(people.characters)) {
 for (const f of ['anim_m', 'anim_f']) { const m = await io.read(`${ROOT}models/characters/${f}.glb`), clips = m.getRoot().listAnimations(); if (!clips.length) err(f, 'no clips'); for (const a of clips) { const bad = a.listChannels().map((c) => c.getTargetNode()?.getName()).find((n) => n && !rig.includes(n) && !/root|armature|hips/i.test(n)); if (bad) err(f, `${a.getName()} animates unknown node ${bad}`); } rows.push({ path: `models/characters/${f}.glb`, tris: 0, prims: 0, kb: Math.round(statSync(`${ROOT}models/characters/${f}.glb`).size / 1024), size: `${clips.length} clips` }); }
 for (const f of readdirSync(`${ROOT}models/props`).filter((q) => q.endsWith('.glb'))) await model(`models/props/${f}`, { maxTris: /lod1/.test(f) ? 3000 : 20000 });
 for (const id of Object.keys(props)) if (!existsSync(`${ROOT}models/props/${id}.glb`)) err('props.json', `${id}.glb missing`);
-for (const id of Object.keys(json('textures/textures.json'))) for (const k of ['color', 'normal', 'arm']) if (!existsSync(`${ROOT}textures/${id}/${k}.jpg`)) err(id, `${k}.jpg missing`);
+const SRC = 'assets-src/textures/'; // sources of the packed city textures, not shipped
+for (const id of Object.keys(JSON.parse(readFileSync(SRC + 'textures.json', 'utf8')))) for (const k of ['color', 'normal', 'arm']) if (!existsSync(`${SRC}${id}/${k}.jpg`)) err(id, `${k}.jpg missing`);
+const layers = readdirSync(`${ROOT}textures/city`).length; if (layers < 2 || layers % 2) err('textures/city', `${layers} files, expected a colour and a normal image per layer`);
 for (const s of Object.keys(json('environments/skies.json'))) for (const x of ['jpg', 'hdr']) if (!existsSync(`${ROOT}environments/${s}.${x}`)) err(s, `${x} missing`);
 if (json('credits.json').length < 30) err('credits.json', 'attribution list looks incomplete; see ASSET_CREDITS.md');
 if (process.argv.includes('--table')) for (const r of rows) console.log(`| ${r.path.replace('models/', '')} | ${r.tris.toLocaleString('en')} | ${r.prims} | ${r.kb} | ${r.size} |`);

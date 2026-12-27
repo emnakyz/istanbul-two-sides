@@ -1,9 +1,9 @@
-// Packs public/textures/<id>/{color,normal,arm}.jpg into one layer image pair per surface for the city's texture arrays.
+// Packs assets-src/textures/<id>/{color,normal,arm}.jpg into one layer image pair per surface for the city's texture arrays.
 // <n>c.jpg = colour with baked occlusion, <n>n.jpg = normal x, normal y, roughness. Layer order = LAYER_TEXTURES in src/world/layers.ts.
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-const root = path.resolve(import.meta.dirname, '..'), src = path.join(root, 'public/textures'), out = path.join(root, 'public/textures/city'), S = 1024;
+const root = path.resolve(import.meta.dirname, '..'), src = path.join(root, 'assets-src/textures'), out = path.join(root, 'public/textures/city'), S = 1024;
 const ids = [...fs.readFileSync(path.join(root, 'src/world/layers.ts'), 'utf8').match(/LAYER_TEXTURES = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
 fs.mkdirSync(out, { recursive: true });
 const raw = (f) => sharp(f).resize(S, S, { kernel: 'lanczos3' }).removeAlpha().toColourspace('srgb').raw().toBuffer();
