@@ -10,7 +10,7 @@ import type { FleetCar, VehicleLibrary } from './library';
 import { Vehicle } from './vehicle';
 
 /** `stray`: left behind by the player, possibly in a lane, so traffic has to see it. */
-export interface Parked { car: FleetCar; collider: RAPIER.Collider; x: number; z: number; yaw: number; stray?: boolean }
+export interface Parked { car: FleetCar; collider: RAPIER.Collider; x: number; z: number; yaw: number; stray?: boolean; /** Seconds it has stood in a driving lane, far away and out of sight. */ idle?: number }
 const UP = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(), Q = new THREE.Quaternion(), Y = new THREE.Quaternion();
 /** Orientation of a car standing on the slope. */
 export function groundPose(x: number, z: number, yaw: number, out: THREE.Quaternion): THREE.Quaternion {
@@ -37,7 +37,7 @@ export class Garage {
   leave(key: string, keep: ReadonlySet<Vehicle>): void {
     const here = (x: number, z: number): boolean => chunkKey(chunkOf(x), chunkOf(z)) === key;
     for (const v of [...this.active]) if (here(v.pos.x, v.pos.z)) { if (v.driver || keep.has(v)) v.asleep = true; else this.demote(v); }
-    const cars = this.parked.filter((p) => here(p.x, p.z)); this.kept.set(key, cars.map((p) => ({ id: p.car.id, color: p.car.color, x: p.x, z: p.z, y: p.car.pos.y, yaw: p.yaw, stray: p.stray }))); for (const p of cars) this.unpark(p);
+    const cars = this.parked.filter((p) => here(p.x, p.z)); this.kept.set(key, cars.filter((p) => !p.stray || !this.inLane(p)).map((p) => ({ id: p.car.id, color: p.car.color, x: p.x, z: p.z, y: p.car.pos.y, yaw: p.yaw, stray: p.stray }))); for (const p of cars) this.unpark(p);
   }
   park(id: string, color: THREE.Color, x: number, z: number, yaw: number, y?: number): Parked {
     const car = this.lib.addCar(id, color), g = y ?? heightAt(x, z) + (this.world.net.fields(x, z)[0] > 0 ? 0.14 : 0); car.pos.set(x, g, z); groundPose(x, z, yaw, car.quat); this.lib.place(car);
@@ -56,6 +56,11 @@ export class Garage {
   remove(v: Vehicle): void { const i = this.active.indexOf(v); if (i >= 0) this.active.splice(i, 1); v.dispose(); }
   demote(v: Vehicle): void { const { id, color } = v, x = v.pos.x, z = v.pos.z, yaw = v.yaw, b = this.bay.get(v), deck = this.world.net.deckAt(x, z), y = deck !== null && Math.abs(deck - v.pos.y) < 2 ? deck : undefined; this.remove(v); this.park(id, color, x, z, yaw, y).stray = !b || !!b.stray || Math.hypot(b.x - x, b.z - z) > 1; }
 
+  private inLane(p: Parked): boolean { const n = this.world.net.nearest(p.x, p.z, p.car.pos.y); return n.d < n.edge.hw - n.edge.road.park - 0.3; }
+  /** A car left standing in a driving lane is towed after a while, once nobody can see it. */
+  tow(dt: number, focus: THREE.Vector3, seen: (x: number, z: number) => boolean): void {
+    for (const p of [...this.parked]) { if (!p.stray) continue; if (Math.hypot(p.x - focus.x, p.z - focus.z) < 60 || seen(p.x, p.z) || !this.inLane(p)) p.idle = 0; else if ((p.idle = (p.idle ?? 0) + dt) > 45) this.unpark(p); }
+  }
   /** Wakes parked cars the player is about to hit and puts distant idle ones back to sleep. `keep` and `wrecks` are never demoted. */
   update(focus: THREE.Vector3, mover: Vehicle | null, keep: ReadonlySet<Vehicle>, wrecks: ReadonlyMap<Vehicle, number>): void {
     if (mover && Math.abs(mover.speed) > 2.5 && this.active.length < 9) {
