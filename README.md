@@ -39,11 +39,12 @@ Requirements: a desktop computer with keyboard and mouse, a browser with WebGL2 
 
 ## Gameplay features
 
-- Eleven story missions about the search for a missing friend, Selim.
+- Thirteen story missions about the search for a missing friend, Selim, and what follows.
 - On foot: walk, run, jump, talk, pick things up.
 - Cars you can enter, drive, damage and recover.
 - Two road bridges and two ferry lines across the water.
-- Traffic with signals, pedestrians, a tram, ships, gulls, pigeons and cats.
+- The nostalgic red tram of İstiklal Avenue: get in at an open door, walk about inside, get off at the next stop.
+- Traffic with signals, pedestrians, trams, ships, gulls, pigeons and cats.
 - A wanted level with police patrols.
 - Day and night, clear, cloudy and rainy weather.
 - Full map with waypoints, minimap, photo mode and a cinematic city tour.
@@ -58,7 +59,7 @@ The city is compressed and fictionalised. It is inspired by Istanbul and is **no
 | Area | Districts |
 |---|---|
 | Asian side | Pendik (start), Kartal, Maltepe, Bostancı, Kadıköy and Moda, Üsküdar, Beylerbeyi |
-| European side | Ortaköy, Beşiktaş, Dolmabahçe and Kabataş, Karaköy, Galata |
+| European side | Ortaköy, Beşiktaş, Dolmabahçe and Kabataş, Karaköy, Galata, İstiklal Avenue (pedestrians only), Taksim |
 | Historic peninsula | Eminönü, Sirkeci, Gülhane, Sultanahmet, Sarayburnu |
 
 ## Technical architecture
@@ -194,7 +195,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Feedback is welcome in [Issues](https://
 - Tested with desktop Chrome. Other browsers are not verified.
 - The city is compressed and fictionalised.
 - Buildings cannot be entered; shop interiors are an effect behind the windows.
-- Cats do not move yet, and shop interiors look drawn rather than real.
+- Cats do not move yet.
 
 ## Asset credits
 

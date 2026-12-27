@@ -4,7 +4,7 @@ All in-game text and dialogue is in Turkish. The game starts on the Pendik shore
 
 ## Missions
 
-The story follows the search for Selim, a friend who has disappeared. There are eleven missions; each unlocks the next. A mission begins when you stand on its marker and press E.
+The story follows the search for Selim, a friend who has disappeared. There are thirteen missions; each unlocks the next. The last two tell what becomes of his pictures. A mission begins when you stand on its marker and press E.
 
 | No. | Title | In English | Reward |
 |---|---|---|---|
@@ -19,8 +19,10 @@ The story follows the search for Selim, a friend who has disappeared. There are 
 | 09 | Boğaz Turu | Bosphorus Crossing | 2800 ₺ |
 | 10 | İstanbul’da Bir Gün | A Day in Istanbul | 6000 ₺ |
 | 11 | Karşı Kıyı | The Other Shore | 3500 ₺ |
+| 12 | Taksim’de Buluşma | Meeting at Taksim | 3800 ₺ |
+| 13 | Kırmızı Tramvay | The Red Tram | 3200 ₺ |
 
-Some steps have a time limit. A mission fails when time runs out, the mission car is wrecked, or you leave the car far behind. You can retry it from the start or quit it. Taksim appears in the story but is not a playable district.
+Some steps have a time limit. A mission fails when time runs out, the mission car is wrecked, or you leave the car far behind. You can retry it from the start or quit it.
 
 ## Getting around
 
@@ -28,6 +30,8 @@ Some steps have a time limit. A mission fails when time runs out, the mission ca
 - **Cars.** Stand beside a car and press F. Stop before getting out. R puts a car back on the road.
 - **Bridges.** The Bosphorus bridge and the Galata bridge can be driven across.
 - **Ferries.** Two lines: Beşiktaş - Üsküdar and Karaköy - Kadıköy. Wait at the pier, press F when the ship has berthed, and walk on the stern deck during the crossing.
+- **Red tram.** It runs along İstiklal Avenue between Tünel, Galatasaray and Taksim. At a stop, go to an open door and press F; press F again at a stop to get off. The prompt at a stop tells how long it takes until the tram comes.
+- **İstiklal Avenue.** Pedestrians only; cars reach the edge of Taksim Square over İnönü Caddesi and Sıraselviler Caddesi.
 - **Map.** M opens it. Click to set or remove a waypoint; the route is drawn along the roads.
 
 ## Police

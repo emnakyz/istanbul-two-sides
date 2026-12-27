@@ -4,12 +4,11 @@ No dates are promised.
 
 ## Now
 
-- `v2.1.0`: Taksim Square, İstiklal Avenue and the nostalgic red tram, on foot from Galata.
+- `v2.2.0`: Levent and Maslak, a modern business district.
 - Fix problems reported in [Issues](https://github.com/emnakyz/istanbul-two-sides/issues).
 
 ## Planned, in this order
 
-- Levent and Maslak: a modern business district.
 - A second Bosphorus bridge.
 - A road tunnel under the Bosphorus.
 - Better vehicles, characters and animation.

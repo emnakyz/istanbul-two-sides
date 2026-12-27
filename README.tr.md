@@ -39,11 +39,12 @@ Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım h�
 
 ## Oynanış özellikleri
 
-- Kayıp arkadaş Selim'in izini sürdüğünüz on bir hikâye görevi.
+- Kayıp arkadaş Selim'in izini sürdüğünüz ve sonrasını yaşadığınız on üç hikâye görevi.
 - Yaya: yürüme, koşma, zıplama, konuşma, eşya alma.
 - Binilebilen, sürülebilen, hasar alan ve yola geri alınabilen araçlar.
 - Suyun üzerinde iki karayolu köprüsü ve iki vapur hattı.
-- Trafik ışıklı araç trafiği, yayalar, tramvay, gemiler, martılar, güvercinler ve kediler.
+- İstiklal Caddesi'nin nostaljik kırmızı tramvayı: açık kapıdan binin, içinde dolaşın, bir sonraki durakta inin.
+- Trafik ışıklı araç trafiği, yayalar, tramvaylar, gemiler, martılar, güvercinler ve kediler.
 - Polis ekipleriyle aranma seviyesi.
 - Gece ve gündüz; açık, bulutlu ve yağmurlu hava.
 - Yol işareti konabilen harita, küçük harita, fotoğraf modu ve sinematik şehir turu.
@@ -58,7 +59,7 @@ Ayrıntılar (İngilizce): [docs/GAMEPLAY.md](docs/GAMEPLAY.md).
 | Bölge | Semtler |
 |---|---|
 | Anadolu Yakası | Pendik (başlangıç), Kartal, Maltepe, Bostancı, Kadıköy ve Moda, Üsküdar, Beylerbeyi |
-| Avrupa Yakası | Ortaköy, Beşiktaş, Dolmabahçe ve Kabataş, Karaköy, Galata |
+| Avrupa Yakası | Ortaköy, Beşiktaş, Dolmabahçe ve Kabataş, Karaköy, Galata, İstiklal Caddesi (yalnız yaya), Taksim |
 | Tarihî Yarımada | Eminönü, Sirkeci, Gülhane, Sultanahmet, Sarayburnu |
 
 ## Teknik mimari
@@ -194,7 +195,7 @@ Ayrıntılar: [docs/TESTING.md](docs/TESTING.md).
 - Masaüstü Chrome ile denendi. Diğer tarayıcılar doğrulanmadı.
 - Şehir sıkıştırılmış ve kurgusaldır.
 - Binaların içine girilemez; dükkân içleri vitrin arkasında bir görsel etkidir.
-- Kediler henüz hareket etmiyor; dükkân içleri gerçekten çok çizim gibi duruyor.
+- Kediler henüz hareket etmiyor.
 
 ## Varlık emekleri
 

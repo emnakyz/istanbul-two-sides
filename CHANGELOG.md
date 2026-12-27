@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.1.0-beta.1] - 2026-12-27
+
+Taksim Square and İstiklal Avenue.
+
+### Added
+
+- **Taksim Square** with the Republic Monument, opera house, mosque, Maksem, Gezi Park, metro and funicular entrances, taxi rank and bus stops.
+- **İstiklal Avenue**, a pedestrian street from Tünel over Galatasaray to the square: historic fronts, side lanes with cafés, shops along the whole ground floor, lanterns on cables. On foot from the Galata Tower without a break; by car up İnönü and Sıraselviler to the edge of the square.
+- **The nostalgic red tram** between Tünel and Taksim. It rings and stops for people, opens its doors at the stops, carries passengers and takes the player along.
+- Missions 12 "Taksim’de Buluşma" and 13 "Kırmızı Tramvay".
+
+### Changed
+
+- Shop windows everywhere show rendered rooms with depth that match the shop sign, instead of drawings.
+- Two hydrants and bollards in which cars got wedged are gone.
+
 ## [2.0.2-beta.1] - 2026-12-27
 
 Stability and bug fixes.

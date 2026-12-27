@@ -11,7 +11,7 @@ Keyboard and mouse only. Click the game view to capture the mouse; Esc releases 
 | Alt (left) | Walk slowly |
 | Space | Jump |
 | E | Talk, interact, start a mission, advance dialogue |
-| F | Enter a car, board a ferry |
+| F | Enter a car, board a ferry, get into and off the tram |
 | Mouse | Look around |
 | Mouse wheel | Camera distance |
 | C | Camera mode |

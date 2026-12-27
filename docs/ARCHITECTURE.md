@@ -21,7 +21,7 @@ A static single-page application: TypeScript, Three.js, Rapier (WebAssembly, `@d
 | `vehicles/` | vehicle physics, model library, parked and simulated cars, getting in and out |
 | `characters/` | player controller, animation blending, leg IK, faces |
 | `ai/` | lane graph, signals, traffic, pedestrians, police, birds, pigeons, cargo ships |
-| `gameplay/` | missions as data, mission director, saves, ferries |
+| `gameplay/` | missions as data, mission director, saves, ferries, the tram of İstiklal (`streetTram.ts`) |
 | `ui/` | menus, HUD, map and minimap (all text in Turkish) |
 | `assets/` | central loader for models, textures and skies |
 
@@ -80,6 +80,8 @@ sequenceDiagram
     S->>S: dispose meshes of far chunks
 ```
 
+A street without car lanes (`lanes: 0` in the plan, such as İstiklal Avenue) has no kerbs, traffic or parking; people and the red tram use it.
+
 Chunks are 128 x 128 m. Base geometry is loaded within 420 m, detail within 100 m and colliders within 96 m. There are up to three workers. `Game.placePlayer` waits for the city, so callers must `await` it.
 
 ## Physics and render synchronisation
@@ -102,7 +104,7 @@ Vehicles and the player keep the previous and current physics pose; drawing inte
 
 ## Mission system
 
-A mission is data: start point, requirements, car, actors and a list of steps. Step kinds are `talk`, `enter`, `reach`, `ferry`, `park`, `pickup`, `dropoff` and `use`. `MissionRunner` advances them from plain facts about the player; `Director` stages actors, markers, dialogue, money and saving.
+A mission is data: start point, requirements, car, actors and a list of steps. Step kinds are `talk`, `enter`, `reach`, `ferry`, `tram`, `park`, `pickup`, `dropoff` and `use`. `MissionRunner` advances them from plain facts about the player; `Director` stages actors, markers, dialogue, money and saving.
 
 ```mermaid
 stateDiagram-v2
