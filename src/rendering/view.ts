@@ -145,7 +145,12 @@ export class View {
   /** Compiles all scene programs in parallel, without blocking the page. */
   async compile(): Promise<void> {
     const t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); this.renderer.setRenderTarget(t); // same output encoding as the post chain
-    try { await this.renderer.compileAsync(this.scene, this.camera); } finally { this.renderer.setRenderTarget(null); t.dispose(); }
+    try {
+      await this.renderer.compileAsync(this.scene, this.camera);
+      // What the first sight of a boat or a tree would otherwise wait for in the middle of the game: the program’s variables and the textures
+      for (const p of this.renderer.info.programs ?? []) p.getUniforms();
+      const seen = new Set<unknown>(); this.scene.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const t of Object.values(m)) if (t instanceof THREE.Texture && !seen.has(t)) { seen.add(t); this.renderer.initTexture(t); } });
+    } finally { this.renderer.setRenderTarget(null); t.dispose(); }
   }
   private readonly stale = [0, 1, 2].map(() => ({ n: 99, p: new THREE.Vector3(), q: new THREE.Quaternion() }));
   /** Far cascades are refreshed every 2nd/4th frame, sooner when the camera moves, and not both in one frame unless it turns fast. */

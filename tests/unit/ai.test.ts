@@ -45,7 +45,7 @@ describe('driving rules', () => {
     expect(shiftAt(lane, 10)).toBe(3.4); expect(shiftAt(lane, 30)).toBe(0); expect(shiftAt(pass, 0)).toBeCloseTo(0); expect(shiftAt(pass, 12)).toBe(-3); expect(shiftAt(pass, 24)).toBeCloseTo(0);
   });
   it('tries a way out of a jam long before a minute', () => {
-    expect(jamStep(3, 1, true)).toBe('wait'); expect(jamStep(9, 4, true)).toBe('round'); expect(jamStep(15, 1, true)).toBe('back'); expect(jamStep(35, 1, true)).toBe('push'); expect(jamStep(45, 1, false)).toBe('recycle'); expect(jamStep(45, 1, true)).toBe('push');
+    expect(jamStep(3, 1, true)).toBe('wait'); expect(jamStep(9, 4, true)).toBe('round'); expect(jamStep(15, 1, true)).toBe('back'); expect(jamStep(34, 1, true)).toBe('push'); expect(jamStep(35, 1, true)).toBe('back'); expect(jamStep(35, 4, true)).toBe('push'); expect(jamStep(45, 1, false)).toBe('recycle'); expect(jamStep(46, 1, true)).toBe('push');
   });
   it('looks from behind the player too', () => { const e = eyes(0, 0, 0, 50); expect(e[0]).toEqual([0, 0]); for (const [, z] of e.slice(1)) expect(z).toBe(-6); });
   it('sees the nose of a car that stands in the way of a pass', () => { expect(hitsBody(0, 2.2, 0.9, 0, 0, 0, 4.6, 1.8)).toBe(true); expect(hitsBody(3.1, 0, 0.9, 0, 0, 0, 4.6, 1.8)).toBe(false); expect(hitsBody(0, 4.5, 0.9, 0, 0, 0, 4.6, 1.8)).toBe(false); });

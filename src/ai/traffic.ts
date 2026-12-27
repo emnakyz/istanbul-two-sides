@@ -139,7 +139,7 @@ export class Traffic {
       }
       // Anything standing or moving across the path ahead
       const look = Math.min(40, 5 + c.v * 1.7), hw = c.car.info.width / 2 + 0.28;
-      for (const o of obstacles) { if (Math.abs(o.x - c.car.pos.x) > look + 6 || Math.abs(o.z - c.car.pos.z) > look + 6) continue; const slow = Math.hypot(o.vx, o.vz) < 3.4; for (let d = half * 0.6; d < half + look; d += 1.3) { const q = this.point(c, c.s + d), t = slow ? Math.min(1, (d / Math.max(2, c.v)) * 0.7) : 0; if (Math.hypot(o.x + o.vx * t - q[0], o.z + o.vz * t - q[1]) < hw + o.r || Math.hypot(o.x - q[0], o.z - q[1]) < hw + o.r) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); see(Math.max(0.02, d - half - 0.5), Math.max(0, o.vx * fx + o.vz * fz), o, o.ped ? 'person' : 'obstacle'); if (!o.ped) c.honk += STEP; break; } } }
+      for (const o of obstacles) { if (Math.abs(o.x - c.car.pos.x) > look + 6 || Math.abs(o.z - c.car.pos.z) > look + 6) continue; const slow = Math.hypot(o.vx, o.vz) < 3.4; for (let d = half * 0.6; d < half + look; d += 1.3) { const q = this.point(c, c.s + d), t = slow ? Math.min(1, (d / Math.max(2, c.v)) * 0.7) : 0; if (Math.hypot(o.x + o.vx * t - q[0], o.z + o.vz * t - q[1]) < hw + o.r || Math.hypot(o.x - q[0], o.z - q[1]) < hw + o.r) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); see(Math.max(0.02, d - half - 0.5), Math.max(0, o.vx * fx + o.vz * fz), o, o.ped ? 'person' : 'obstacle'); if (!o.ped || Math.hypot(o.vx, o.vz) < 0.3) c.honk += STEP; /* nobody honks at people who are crossing */ break; } } }
       // Other traffic that is not ahead in the same lane: merging, crossing or passing
       c.seen = 0;
       for (const o of this.cars) {
@@ -157,8 +157,8 @@ export class Traffic {
       if (go < 0 && c.move?.hold && c.odo + go <= c.move.from) { c.move = null; c.back = 0; }
       c.s += go; c.odo += go; this.lib.setBrake(c.car, c.acc < -0.7 || c.v < 0.15);
       if (c.move && c.odo > c.move.from + c.move.len * (c.move.hold ? 2 : 1) + c.move.hold) { c.move = null; c.other = null; }
-      // Standing at a red light or in the queue for it is no jam
-      const red = c.path.kind === 'lane' && this.signals.has(c.path.to) && this.signals.state(c.path.to, c.path.edge.id).light !== 'green' && c.path.len - c.s < 60;
+      // Standing at a red light or in the queue for it is no jam, something in the lane is
+      const red = !/^(obstacle|person|car)/.test(c.why) && c.path.kind === 'lane' && this.signals.has(c.path.to) && this.signals.state(c.path.to, c.path.edge.id).light !== 'green' && c.path.len - c.s < 60;
       c.wait = c.v >= 0.2 ? (c.v > 1.5 ? 0 : c.wait) : red ? 0 : c.wait + STEP;
       if (c.honk > 2.6 && c.wait > 2) { c.honk = -9; this.onHonk(c.car.pos.x, c.car.pos.z); } if (c.v > 1) c.honk = 0;
       const k = Math.exp(-c.v * 0.28 * STEP * 1.6); c.ox *= k; c.oz *= k; c.oy *= k;
@@ -172,6 +172,8 @@ export class Traffic {
         const how = jamStep(c.wait, gap, visible(c.car.pos.x, c.car.pos.z)), o = by as Obstacle | null;
         if (how === 'recycle') { this.recoveries++; this.remove(c); continue; }
         if (c.car.id === 'tram') { if (how === 'push') this.release(c); continue; }
+        // Stopped half way into a lane that is blocked: stays in the old one after all
+        if (c.move && !c.move.hold && c.other) { this.stayInLane(c); continue; }
         // People who are walking will be gone in a moment
         if (o?.ped && Math.hypot(o.vx, o.vz) > 0.3) continue;
         if (c.move?.hold && c.odo > c.move.from) { if (this.clearBehind(c, obstacles)) c.back = Math.min(8, c.odo - c.move.from); continue; }
@@ -194,6 +196,11 @@ export class Traffic {
       if (c.next && c.next.a !== t && (goal < 0 || c.next.a === p)) this.pickNext(c, true);
       return;
     }
+  }
+  /** Gives up a lane change on the spot; the sideways offset fades as the car drives on. */
+  private stayInLane(c: TrafficCar): void {
+    const o = c.other!, x = c.car.pos.x, z = c.car.pos.z, yaw = c.yaw; c.s = (c.s * o.len) / c.path.len; c.path = o; c.other = null; c.move = null; c.ox = c.oz = c.oy = 0; this.pickNext(c, true);
+    const L = c.car.info.length, rear = this.point(c, c.s - L * 0.3), front = this.point(c, c.s + L * 0.3); c.ox = x - (rear[0] + front[0]) / 2; c.oz = z - (rear[1] + front[1]) / 2; c.oy = wrapAngle(yaw - Math.atan2(front[0] - rear[0], front[1] - rear[1])); c.wait = 0; c.think = 6;
   }
   /** Pulls out around whatever stands in the way, if the other side is free. */
   private driveRound(c: TrafficCar, obstacles: readonly Obstacle[], tight: boolean): boolean {

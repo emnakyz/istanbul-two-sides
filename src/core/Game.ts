@@ -122,6 +122,7 @@ export class Game {
 
   /** The ground below the player is still being built: time stands still instead of dropping them out of the world. */
   waiting = false;
+  private steps = 0;
   private fixed(run: boolean): void {
     const i = this.input, v = this.driving, p = this.player;
     if (this.state === 'playing') {
@@ -131,7 +132,7 @@ export class Game {
     for (const c of this.garage.active) c.preStep();
     this.focus.copy(this.state === 'menu' ? this.view.camera.position : this.state === 'cinema' ? this.cinema.at : v ? v.pos : p.pos);
     this.traffic.step(this.focus, this.obstacles(), this.visible, v); this.peds.step(this.focus, this.ride.phase === 'foot' ? p.pos : null, this.movers(), this.visible, this.extra); this.ferries.step(); this.tram.step(this.walkers()); this.onFixed(); this.physics.step(); for (const c of this.garage.active) c.postStep();
-    this.garage.update(this.focus, v, this.keep, this.traffic.crashed); if (this.state === 'playing') this.dangers();
+    this.garage.update(this.focus, v, this.keep, this.traffic.crashed); if (this.steps++ % 60 === 0) this.garage.tow(1, this.focus, this.visible); if (this.state === 'playing') this.dangers();
     if (this.state === 'playing' && !this.fainted) this.police.step({ pos: this.focusPoint, yaw: v ? v.yaw : p.yaw, look: this.cam.yaw, speed: v ? v.speed : p.speed, car: v }, this.visible);
   }
   // ---- health ---------------------------------------------------------------------------------------------------

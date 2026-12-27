@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { BodyPose, posture } from '../../src/vehicles/bodyPose';
 import { Boarding, onDoor, seated } from '../../src/vehicles/boarding';
 import type { VehicleInfo } from '../../src/vehicles/library';
+import { Occupancy } from '../../src/vehicles/occupancy';
 import { plateOf, plateText } from '../../src/vehicles/plates';
+import type { Vehicle } from '../../src/vehicles/vehicle';
+import type { Player } from '../../src/characters/player';
+import { Physics } from '../../src/physics/physics';
+import type { BoxCollider } from '../../src/world/buildings';
+import { heightAt } from '../../src/world/plan';
+import { RoadNetwork } from '../../src/world/roads';
 
 const DIR = process.env.VEH_DIR ?? 'public/models/vehicles/', LOG = !!process.env.VEH_LOG, ONLY = process.env.VEH_ID?.split(',');
 interface Gltf { nodes: { name: string; mesh?: number; children?: number[]; translation?: number[]; rotation?: number[] }[]; meshes: { primitives: { attributes: Record<string, number>; indices: number; material: number }[] }[]; materials: { name: string }[]; accessors: { bufferView: number; byteOffset?: number; componentType: number; count: number }[]; bufferViews: { byteOffset?: number; byteStride?: number }[]; scenes: { nodes: number[] }[] }
@@ -80,6 +87,18 @@ describe.each(cars)('%s', (id, info) => {
     if (LOG) console.log(id + '\n' + [...worst].map(([n, w]) => `${n.padEnd(12)} ${w[0].toFixed(3)} at ${w[1].toFixed(2)} ${w[2]} (${w[3]})`).join('\n'));
     for (const [n, w] of worst) if (/head|chest|hip/.test(n)) expect(w[0], `${n} at ${w[1].toFixed(2)} s, ${w[2]}`).toBeGreaterThan(0);
   });
+});
+
+describe('getting out beside something', () => {
+  /** Asks the driver of a car that stands along +Z to get out; `gap`: free width between its left side and a box, `z0`..`z1`: the box along the car. */
+  async function out(gap: number, z0: number, z1: number, high: number): Promise<{ phase: string; said: string }> {
+    const info = cars[0]![1], physics = await Physics.create(), y = heightAt(0, 0), box = { hx: 0.35, hy: high / 2, hz: (z1 - z0) / 2 }; physics.addMesh(new Float32Array([-20, y, -20, 20, y, -20, 20, y, 20, -20, y, 20]), new Uint32Array([0, 2, 1, 0, 3, 2])); physics.addBox({ x: info.width / 2 + gap + box.hx, y: y + high / 2, z: (z0 + z1) / 2, ...box, yaw: 0, tag: 'prop' } as BoxCollider); physics.step();
+    const rPos = new THREE.Vector3(0, y, 0), rQuat = new THREE.Quaternion(), v = { info, rPos, rQuat, pos: rPos, yaw: 0, speed: 0, body: undefined, rig: { doors: [] }, toWorld: (p: [number, number, number], o: THREE.Vector3) => o.set(...p).applyQuaternion(rQuat).add(rPos) }, player = { setCollision: () => undefined, view: { setState: () => undefined, pose: { blend: () => undefined } } };
+    const o = new Occupancy(player as unknown as Player, physics, new RoadNetwork()); let said = ''; o.message = (m) => { said = m; }; o.instant(v as unknown as Vehicle); o.requestExit(); return { phase: o.phase, said };
+  }
+  const rear = cars[0]![1].doors[0]!.rear;
+  it('is refused beside a wall', async () => { for (const gap of [0.1, 0.3, 0.45]) expect(await out(gap, -8, 8, 6), `${gap} m`).toEqual({ phase: 'driving', said: expect.stringContaining('Kapı') as string }); expect((await out(1.2, -8, 8, 6)).phase).toBe('exiting'); });
+  it('works beside a flower box as soon as a person fits in between', async () => { expect((await out(0.55, rear - 1.6, rear - 0.05, 0.9)).phase).toBe('exiting'); expect((await out(0.3, rear - 1.6, rear - 0.05, 0.9)).phase).toBe('driving'); });
 });
 
 describe('number plates', () => {

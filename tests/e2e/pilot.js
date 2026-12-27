@@ -3,7 +3,18 @@ window.pilot = {
   blind(fn) { const v = dbg.view, r = v.render, end = () => { v.render = r; dbg.game.simulate(1 / 60); }; v.render = () => {}; let q; try { q = fn(); } catch (e) { end(); throw e; } if (q instanceof Promise) return q.finally(end); end(); return q; },
   tap(code) { const g = dbg.game; g.input.press(code); g.simulate(1 / 60); g.input.press(code, false); },
   /** Walks to a point with W, steering with the camera. */
-  walk(x, z, r = 1.2, max = 60) { return this.blind(() => { const g = dbg.game, p = g.player; let t = 0, side = 0, last = p.pos.clone(), still = 0; while (t < max) { const dx = x - p.pos.x, dz = z - p.pos.z; if (Math.hypot(dx, dz) < r) break; g.cam.yaw = Math.atan2(dx, dz) + side; g.simulate(0.1, ['KeyW', ...(Math.hypot(dx, dz) > 5 ? ['ShiftLeft'] : [])]); t += 0.1; still = p.pos.distanceTo(last) < 0.05 ? still + 1 : Math.max(0, still - 0.4); last.copy(p.pos); side = still > 3 ? (Math.floor(t / 3) % 2 ? 1.3 : -1.3) : side * 0.9; } return { t: +t.toFixed(1), left: +Math.hypot(x - p.pos.x, z - p.pos.z).toFixed(2) }; }); },
+  walk(x, z, r = 1.2, max = 60) { return this.blind(() => {
+    const g = dbg.game, p = g.player, V = p.pos.constructor, VEHICLE = 8; let t = 0, last = p.pos.clone(), still = 0, side = 1, flips = 0;
+    // A waiting car waits for whoever leans on it: look for the way round it, as anybody would, and keep to the side once taken
+    const free = (yaw) => [-0.38, 0, 0.38].every((o) => g.physics.ray(new V(p.pos.x + Math.cos(yaw) * o, p.pos.y + 0.6, p.pos.z - Math.sin(yaw) * o), new V(Math.sin(yaw), 0, Math.cos(yaw)), 1.5, VEHICLE) > 1.4);
+    while (t < max) {
+      const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); if (d < r) break; const to = Math.atan2(dx, dz); let turn = 0;
+      if (d > 1.6 && !free(to)) { turn = [0.35, 0.7, 1.05, 1.4, 1.75, 2.1, 2.5].map((k) => k * side).find((k) => free(to + k)); if (turn === undefined) { side = -side; turn = 1.6 * side; } }
+      g.cam.yaw = to + turn; g.simulate(0.1, ['KeyW', ...(d > 5 ? ['ShiftLeft'] : [])]); t += 0.1; still = p.pos.distanceTo(last) < 0.05 ? still + 1 : Math.max(0, still - 0.4); last.copy(p.pos);
+      if (still > 6) { still = 0; side = -side; flips++; g.cam.yaw = to + 1.5 * side; g.simulate(1, ['KeyW']); t += 1; } // something else in the way: step aside, the other way next time
+    }
+    return { t: +t.toFixed(1), left: +Math.hypot(x - p.pos.x, z - p.pos.z).toFixed(2), ...(flips ? { flips } : {}) };
+  }); },
   /** Something in the car's path within `reach` metres. */
   blocked(v, reach) { const g = dbg.game, s = Math.sin(v.yaw), c = Math.cos(v.yaw), hit = (x, z, r) => { const dx = x - v.pos.x, dz = z - v.pos.z, f = dx * s + dz * c, l = Math.abs(dx * c - dz * s); return f > 0 && f < reach + v.info.length / 2 + r && l < v.info.width / 2 + Math.min(r, 1) + 0.25; }; return g.traffic.cars.some((q) => hit(q.car.pos.x, q.car.pos.z, 2.2)) || g.garage.active.some((q) => q !== v && hit(q.pos.x, q.pos.z, 2.2)) || g.peds.peds.some((q) => q.live && hit(q.x, q.z, 0.4)); },
   /** A light ahead that is not green, close enough that braking has to start now. */
@@ -29,11 +40,13 @@ window.pilot = {
   },
   *steer(x, z, o = {}) {
     const g = dbg.game, v = g.driving, net = dbg.world.net, top = o.speed ?? 11, stop = o.stop ?? true, near = o.r ?? 2; if (!v) return { err: 'not driving' };
-    const raw = net.route([v.pos.x, v.pos.z], [x, z]), pts = [raw[0]]; for (let i = 1; i < raw.length - 1; i++) { const a = raw[Math.max(1, i - 1)], b = raw[Math.min(raw.length - 2, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = net.nearest(raw[i][0], raw[i][1]).edge, off = e.road.median / 2 + e.road.laneW * 0.5; pts.push([raw[i][0] - ((b[1] - a[1]) / l) * off, raw[i][1] + ((b[0] - a[0]) / l) * off]); } pts.push(raw[raw.length - 1]);
-    const h0 = v.health, r0 = v.recoveries, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); let t = 0, i = 0, stuck = 0, back = 0, maxv = 0, wait = 0, held = 0, mark = [v.pos.x, v.pos.z], markT = 0, log = [], jam = false, why = ''; const holds = [];
+    const plan = () => { const raw = net.route([v.pos.x, v.pos.z], [x, z]), pts = [raw[0]]; for (let i = 1; i < raw.length - 1; i++) { const a = raw[Math.max(1, i - 1)], b = raw[Math.min(raw.length - 2, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = net.nearest(raw[i][0], raw[i][1]).edge, off = e.road.median / 2 + e.road.laneW * 0.5; pts.push([raw[i][0] - ((b[1] - a[1]) / l) * off, raw[i][1] + ((b[0] - a[0]) / l) * off]); } pts.push(raw[raw.length - 1]); return pts; }; let pts = plan();
+    const h0 = v.health, r0 = v.recoveries, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); let t = 0, i = 0, stuck = 0, back = 0, maxv = 0, wait = 0, held = 0, mark = [v.pos.x, v.pos.z], markT = 0, log = [], jam = false, why = '', helped = 0; const holds = [];
     while (t < (o.max ?? 120)) {
       const px = v.pos.x, pz = v.pos.z, dl = Math.hypot(x - px, z - pz); if (dl < near && (!stop || Math.abs(v.speed) < 0.3)) break; if (o.until?.()) break;
-      if (Math.hypot(px - mark[0], pz - mark[1]) > 3) { if (t - markT > 12) holds.push([Math.round(mark[0]), Math.round(mark[1]), Math.round(t - markT), why].join(' ')); mark = [px, pz]; markT = t; } else if (t - markT > 45) { jam = true; break; }
+      if (Math.hypot(px - mark[0], pz - mark[1]) > 3) { if (t - markT > 12) holds.push([Math.round(mark[0]), Math.round(mark[1]), Math.round(t - markT), why].join(' ')); mark = [px, pz]; markT = t; }
+      else if (t - markT > 20 && why === 'stuck' && helped < 2) { helped++; holds.push([Math.round(px), Math.round(pz), 'R'].join(' ')); this.tap('KeyR'); g.simulate(0.5); t += 0.5; pts = plan(); i = 0; back = stuck = 0; mark = [v.pos.x, v.pos.z]; markT = t; continue; } // as a player would: R puts the car back on the road
+      else if (t - markT > 45) { jam = true; break; }
       const last = i >= pts.length - 2, look = last ? 3 : 6 + Math.abs(v.speed) * 0.5; while (i < pts.length - 1 && Math.hypot(pts[i][0] - px, pts[i][1] - pz) < look) i++;
       const q = pts[i], err = wrap(Math.atan2(q[0] - px, q[1] - pz) - v.yaw), f = pts[Math.min(pts.length - 1, i + 2)], bend = Math.abs(wrap(Math.atan2(f[0] - q[0], f[1] - q[1]) - v.yaw)), want = Math.min(top, 3 + 9 * Math.max(0, 1 - Math.max(Math.abs(err), bend * 0.8) / 1.0), stop ? Math.max(1.1, 0.5 * dl) : 99), k = [];
       const red = back <= 0 && this.red(v), block = red || (back <= 0 && t > wait && this.blocked(v, 2 + Math.abs(v.speed) * 1.1)); held = block && !red ? held + 0.1 : 0; if (Math.abs(v.speed) < 0.3) why = red ? 'light' : block ? 'blocked' : 'stuck'; if (held > 8) { wait = t + 6; held = 0; }

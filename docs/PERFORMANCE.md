@@ -24,6 +24,15 @@ Measured 2026-12-25 on a Ryzen 5 5600, RTX 4060 8 GB, 16 GB RAM, Chrome 159 (hea
 | Beşiktaş, rain | 188 | 99 |
 | Kadıköy, night rain | 179 | 97 |
 
+The table was measured with version 2.0.1. Version 2.0.2 draws the same places faster. Both versions compared on 2026-12-27, alternating in one browser on the same computer while it was also doing other work (so the absolute numbers are lower than above):
+
+| Place | Average FPS 2.0.1 | Average FPS 2.0.2 | Draw calls |
+|---|---|---|---|
+| Eminönü | 115 | 136 | 552 to 472 |
+| Pendik centre | 99 | 120 | 676 to 548 |
+| Beşiktaş caddesi | 97 | 110 | 426 to 383 |
+| Karaköy | 138 | 150 | 569 to 509 |
+
 First load on the same computer (release build served locally): about 67 MB transferred and 12 s until playable; about 19 s at a simulated 50 Mbit/s.
 
 ## How to measure
@@ -65,6 +74,7 @@ Each value can be changed separately ("Özel", custom). The optional adaptive se
 - One coarse mesh for the parts of the city that are not loaded.
 - One material with texture layers for all buildings; instancing for props.
 - Lower levels of detail for vehicles, trees and boats.
+- Shadow casters culled for each shadow cascade, with depth materials of their own.
 - Collider creation limited to a few milliseconds per frame.
 - Shaders compiled behind the loading screen.
 - Foot IK and faces only for characters near the player.
