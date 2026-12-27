@@ -28,6 +28,10 @@ describe('missions', () => {
     const r = new MissionRunner(net); r.start('m1', 3); r.update(0.1, { ...base, carHealth: 5 }); expect(r.reason).toMatch(/kullanılamaz/);
     r.retry(); r.abandon(); r.start('m1', 3); r.update(0.1, { ...base, carDist: 200 }); expect(r.reason).toMatch(/terk/);
   });
+  it('lets the player come back to the car from anywhere when that is the task', () => {
+    const r = new MissionRunner(net), m = MISSIONS.find((q) => q.id === 'm11')!, back = m.steps.findIndex((s, i) => s.kind === 'enter' && i > 1); r.completed = [...m.needs];
+    r.start('m11', back); r.update(0.1, { ...base, carDist: 300 }); expect(r.status).toBe('running'); r.update(0.1, { ...base, own: true, driving: true }); expect(r.step).toBe(back + 1); r.update(0.1, { ...base, carDist: 300 }); expect(r.reason).toMatch(/terk/);
+  });
   it('does not accept parking while moving or outside the bay', () => {
     const r = new MissionRunner(net); r.start('m1', 4); const t = r.target()!, on = { ...base, x: t.x, z: t.z, own: true, driving: true };
     for (let i = 0; i < 30; i++) r.update(0.1, { ...on, speed: 3 }); expect(r.active).not.toBeNull(); for (let i = 0; i < 30; i++) r.update(0.1, { ...on, x: t.x + 6 }); expect(r.active).not.toBeNull(); for (let i = 0; i < 10; i++) r.update(0.1, on); expect(r.completed).toEqual(['m1']);

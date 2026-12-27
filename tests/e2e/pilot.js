@@ -3,7 +3,18 @@ window.pilot = {
   blind(fn) { const v = dbg.view, r = v.render, end = () => { v.render = r; dbg.game.simulate(1 / 60); }; v.render = () => {}; let q; try { q = fn(); } catch (e) { end(); throw e; } if (q instanceof Promise) return q.finally(end); end(); return q; },
   tap(code) { const g = dbg.game; g.input.press(code); g.simulate(1 / 60); g.input.press(code, false); },
   /** Walks to a point with W, steering with the camera. */
-  walk(x, z, r = 1.2, max = 60) { return this.blind(() => { const g = dbg.game, p = g.player; let t = 0, side = 0, last = p.pos.clone(), still = 0; while (t < max) { const dx = x - p.pos.x, dz = z - p.pos.z; if (Math.hypot(dx, dz) < r) break; g.cam.yaw = Math.atan2(dx, dz) + side; g.simulate(0.1, ['KeyW', ...(Math.hypot(dx, dz) > 5 ? ['ShiftLeft'] : [])]); t += 0.1; still = p.pos.distanceTo(last) < 0.05 ? still + 1 : Math.max(0, still - 0.4); last.copy(p.pos); side = still > 3 ? (Math.floor(t / 3) % 2 ? 1.3 : -1.3) : side * 0.9; } return { t: +t.toFixed(1), left: +Math.hypot(x - p.pos.x, z - p.pos.z).toFixed(2) }; }); },
+  walk(x, z, r = 1.2, max = 60) { return this.blind(() => {
+    const g = dbg.game, p = g.player, V = p.pos.constructor, VEHICLE = 8; let t = 0, last = p.pos.clone(), still = 0, side = 1, flips = 0;
+    // A waiting car waits for whoever leans on it: look for the way round it, as anybody would, and keep to the side once taken
+    const free = (yaw) => [-0.38, 0, 0.38].every((o) => g.physics.ray(new V(p.pos.x + Math.cos(yaw) * o, p.pos.y + 0.6, p.pos.z - Math.sin(yaw) * o), new V(Math.sin(yaw), 0, Math.cos(yaw)), 1.5, VEHICLE) > 1.4);
+    while (t < max) {
+      const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); if (d < r) break; const to = Math.atan2(dx, dz); let turn = 0;
+      if (d > 1.6 && !free(to)) { turn = [0.35, 0.7, 1.05, 1.4, 1.75, 2.1, 2.5].map((k) => k * side).find((k) => free(to + k)); if (turn === undefined) { side = -side; turn = 1.6 * side; } }
+      g.cam.yaw = to + turn; g.simulate(0.1, ['KeyW', ...(d > 5 ? ['ShiftLeft'] : [])]); t += 0.1; still = p.pos.distanceTo(last) < 0.05 ? still + 1 : Math.max(0, still - 0.4); last.copy(p.pos);
+      if (still > 6) { still = 0; side = -side; flips++; g.cam.yaw = to + 1.5 * side; g.simulate(1, ['KeyW']); t += 1; } // something else in the way: step aside, the other way next time
+    }
+    return { t: +t.toFixed(1), left: +Math.hypot(x - p.pos.x, z - p.pos.z).toFixed(2), ...(flips ? { flips } : {}) };
+  }); },
   /** Something in the car's path within `reach` metres. */
   blocked(v, reach) { const g = dbg.game, s = Math.sin(v.yaw), c = Math.cos(v.yaw), hit = (x, z, r) => { const dx = x - v.pos.x, dz = z - v.pos.z, f = dx * s + dz * c, l = Math.abs(dx * c - dz * s); return f > 0 && f < reach + v.info.length / 2 + r && l < v.info.width / 2 + Math.min(r, 1) + 0.25; }; return g.traffic.cars.some((q) => hit(q.car.pos.x, q.car.pos.z, 2.2)) || g.garage.active.some((q) => q !== v && hit(q.pos.x, q.pos.z, 2.2)) || g.peds.peds.some((q) => q.live && hit(q.x, q.z, 0.4)); },
   /** A light ahead that is not green, close enough that braking has to start now. */

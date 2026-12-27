@@ -116,7 +116,8 @@ export class MissionRunner {
     const m = this.active, s = this.current; if (!m || !s || this.status !== 'running' || f.busy || this.boarding) return;
     if (this.left !== null) { this.left -= dt; if (this.left <= 0) { this.left = 0; this.fail('Süre doldu'); return; } }
     if (f.carHealth <= 8) { this.fail('Araç kullanılamaz hale geldi'); return; }
-    const enter = m.steps.findIndex((q) => q.kind === 'enter'); if (enter >= 0 && this.step > enter && s.kind !== 'use' && f.carDist > 140) { this.fail('Aracı terk ettin'); return; }
+    // On foot for a step, or told to go back to the car: no reason to fail for being far from it
+    const enter = m.steps.findIndex((q) => q.kind === 'enter'); if (enter >= 0 && this.step > enter && s.kind !== 'use' && s.kind !== 'enter' && f.carDist > 140) { this.fail('Aracı terk ettin'); return; }
     const t = this.target()!, d = Math.hypot(f.x - t.x, f.z - t.z), needsCar = enter >= 0 && this.step > enter;
     const inside = (w: number, l: number): boolean => { const c = Math.cos(t.yaw), q = Math.sin(t.yaw), dx = f.x - t.x, dz = f.z - t.z; return Math.abs(dx * c - dz * q) < w / 2 && Math.abs(dx * q + dz * c) < l / 2; };
     const settle = (ok: boolean): boolean => { this.hold = ok && Math.abs(f.speed) < 0.35 ? this.hold + dt : 0; return this.hold > 0.6; };

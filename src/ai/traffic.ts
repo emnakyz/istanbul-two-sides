@@ -139,7 +139,7 @@ export class Traffic {
       }
       // Anything standing or moving across the path ahead
       const look = Math.min(40, 5 + c.v * 1.7), hw = c.car.info.width / 2 + 0.28;
-      for (const o of obstacles) { if (Math.abs(o.x - c.car.pos.x) > look + 6 || Math.abs(o.z - c.car.pos.z) > look + 6) continue; const slow = Math.hypot(o.vx, o.vz) < 3.4; for (let d = half * 0.6; d < half + look; d += 1.3) { const q = this.point(c, c.s + d), t = slow ? Math.min(1, (d / Math.max(2, c.v)) * 0.7) : 0; if (Math.hypot(o.x + o.vx * t - q[0], o.z + o.vz * t - q[1]) < hw + o.r || Math.hypot(o.x - q[0], o.z - q[1]) < hw + o.r) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); see(Math.max(0.02, d - half - 0.5), Math.max(0, o.vx * fx + o.vz * fz), o, o.ped ? 'person' : 'obstacle'); if (!o.ped) c.honk += STEP; break; } } }
+      for (const o of obstacles) { if (Math.abs(o.x - c.car.pos.x) > look + 6 || Math.abs(o.z - c.car.pos.z) > look + 6) continue; const slow = Math.hypot(o.vx, o.vz) < 3.4; for (let d = half * 0.6; d < half + look; d += 1.3) { const q = this.point(c, c.s + d), t = slow ? Math.min(1, (d / Math.max(2, c.v)) * 0.7) : 0; if (Math.hypot(o.x + o.vx * t - q[0], o.z + o.vz * t - q[1]) < hw + o.r || Math.hypot(o.x - q[0], o.z - q[1]) < hw + o.r) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); see(Math.max(0.02, d - half - 0.5), Math.max(0, o.vx * fx + o.vz * fz), o, o.ped ? 'person' : 'obstacle'); if (!o.ped || Math.hypot(o.vx, o.vz) < 0.3) c.honk += STEP; /* nobody honks at people who are crossing */ break; } } }
       // Other traffic that is not ahead in the same lane: merging, crossing or passing
       c.seen = 0;
       for (const o of this.cars) {
