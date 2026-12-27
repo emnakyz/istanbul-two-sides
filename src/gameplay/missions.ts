@@ -1,5 +1,5 @@
 /** Mission data and the reusable state machine. No rendering code: everything the rules need arrives as plain facts. */
-import type { V2 } from '../world/plan';
+import { tramStop, type V2 } from '../world/plan';
 import { along, offsetPose, type RoadNetwork } from '../world/roads';
 import { gate } from '../world/ferryLines';
 import { MISSIONS_V2 } from './missions2';
@@ -26,6 +26,8 @@ export type Step = Base & (
   | { kind: 'reach'; at: Spot; r: number }
   /** Take the ferry that leaves from this pier. */
   | { kind: 'ferry'; from: string }
+  /** Ride the red tram from one stop to another and get off there. */
+  | { kind: 'tram'; from: string; to: string }
   | { kind: 'park'; at: Spot; w: number; l: number }
   | { kind: 'pickup'; npc: string; r: number; lines: readonly Line[] }
   | { kind: 'dropoff'; npc: string; at: Spot; w: number; l: number; lines: readonly Line[] }
@@ -81,7 +83,7 @@ export const MISSIONS: readonly Mission[] = [
 ];
 
 /** What the rules can see each frame. */
-export interface Facts { x: number; z: number; driving: boolean; /** Driving the mission car. */ own: boolean; speed: number; carHealth: number; carDist: number; interact: boolean; boarded: boolean; /** Set while a dialogue is open. */ busy: boolean; /** Pier the player has just come to by ferry. */ arrived?: string | null }
+export interface Facts { x: number; z: number; driving: boolean; /** Driving the mission car. */ own: boolean; speed: number; carHealth: number; carDist: number; interact: boolean; boarded: boolean; /** Set while a dialogue is open. */ busy: boolean; /** Pier the player has just come to by ferry. */ arrived?: string | null; /** Stop at which the player has just got off the tram. */ tram?: string | null }
 export type Status = 'idle' | 'running' | 'failed';
 export interface ActiveState { id: string; step: number; left: number | null }
 
@@ -110,7 +112,7 @@ export class MissionRunner {
   }
   save(): ActiveState | null { return this.active && this.status === 'running' ? { id: this.active.id, step: this.step, left: this.left } : null; }
   /** Position of the current objective. */
-  target(): Pose | null { const s = this.current, m = this.active; if (!s || !m) return null; switch (s.kind) { case 'talk': case 'pickup': return resolveSpot(this.net, m.actors[s.npc]!.at); case 'enter': return resolveSpot(this.net, m.car.at); case 'ferry': return gate(s.from); default: return resolveSpot(this.net, s.at); } }
+  target(): Pose | null { const s = this.current, m = this.active; if (!s || !m) return null; switch (s.kind) { case 'talk': case 'pickup': return resolveSpot(this.net, m.actors[s.npc]!.at); case 'enter': return resolveSpot(this.net, m.car.at); case 'ferry': return gate(s.from); case 'tram': return tramStop(s.from); default: return resolveSpot(this.net, s.at); } }
 
   update(dt: number, f: Facts): void {
     const m = this.active, s = this.current; if (!m || !s || this.status !== 'running' || f.busy || this.boarding) return;
@@ -124,6 +126,7 @@ export class MissionRunner {
       case 'reach': if (d < s.r && (!needsCar || f.own)) this.next(); break;
       case 'talk': if (d < 3.2 && !f.driving && f.interact) { this.boarding = true; this.say(s.lines, s.npc, () => { if (this.active === m) this.next(); }); } break;
       case 'enter': if (f.own) this.next(); break;
+      case 'tram': if (f.tram === s.to) this.next(); break;
       case 'ferry': if (f.arrived && f.arrived !== s.from) this.next(); break;
       case 'park': if (f.own && settle(inside(s.w - 1.6, s.l - 2.4))) this.next(); break;
       case 'pickup': if (f.boarded) { this.boarding = true; this.say(s.lines, null, () => { if (this.active === m) this.next(); }); } else if (f.own && settle(d < s.r)) this.onEvent('board', s); break;
