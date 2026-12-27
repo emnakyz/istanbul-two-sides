@@ -20,13 +20,15 @@ export class CameraRig {
     if (input.wheel) { this.zoom = clamp(this.zoom + input.wheel * 0.35, 1.6, 6.5); this.carZoom = clamp(this.carZoom + input.wheel * 0.08, 0.7, 1.7); }
   }
   /** Direction the camera looks at, horizontally. */
-  onFoot(p: THREE.Vector3, speed: number, dt: number, s: Settings, exclude?: RAPIER.RigidBody, /** Free way behind the player inside a vehicle. */ room = Infinity): void {
+  onFoot(p: THREE.Vector3, speed: number, dt: number, s: Settings, exclude?: RAPIER.RigidBody): void {
     // With a wall behind the camera, look past the shoulder from higher up: the back would fill the picture
     const tight = clamp((2.2 - this.dist) / 1.3, 0, 1); this.t.set(p.x, p.y + 1.5 + 0.2 * tight, p.z); this.follow(this.t, 18, dt);
     this.side = damp(this.side, (this.mode === 1 ? 0.55 : 0.4) + 0.08 * tight, 5, dt);
-    this.place(this.focus, Math.min(room, this.mode === 1 ? Math.min(this.zoom, 2.1) : this.zoom), room < Infinity ? 0.25 : this.side, dt, exclude);
+    this.place(this.focus, this.mode === 1 ? Math.min(this.zoom, 2.1) : this.zoom, this.side, dt, exclude);
     this.fov(this.mode === 1 ? 54 : 58 + (s.motion ? clamp((speed - 3.5) * 2.2, 0, 6) : 0), dt);
   }
+  /** Through his own eyes: in a tram there is no room behind the player. */
+  eyes(p: THREE.Vector3, dt: number): void { this.t.set(p.x, p.y + 1.62, p.z); this.cam.position.copy(this.t); this.aim(this.t, this.yaw, this.pitch); this.fov(66, dt); this.fresh = true; }
   driving(p: THREE.Vector3, quat: THREE.Quaternion, yaw: number, speed: number, len: number, height: number, dt: number, s: Settings, exclude: RAPIER.RigidBody): void {
     this.idle += dt; const v = Math.abs(speed);
     // Swing behind the car again when the mouse has been still for a moment

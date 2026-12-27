@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1-beta.1] - 2026-12-27
+
+### Fixed
+
+- Inside the red tram the view could end up in a wall. The game now looks through the player's eyes, turns with the car and starts with a look along the saloon.
+- A picture of a shop interior that is lost on the way is asked for again instead of leaving all shop windows empty.
+
 ## [2.1.0-beta.1] - 2026-12-27
 
 Taksim Square and İstiklal Avenue.
