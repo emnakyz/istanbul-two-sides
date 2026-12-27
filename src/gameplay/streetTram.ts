@@ -88,6 +88,8 @@ export class StreetTram {
     for (const id of FOLK) { const v = await CharacterView.create(id); v.setState('sit', { fade: 0.01 }); v.ground = () => this.run.y + CAR.floor; person(v); this.folk.push(v); } this.driver = await CharacterView.create(DRIVER); this.driver.ground = () => this.run.y + CAR.floor; person(this.driver); this.change(true);
   }
   get aboard(): boolean { return this.phase !== 'none'; }
+  /** Past the door, not yet on the way out: the game looks through the player's eyes. */
+  get inside(): boolean { return this.phase === 'aboard'; }
   /** Where the ride goes, for the display. */
   get sign(): string { const r = this.run; return r.open ? r.stops[r.stop]!.name : `Sonraki durak: ${r.stops[r.stop]!.name}`; }
   /** Name of the stop next to a place, and the seconds until the doors are open there. */
@@ -105,30 +107,29 @@ export class StreetTram {
     if (this.phase === 'aboard') {
       if (!r.open) { this.message('Tramvay durakta durunca inebilirsin'); return true; }
       const door = this.spot.z >= 0 ? CAR.door : -CAR.door, free = [door, -door].find((d) => { const [x, z] = r.world(r.side * (CAR.wide + 0.75), d); return this.physics.capsuleFree(x, heightAt(x, z) + CURB + 0.05, z, 0.25, 0.5, p.body); }); if (free === undefined) { this.message('Kapının önü dolu'); return true; }
-      this.from.copy(this.spot); this.spot.set(r.side * (CAR.wide + 0.75), 0, free); this.phase = 'out'; this.t = 0; r.hold = true; return true;
+      this.from.copy(this.spot); this.spot.set(r.side * (CAR.wide + 0.75), 0, free); this.phase = 'out'; p.view.root.visible = true; this.t = 0; r.hold = true; return true;
     }
     if (this.phase !== 'none') return true; const d = this.doorAt(p.pos.x, p.pos.z); if (d === null) return false;
     p.frozen = true; p.setCollision(false); p.view.setState(null); p.view.ground = () => this.run.y + CAR.floor; this.phase = 'in'; this.t = 0; r.hold = true; this.root.updateMatrixWorld(); this.from.copy(this.root.worldToLocal(V.copy(p.pos))); this.spot.set(r.side * 0.5, CAR.floor, d); return true;
   }
-  /** How far the camera can go back from the player without leaving the car; `yaw` is the view direction. */
-  room(yaw: number): number { const a = yaw + Math.PI - this.run.yaw, x = Math.sin(a), z = Math.cos(a), q = this.spot, side = Math.abs(x) < 1e-3 ? 9 : (Math.sign(x) * (CAR.wide - 0.2) - q.x) / x, end = Math.abs(z) < 1e-3 ? 9 : (Math.sign(z) * (CAR.half - 0.45) - q.z) / z; return Math.max(0.75, Math.min(side, end)); }
   /** Place a save returns to while the player rides. */
   get refuge(): { x: number; z: number; yaw: number } | null { return this.aboard ? tramStop(this.run.stops[this.run.stop]!.name) : null; }
   /** Lets the tram wait at a stop until the player is in it (missions, behind a faded screen); null: as the timetable says. */
   callTo(name: string | null): void { if (this.aboard) return; const i = name === null ? -1 : this.run.stops.findIndex((q) => q.name === name); this.run.hold = i >= 0; if (i >= 0 && !(this.run.standing && this.run.stop === i)) this.run.berth(i); this.sync(true); }
   /** Off the car without a stop (loading a save, restarting, fainting). */
-  leave(): void { if (this.phase === 'none') return; this.phase = 'none'; this.run.hold = false; const p = this.player; p.view.ground = null; p.frozen = false; p.setCollision(true); }
+  leave(): void { if (this.phase === 'none') return; this.phase = 'none'; this.run.hold = false; const p = this.player; p.view.root.visible = true; p.view.ground = null; p.frozen = false; p.setCollision(true); }
   /** Walking inside: an aisle between the benches, a platform at each end. */
   walk(mx: number, mz: number, cam: number): void {
     if (this.phase !== 'aboard') return; const p = this.player, l = Math.hypot(mx, mz), sp = l ? 1.4 : 0, q = this.spot;
     if (l) { const a = cam + Math.atan2(-mx, mz), r = a - this.run.yaw; p.yaw = dampAngle(p.yaw, a, 10, STEP); let x = q.x + Math.sin(r) * sp * STEP; const z = clamp(q.z + Math.cos(r) * sp * STEP, -3.05, 3.05), w = Math.abs(z) > 2.45 ? 0.62 : 0.24; if (Math.abs(x) > w) x = Math.sign(x) * Math.max(w, Math.abs(x) - 2 * STEP); this.going = Math.hypot(x - q.x, z - q.z) > 0.3 * sp * STEP; q.x = x; q.z = z; } else this.going = false;
     p.view.speed = damp(p.view.speed, this.going ? sp : 0, 10, STEP);
   }
-  step(people: Iterable<Person>): void {
+  /** One fixed step. While the player is inside: how far the car has turned, and once a direction to look in, along the car. */
+  step(people: Iterable<Person>): { turn: number; set?: number } | null {
     const r = this.run, yaw = r.yaw, was = r.s; r.step(STEP, people); this.roll += ((r.s - was) / 0.36); this.sync(false);
-    if (this.phase === 'none') return; const p = this.player; p.yaw += Math.atan2(Math.sin(r.yaw - yaw), Math.cos(r.yaw - yaw)); if (this.phase === 'aboard') return; this.t = Math.min(1, this.t + STEP / 0.75); p.view.speed = 1.2;
-    if (this.t < 1) return; r.hold = false; if (this.phase === 'in') { this.phase = 'aboard'; return; }
-    const [x, z] = r.world(this.spot.x, this.spot.z); this.leave(); p.teleport(x, z, p.yaw); this.arrived = r.stops[r.stop]!.name;
+    if (this.phase === 'none') return null; const p = this.player, turn = Math.atan2(Math.sin(r.yaw - yaw), Math.cos(r.yaw - yaw)); p.yaw += turn; if (this.phase === 'aboard') return { turn }; this.t = Math.min(1, this.t + STEP / 0.75); p.view.speed = 1.2;
+    if (this.t < 1) return { turn }; r.hold = false; if (this.phase === 'in') { this.phase = 'aboard'; p.view.root.visible = false; return { turn, set: r.yaw + (this.spot.z > 0 ? Math.PI : 0) }; }
+    const [x, z] = r.world(this.spot.x, this.spot.z), out = p.yaw; this.leave(); p.teleport(x, z, out); this.arrived = r.stops[r.stop]!.name; return { turn: 0, set: out };
   }
   private sync(now: boolean): void { const r = this.run; Q.setFromEuler(E.set(r.pitch, r.yaw, 0, 'YXZ')); if (now) { this.body.setTranslation({ x: r.x, y: r.y, z: r.z }, true); this.body.setRotation(Q, true); } else { this.body.setNextKinematicTranslation({ x: r.x, y: r.y, z: r.z }); this.body.setNextKinematicRotation(Q); } }
   /** For people and for whoever may be run over; a tram that carries the player does not run him over. */

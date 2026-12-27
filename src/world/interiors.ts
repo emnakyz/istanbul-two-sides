@@ -22,14 +22,17 @@ export function emptyRooms(): THREE.DataArrayTexture {
   const t = array(1, 1); t.image.data = new Uint8Array(INTERIORS.flatMap(() => [118, 104, 88, 255, 0, 0, 0, 0, 0, 0, 0, 0])); t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
+/** One picture; a lost connection gets two more chances, otherwise a single failure would leave every shop in the city empty. */
+async function picture(kind: string): Promise<Blob> {
+  for (let n = 1; ; n++) try { const r = await fetch(`textures/interiors/${kind}.webp`, { priority: 'low' }); if (!r.ok) throw new Error(`interior ${kind}: HTTP ${r.status}`); return await r.blob(); } catch (e) { if (n === 3) throw e; await new Promise((f) => setTimeout(f, n * 1500)); }
+}
 /** Fetches the pictures one after the other, behind everything the start needs; nothing waits for them. */
 export async function loadRooms(renderer: THREE.WebGLRenderer, half: boolean): Promise<THREE.DataArrayTexture> {
   const w = half ? W / 2 : W, h = half ? H / 2 : H, gl = renderer.getContext() as WebGL2RenderingContext, t = array(w, h); t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.source.dataReady = false; t.needsUpdate = true; renderer.initTexture(t);
   const bind = (): void => { renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, (renderer.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture); };
   try {
     for (const [i, kind] of INTERIORS.entries()) {
-      const r = await fetch(`textures/interiors/${kind}.webp`, { priority: 'low' }); if (!r.ok) throw new Error(`interior ${kind}: HTTP ${r.status}`);
-      const all = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      const all = await createImageBitmap(await picture(kind), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
       for (let k = 0; k < LAYERS; k++) {
         const b = await createImageBitmap(all, 0, (k * all.height) / LAYERS, all.width, all.height / LAYERS, { imageOrientation: 'flipY', premultiplyAlpha: 'none', ...(all.width === w ? {} : { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' as const }) });
         bind(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i * LAYERS + k, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); renderer.state.unbindTexture(); b.close();
