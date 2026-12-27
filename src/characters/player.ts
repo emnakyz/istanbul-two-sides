@@ -9,13 +9,15 @@ import { CharacterView } from './characterView';
 
 const PROBE = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
 const R = 0.28, HALF = 0.6, FEET = R + HALF, GAP = 0.02; // capsule 1.76 m; Rapier keeps it GAP above the ground
+/** Rate at which he brakes after the key is released (1/s), and how many seconds of his speed he still slides from the next step on. */
+const BRAKE = 12, SLIDE = STEP / (Math.exp(BRAKE * STEP) - 1);
 export interface MoveInput { x: number; z: number; run: boolean; jump: boolean; walk: boolean }
 
 export class Player {
   readonly body: RAPIER.RigidBody; readonly collider: RAPIER.Collider; private readonly ctrl: RAPIER.KinematicCharacterController;
   readonly pos = new THREE.Vector3(); private readonly prev = new THREE.Vector3(); readonly render = new THREE.Vector3();
   readonly vel = new THREE.Vector3(); readonly safe = new THREE.Vector3();
-  yaw = 0; grounded = true; health = 100; frozen = false; private runTime = 0; private air = 0; private jumpWait = 0; private landTime = 0; private fallFrom = 0; private stuck = 0; private inWalls = 0; private climb = 0; private climbTo = 0; private climbX = 0; private climbZ = 0;
+  yaw = 0; grounded = true; health = 100; frozen = false; private runTime = 0; private letGo = false; private readonly glide = new THREE.Vector2(); private air = 0; private jumpWait = 0; private landTime = 0; private fallFrom = 0; private stuck = 0; private inWalls = 0; private climb = 0; private climbTo = 0; private climbX = 0; private climbZ = 0;
   recoveries = 0; onRecover: (why: string) => void = () => undefined; onLand: (drop: number) => void = () => undefined;
 
   constructor(private readonly physics: Physics, readonly view: CharacterView, private readonly net: RoadNetwork) {
@@ -39,16 +41,17 @@ export class Player {
     this.prev.copy(this.pos);
     if (this.frozen) { this.vel.set(0, 0, 0); return; }
     const mag = Math.hypot(i.x, i.z), moving = mag > 0.01, s = Math.sin(camYaw), c = Math.cos(camYaw);
+    this.letGo = !moving;
     // i.z forward, i.x right; right of forward (s,c) is (-c, s)
     const wx = moving ? (s * i.z - c * i.x) / mag : 0, wz = moving ? (c * i.z + s * i.x) / mag : 0;
     this.runTime = i.run && moving ? this.runTime + STEP : 0;
     const top = !moving ? 0 : i.run ? clamp(3.2 + this.runTime * 2.6, 3.2, 5.9) : i.walk ? 1.0 : 1.75;
-    const acc = this.grounded ? (moving ? 9 : 12) : 1.8;
+    const acc = this.grounded ? (moving ? 9 : BRAKE) : 1.8;
     this.vel.x = damp(this.vel.x, wx * top, acc, STEP); this.vel.z = damp(this.vel.z, wz * top, acc, STEP);
     if (moving) this.yaw = dampAngle(this.yaw, Math.atan2(wx, wz), this.grounded ? 11 : 3, STEP);
     this.jumpWait -= STEP; this.landTime -= STEP;
     if (i.jump && this.grounded && this.jumpWait <= 0) { this.vel.y = 4.6; this.grounded = false; this.jumpWait = 0.75; this.air = 0.2; this.fallFrom = this.pos.y; this.view.setState('jump', { fade: 0.08, restart: true, rate: 1.5 }); }
-    this.vel.y = this.grounded ? -1.2 : Math.max(-38, this.vel.y - 13.5 * STEP);
+    /* a pull on somebody who stands would slide him down the slope */ this.vel.y = this.grounded ? -Math.min(1.2, Math.hypot(this.vel.x, this.vel.z)) : Math.max(-38, this.vel.y - 13.5 * STEP);
 
     // Lifting the foot onto a kerb or stair: up first, then forward until the ground is underneath. Whoever turns round goes down again
     this.climb = moving && this.vel.y <= 0 && wx * this.climbX + wz * this.climbZ > 0.5 ? this.climb - STEP : 0; const lift = this.climb > 0;
@@ -93,7 +96,7 @@ export class Player {
     this.render.lerpVectors(this.prev, this.pos, alpha);
     this.view.speed = this.frozen ? this.view.speed : damp(this.view.speed, Math.hypot(this.vel.x, this.vel.z), 14, dt);
     if (!this.frozen) { this.view.root.position.copy(this.render); this.view.root.position.y -= GAP; this.view.root.rotation.set(0, this.yaw, 0); }
-    this.view.update(dt);
+    this.view.glide = this.letGo && this.grounded && !this.frozen ? this.glide.set(this.pos.x - this.render.x + this.vel.x * SLIDE, this.pos.z - this.render.z + this.vel.z * SLIDE) : null; this.view.update(dt);
   }
   get speed(): number { return Math.hypot(this.vel.x, this.vel.z); }
 }
