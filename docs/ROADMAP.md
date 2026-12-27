@@ -4,13 +4,17 @@ No dates are promised.
 
 ## Now
 
-- Publish the first public beta (`v2.0.1-beta.1`) and collect feedback.
+- `v2.1.0`: Taksim Square, İstiklal Avenue and the nostalgic red tram, on foot from Galata.
 - Fix problems reported in [Issues](https://github.com/emnakyz/istanbul-two-sides/issues).
 
-## On hold until the current version has settled
+## Planned, in this order
 
-- Taksim and İstiklal Avenue.
-- Further new map areas.
+- Levent and Maslak: a modern business district.
+- A second Bosphorus bridge.
+- A road tunnel under the Bosphorus.
+- Better vehicles, characters and animation.
+- A livelier city (walking cats, more street life) and new missions.
+- A graphics and performance overhaul.
 
 ## Ideas, not committed
 
@@ -18,4 +22,3 @@ No dates are promised.
 - Verification in more browsers.
 - Smaller first download.
 - Gamepad support.
-- Less foot sliding when stopping from a run.

@@ -160,6 +160,7 @@ src/
   ai/          trafik, yayalar, polis, kuşlar, yük gemileri
   gameplay/    görevler, görev yönetimi, kayıtlar, vapurlar
   ui/          menüler, ekran göstergeleri, harita (Türkçe)
+assets-src/    paketlenmiş şehir dokularının kaynakları, oyunla dağıtılmaz
 public/        modeller, dokular, gökyüzleri, emek listesi
 tests/         birim (Vitest), uçtan uca ve duman testleri (Playwright)
 scripts/       varlık denetimi, yayın derlemesi denetimi, ölçümler
@@ -169,7 +170,7 @@ docs/          belgeler
 ## Testler
 
 ```bash
-npm test                  # 109 birim testi
+npm test                  # 114 birim testi
 npm run assets:validate   # yayımlanan model ve dokuları denetler
 npm run check:dist        # derlemeden sonra: dist/ içinde geliştirme aracı ya da istenmeyen dosya yok
 npm run test:e2e          # tarayıcı testleri: kurulu Chrome, gerçek GPU, Windows
@@ -177,7 +178,7 @@ npx playwright install chromium   # ilk smoke testinden önce bir kez: test tara
 npm run test:smoke        # derlemeden sonra: yayın derlemesini yazılım WebGL ile açar
 ```
 
-Son yerel koşu (25.12.2026): 36 tarayıcı testinin 35’i geçti. Kalan tek test (11. görev: test sürücüsü trafikte takıldı) tekrarlanan 4 koşunun 4’ünde geçti; trafiğe bağlı testler kararsız olabilir. Birim testleri: 109/109.
+Son yerel koşu (27.12.2026): 36 tarayıcı testinin 36’sı ve 114 birim testinin 114’ü geçti.
 
 Ayrıntılar: [docs/TESTING.md](docs/TESTING.md).
 
@@ -193,7 +194,7 @@ Ayrıntılar: [docs/TESTING.md](docs/TESTING.md).
 - Masaüstü Chrome ile denendi. Diğer tarayıcılar doğrulanmadı.
 - Şehir sıkıştırılmış ve kurgusaldır.
 - Binaların içine girilemez; dükkân içleri vitrin arkasında bir görsel etkidir.
-- Karakter koşudan dururken ayağı görünür biçimde kayabilir.
+- Kediler henüz hareket etmiyor; dükkân içleri gerçekten çok çizim gibi duruyor.
 
 ## Varlık emekleri
 
