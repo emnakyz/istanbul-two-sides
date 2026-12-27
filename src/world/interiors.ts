@@ -22,13 +22,13 @@ export function emptyRooms(): THREE.DataArrayTexture {
   const t = array(1, 1); t.image.data = new Uint8Array(INTERIORS.flatMap(() => [118, 104, 88, 255, 0, 0, 0, 0, 0, 0, 0, 0])); t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
-/** Fetches the pictures, a few at a time; nothing waits for them. */
+/** Fetches the pictures one after the other, behind everything the start needs; nothing waits for them. */
 export async function loadRooms(renderer: THREE.WebGLRenderer, half: boolean): Promise<THREE.DataArrayTexture> {
-  const w = half ? W / 2 : W, h = half ? H / 2 : H, gl = renderer.getContext() as WebGL2RenderingContext, t = array(w, h); t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.source.dataReady = false; t.needsUpdate = true; renderer.initTexture(t);
+  const w = half ? W / 2 : W, h = half ? H / 2 : H, gl = renderer.getContext() as WebGL2RenderingContext, t = array(w, h); t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.source.dataReady = false; t.needsUpdate = true; renderer.initTexture(t);
   const bind = (): void => { renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, (renderer.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture); };
-  const queue = [...INTERIORS.entries()], worker = async (): Promise<void> => {
-    for (let q = queue.shift(); q; q = queue.shift()) {
-      const [i, kind] = q, r = await fetch(`textures/interiors/${kind}.webp`); if (!r.ok) throw new Error(`interior ${kind}: HTTP ${r.status}`);
+  try {
+    for (const [i, kind] of INTERIORS.entries()) {
+      const r = await fetch(`textures/interiors/${kind}.webp`, { priority: 'low' }); if (!r.ok) throw new Error(`interior ${kind}: HTTP ${r.status}`);
       const all = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
       for (let k = 0; k < LAYERS; k++) {
         const b = await createImageBitmap(all, 0, (k * all.height) / LAYERS, all.width, all.height / LAYERS, { imageOrientation: 'flipY', premultiplyAlpha: 'none', ...(all.width === w ? {} : { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' as const }) });
@@ -36,7 +36,6 @@ export async function loadRooms(renderer: THREE.WebGLRenderer, half: boolean): P
       }
       all.close();
     }
-  };
-  try { await Promise.all([worker(), worker(), worker()]); } catch (e) { t.dispose(); throw e; }
+  } catch (e) { t.dispose(); throw e; }
   bind(); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); renderer.state.unbindTexture(); return t;
 }

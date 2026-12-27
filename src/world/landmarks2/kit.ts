@@ -276,8 +276,11 @@ export class Kit {
     sf.face(this.S(s.mat), Array.from({ length: n + 1 }, (_, i) => V(P(1, n - i), 0)), s.col); sf.face(this.S(s.mat), Array.from({ length: n + 1 }, (_, i) => V(P(1, i), -t)), s.col);
     for (let i = 0; i < n; i++) { const a = P(1.04, i), c = P(1.04, i + 1), e = P(i0, i), g = P(i0, i + 1); sf.face(T, [V(e, 0.22), V(g, 0.22), V(c, 0.22), V(a, 0.22)], s.trim); sf.face(T, [V(e, 0), V(g, 0), V(g, 0.22), V(e, 0.22)], mul(s.trim, 0.8)); sf.face(this.S('lead'), [V(a, 0.22), V(c, 0.22), V(c, -t), V(a, -t)], LEAD); }
   }
-  /** Round plate on a wall. */
-  disc(sf: Fr, m: number, y: number, r: number, z: number, mat: string, col: RGB, ext = 0, n = 28): void { sf.face(this.S(mat), Array.from({ length: n }, (_, i) => { const a = (-i / n) * TAU; return [m + Math.sin(a) * r, y + Math.cos(a) * r, z] as P3; }), col, ext); }
+  /** Round plate on a wall; as a window it takes the dark pane of the atlas, metres would hit some curtain or other. */
+  disc(sf: Fr, m: number, y: number, r: number, z: number, mat: string, col: RGB, ext = 0, n = 28): void {
+    const ang = Array.from({ length: n }, (_, i) => (-i / n) * TAU), [u0, v0, u1, v1] = darkUV;
+    sf.face(this.S(mat), ang.map((a) => [m + Math.sin(a) * r, y + Math.cos(a) * r, z] as P3), col, ext, mat === 'glassWin' ? ang.map((a): XZ => [(u0 + u1) / 2 + (Math.sin(a) * (u1 - u0)) / 2.1, (v0 + v1) / 2 + (Math.cos(a) * (v1 - v0)) / 2.1]) : undefined);
+  }
   clock(sf: Fr, m: number, y: number, r: number, z: number): void {
     const F = this.S('frame'), ink: RGB = [0.03, 0.03, 0.04]; this.disc(sf, m, y, r * 1.14, z, 'frame', [0.25, 0.18, 0.08]); this.disc(sf, m, y, r, z + 0.03, 'lampPanel', [0.86, 0.84, 0.76], 2);
     const hand = (a: number, l: number, w: number, r0 = -0.12): void => { const c = Math.cos(a), q = Math.sin(a), v = (u: number, t: number): P3 => [m + (q * t + c * u) * r, y + (c * t - q * u) * r, z + 0.05]; sf.face(F, [v(-w, r0), v(w, r0), v(w * 0.5, l), v(-w * 0.5, l)], ink); }; for (let i = 0; i < 12; i++) hand((i / 12) * TAU, 0.92, i % 3 ? 0.025 : 0.045, 0.74); const p = sf.p(m, y, z + 0.055); this.out.clocks.push({ x: p[0], y: p[1], z: p[2], yaw: sf.yaw, r });
