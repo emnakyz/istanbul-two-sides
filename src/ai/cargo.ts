@@ -28,10 +28,22 @@ class Freighter {
     const u = Math.min(1, this.s / this.len), over = Math.max(0, this.s - this.len); this.curve.getPointAt(u, this.p); this.curve.getTangentAt(u, this.t); this.x = this.p.x + this.t.x * over; this.z = this.p.z + this.t.z * over; this.yaw = Math.atan2(this.t.x, this.t.z);
   }
 }
+/** Hull paint (linear; null keeps the model's navy blue) and tiers of containers in the nine bays from the bridge to the bow, so that no two ships look alike. */
+const LOOKS = [{ hull: null, tiers: [3, 3, 3, 3, 3, 3, 3, 3, 3] }, { hull: [0.13, 0.014, 0.012], tiers: [3, 1, 2, 3, 0, 1, 3, 2, 1] }] as const;
+/** Leaves out the containers above the given tier of their bay; what lies outside the bays stays. */
+export function stow(g: THREE.BufferGeometry, tiers: readonly number[]): THREE.BufferGeometry {
+  const p = g.getAttribute('position'), ix = g.index!, keep: number[] = [], BAY0 = -13.7, BAY = 6.27, DECK = 7.5, BOX = 2.6;
+  for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], z = t.reduce((s, k) => s + p.getZ(k) / 3, 0), top = Math.max(...t.map((k) => p.getY(k))); if (z < BAY0 - 0.05 || Math.round((top - DECK) / BOX) <= tiers[Math.min(tiers.length - 1, Math.max(0, Math.floor((z - BAY0) / BAY)))]!) keep.push(...t); }
+  const out = g.clone(); out.setIndex(keep); return out;
+}
+/** The hull is told from the rest of the painted parts by its vertex colour. */
+function repaint(g: THREE.BufferGeometry, hull: readonly [number, number, number]): THREE.BufferGeometry { const out = g.clone(), c = out.getAttribute('color'); for (let i = 0; i < c.count; i++) if (c.getX(i) < 0.004 && c.getZ(i) > 0.01 && c.getZ(i) < 0.04) c.setXYZ(i, ...hull); return out; }
 export class Cargo {
   readonly ships: readonly Freighter[];
   constructor(ferries: readonly Runner[]) { this.ships = [new Freighter(true, 0.55, ferries), new Freighter(false, 0.3, ferries)]; }
-  async load(add: (o: THREE.Object3D) => void): Promise<void> { const m = (await asset.gltf('models/props/cargo_ship.glb')).scene; for (const f of this.ships) { f.root.add(m.clone(true)); f.root.traverse((o) => { o.castShadow = o.receiveShadow = true; }); add(f.root); } }
+  async load(add: (o: THREE.Object3D) => void): Promise<void> { const m = (await asset.gltf('models/props/cargo_ship.glb')).scene; for (const [i, f] of this.ships.entries()) {
+    const look = LOOKS[i % LOOKS.length]!; f.root.add(m.clone(true));
+    f.root.traverse((o) => { o.castShadow = o.receiveShadow = true; const q = o as THREE.Mesh; if (!q.isMesh || !look.hull) return; const n = (q.material as THREE.Material).name; if (n === 'box') q.geometry = stow(q.geometry, look.tiers); else if (n === 'cargo_ship_paint') q.geometry = repaint(q.geometry, look.hull); else if (n === 'name') q.visible = false; }); add(f.root); } }
   frame(dt: number, time: number, cam: THREE.Vector3, seen: (x: number, z: number) => boolean): void {
     for (const [i, f] of this.ships.entries()) { f.step(dt, seen); f.root.visible = Math.hypot(f.x - cam.x, f.z - cam.z) < 3000; f.root.position.set(f.x, Math.sin(time * 0.35 + i) * 0.04, f.z); f.root.rotation.set(0, f.yaw, Math.sin(time * 0.4 + i * 2) * 0.004); }
   }
