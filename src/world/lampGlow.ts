@@ -27,7 +27,7 @@ export class LampGlow {
   /** `real`: brightness of the real light at a lamp, 0…1. */
   update(lamps: readonly Lamp[], real: ReadonlyMap<Lamp, number>, cars: readonly CarLights[]): void {
     const on = this.mesh.geometry.getAttribute('aOn') as THREE.InstancedBufferAttribute; let n = 0;
-    for (const l of lamps) { const k = 1 - (real.get(l) ?? 0); if (k < 0.02 || n >= CAP) continue; this.matrix(l).toArray(this.mesh.instanceMatrix.array, n * 16); on.array[n++] = k; }
+    for (const l of lamps) { const on1 = real.get(l) ?? 0, k = l.pool ? 0.4 - 0.12 * on1 : 1 - on1; /* masts: wide and weak, also under a real light, which does not reach as far */ if (k < 0.02 || n >= CAP) continue; this.matrix(l).toArray(this.mesh.instanceMatrix.array, n * 16); on.array[n++] = k; }
     for (const c of cars) { if (n >= CAP) break; M.compose(P.set(0, 0.16, c.info.length / 2 + 6.4).applyQuaternion(c.quat).add(c.pos), c.quat, S).toArray(this.mesh.instanceMatrix.array, n * 16); on.array[n++] = -1; } // negative: white headlights
     let h = 0; for (const c of cars) for (const [x, y, z] of c.info.headlights) if (h < 128) M.compose(P.set(x, y, z + 0.14).applyQuaternion(c.quat).add(c.pos), c.quat, DISC).toArray(this.discs.instanceMatrix.array, h++ * 16); this.discs.count = h; this.discs.visible = h > 0; if (h) this.discs.instanceMatrix.needsUpdate = true;
     this.mesh.count = n; this.mesh.visible = n > 0; if (n) this.mesh.instanceMatrix.needsUpdate = on.needsUpdate = true;
@@ -35,6 +35,6 @@ export class LampGlow {
   /** Lies on the slope of the ground. */
   private matrix(l: Lamp): THREE.Matrix4 {
     let m = this.at.get(l); if (m) return m; const f = (x: number, z: number): number => this.floor(l.x + x, l.z + z, l.y - 5), d = 5, y = f(0, 0), n = new THREE.Vector3(f(-d, 0) - f(d, 0), 2 * d, f(0, -d) - f(0, d)).normalize();
-    m = new THREE.Matrix4().compose(new THREE.Vector3(l.x, y + 0.07, l.z), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n), new THREE.Vector3(SIZE, 1, SIZE)); this.at.set(l, m); return m;
+    m = new THREE.Matrix4().compose(new THREE.Vector3(l.x, y + 0.07, l.z), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n), new THREE.Vector3(SIZE * (l.pool ?? 1), 1, SIZE * (l.pool ?? 1))); this.at.set(l, m); return m;
   }
 }

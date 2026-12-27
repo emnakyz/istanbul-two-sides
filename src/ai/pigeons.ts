@@ -37,7 +37,7 @@ export class Flock {
   }
 }
 
-const SQUARES = AREAS.filter((a) => a.poly && a.keepOut && (a.mat === 'promenade' || a.mat === 'marble')).map((a) => ({ poly: a.poly!, x: a.poly!.reduce((s, p) => s + p[0], 0) / a.poly!.length, z: a.poly!.reduce((s, p) => s + p[1], 0) / a.poly!.length })).filter((a) => polySdf(a.poly, a.x, a.z) < -8);
+const SQUARES = AREAS.filter((a) => a.poly && a.keepOut && (a.mat === 'promenade' || a.mat === 'marble' || a.id === 'tk-meydan')).map((a) => ({ poly: a.poly!, x: a.poly!.reduce((s, p) => s + p[0], 0) / a.poly!.length, z: a.poly!.reduce((s, p) => s + p[1], 0) / a.poly!.length })).filter((a) => polySdf(a.poly, a.x, a.z) < -8);
 /** The square a point lies on or next to. */
 export const squareAt = (x: number, z: number, reach: number): { poly: readonly V2[]; x: number; z: number } | null => SQUARES.reduce<{ q: (typeof SQUARES)[number] | null; d: number }>((m, q) => { const d = Math.hypot(q.x - x, q.z - z); return d < m.d ? { q, d } : m; }, { q: null, d: reach }).q;
 

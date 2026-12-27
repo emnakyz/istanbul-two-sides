@@ -22,6 +22,11 @@ export class Sound {
   beep(on: boolean, gain = 0.09): void { if (this.ctx) this.horn.gain.setTargetAtTime(on ? gain : 0, this.ctx.currentTime, 0.015); }
   /** Horn of another car, quieter with distance. */
   far(dist: number): void { if (!this.ctx) return; const g = clamp(0.05 - dist * 0.0006, 0, 0.05), t = this.ctx.currentTime; this.horn.gain.setTargetAtTime(g, t, 0.02); this.horn.gain.setTargetAtTime(0, t + 0.32, 0.03); }
+  /** Foot gong of the old tram: two strokes on a small bell. */
+  gong(dist: number): void {
+    const c = this.ctx; if (!c || dist > 90) return;
+    for (const d of [0, 0.24]) for (const [hz, a, len] of [[1180, 0.05, 0.9], [2790, 0.022, 0.45], [4310, 0.01, 0.2]] as const) { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d; o.frequency.value = hz; g.gain.setValueAtTime(a * (1 - dist / 90) ** 2, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(this.master); o.start(t); o.stop(t + len); }
+  }
   /** Steam horn of a ferry: one long, low chord. */
   ship(dist: number): void {
     const c = this.ctx; if (!c || dist > 600) return; const t = c.currentTime, g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520 - dist * 0.5; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16 * (1 - dist / 600) ** 2, t + 0.18); g.gain.setValueAtTime(0.16 * (1 - dist / 600) ** 2, t + 1.9); g.gain.linearRampToValueAtTime(0, t + 2.5); f.connect(g).connect(this.master);

@@ -20,11 +20,11 @@ export class CameraRig {
     if (input.wheel) { this.zoom = clamp(this.zoom + input.wheel * 0.35, 1.6, 6.5); this.carZoom = clamp(this.carZoom + input.wheel * 0.08, 0.7, 1.7); }
   }
   /** Direction the camera looks at, horizontally. */
-  onFoot(p: THREE.Vector3, speed: number, dt: number, s: Settings, exclude?: RAPIER.RigidBody): void {
+  onFoot(p: THREE.Vector3, speed: number, dt: number, s: Settings, exclude?: RAPIER.RigidBody, /** Free way behind the player inside a vehicle. */ room = Infinity): void {
     // With a wall behind the camera, look past the shoulder from higher up: the back would fill the picture
     const tight = clamp((2.2 - this.dist) / 1.3, 0, 1); this.t.set(p.x, p.y + 1.5 + 0.2 * tight, p.z); this.follow(this.t, 18, dt);
     this.side = damp(this.side, (this.mode === 1 ? 0.55 : 0.4) + 0.08 * tight, 5, dt);
-    this.place(this.focus, this.mode === 1 ? Math.min(this.zoom, 2.1) : this.zoom, this.side, dt, exclude);
+    this.place(this.focus, Math.min(room, this.mode === 1 ? Math.min(this.zoom, 2.1) : this.zoom), room < Infinity ? 0.25 : this.side, dt, exclude);
     this.fov(this.mode === 1 ? 54 : 58 + (s.motion ? clamp((speed - 3.5) * 2.2, 0, 6) : 0), dt);
   }
   driving(p: THREE.Vector3, quat: THREE.Quaternion, yaw: number, speed: number, len: number, height: number, dt: number, s: Settings, exclude: RAPIER.RigidBody): void {

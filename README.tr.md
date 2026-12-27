@@ -30,6 +30,8 @@ Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım h�
 
 | | |
 |---|---|
+| ![Taksim Meydanı](docs/images/13-taksim-square.jpg) Taksim Meydanı | ![İstiklal Caddesi](docs/images/14-istiklal-avenue.jpg) İstiklal Caddesi |
+| ![Kırmızı tramvay](docs/images/15-red-tram.jpg) Kırmızı tramvay | ![Yağmurda kırmızı tramvay](docs/images/16-red-tram-rain.jpg) Yağmurda kırmızı tramvay |
 | ![Panorama](docs/images/01-panorama.jpg) Panorama | ![Boğaz Köprüsü](docs/images/02-bosphorus-bridge.jpg) Boğaz Köprüsü |
 | ![Avrupa Yakası](docs/images/03-european-side.jpg) Avrupa Yakası | ![Pendik marina](docs/images/04-pendik-marina.jpg) Pendik marina |
 | ![Galata Kulesi](docs/images/05-galata-tower.jpg) Galata Kulesi | ![Sultanahmet](docs/images/06-sultanahmet.jpg) Sultanahmet |
@@ -39,11 +41,12 @@ Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım h�
 
 ## Oynanış özellikleri
 
-- Kayıp arkadaş Selim'in izini sürdüğünüz on bir hikâye görevi.
+- Kayıp arkadaş Selim'in izini sürdüğünüz ve sonrasını yaşadığınız on üç hikâye görevi.
 - Yaya: yürüme, koşma, zıplama, konuşma, eşya alma.
 - Binilebilen, sürülebilen, hasar alan ve yola geri alınabilen araçlar.
 - Suyun üzerinde iki karayolu köprüsü ve iki vapur hattı.
-- Trafik ışıklı araç trafiği, yayalar, tramvay, gemiler, martılar, güvercinler ve kediler.
+- İstiklal Caddesi'nin nostaljik kırmızı tramvayı: açık kapıdan binin, içinde dolaşın, bir sonraki durakta inin.
+- Trafik ışıklı araç trafiği, yayalar, tramvaylar, gemiler, martılar, güvercinler ve kediler.
 - Polis ekipleriyle aranma seviyesi.
 - Gece ve gündüz; açık, bulutlu ve yağmurlu hava.
 - Yol işareti konabilen harita, küçük harita, fotoğraf modu ve sinematik şehir turu.
@@ -58,7 +61,7 @@ Ayrıntılar (İngilizce): [docs/GAMEPLAY.md](docs/GAMEPLAY.md).
 | Bölge | Semtler |
 |---|---|
 | Anadolu Yakası | Pendik (başlangıç), Kartal, Maltepe, Bostancı, Kadıköy ve Moda, Üsküdar, Beylerbeyi |
-| Avrupa Yakası | Ortaköy, Beşiktaş, Dolmabahçe ve Kabataş, Karaköy, Galata |
+| Avrupa Yakası | Ortaköy, Beşiktaş, Dolmabahçe ve Kabataş, Karaköy, Galata, İstiklal Caddesi (yalnız yaya), Taksim |
 | Tarihî Yarımada | Eminönü, Sirkeci, Gülhane, Sultanahmet, Sarayburnu |
 
 ## Teknik mimari
@@ -170,7 +173,7 @@ docs/          belgeler
 ## Testler
 
 ```bash
-npm test                  # 114 birim testi
+npm test                  # 140 birim testi
 npm run assets:validate   # yayımlanan model ve dokuları denetler
 npm run check:dist        # derlemeden sonra: dist/ içinde geliştirme aracı ya da istenmeyen dosya yok
 npm run test:e2e          # tarayıcı testleri: kurulu Chrome, gerçek GPU, Windows
@@ -178,7 +181,7 @@ npx playwright install chromium   # ilk smoke testinden önce bir kez: test tara
 npm run test:smoke        # derlemeden sonra: yayın derlemesini yazılım WebGL ile açar
 ```
 
-Son yerel koşu (27.12.2026): 36 tarayıcı testinin 36’sı ve 114 birim testinin 114’ü geçti.
+Son yerel koşu (27.12.2026): 42 tarayıcı testinin 42’si ve 140 birim testinin 140’ı geçti.
 
 Ayrıntılar: [docs/TESTING.md](docs/TESTING.md).
 
@@ -194,7 +197,7 @@ Ayrıntılar: [docs/TESTING.md](docs/TESTING.md).
 - Masaüstü Chrome ile denendi. Diğer tarayıcılar doğrulanmadı.
 - Şehir sıkıştırılmış ve kurgusaldır.
 - Binaların içine girilemez; dükkân içleri vitrin arkasında bir görsel etkidir.
-- Kediler henüz hareket etmiyor; dükkân içleri gerçekten çok çizim gibi duruyor.
+- Kediler henüz hareket etmiyor.
 
 ## Varlık emekleri
 

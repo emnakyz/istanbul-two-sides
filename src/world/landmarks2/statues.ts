@@ -4,13 +4,14 @@ import { BRONZE, chamfer, cornice, type Fr, grow, Kit, mul, ngon, rect, TAU, uni
 import type { Generator } from './index';
 
 /** Tapered capsule: two end points and their radii. */
-type Limb = readonly [ax: number, ay: number, az: number, bx: number, by: number, bz: number, ra: number, rb: number];
+export type Limb = readonly [ax: number, ay: number, az: number, bx: number, by: number, bz: number, ra: number, rb: number];
 const GRANITE: RGB = [0.42, 0.4, 0.38], STONE: RGB = [0.72, 0.69, 0.62];
 /** Bronze, greener where rain settles. */
-const patina = (p: P3): RGB => { const t = 0.5 + 0.5 * Math.sin(p[0] * 5.1 + p[1] * 3.3) * Math.sin(p[2] * 4.7 - p[1] * 2.1), g = 0.22 * t * t; return [BRONZE[0] * (1.05 - g), BRONZE[1] * (1 + g * 0.9), BRONZE[2] * (1 + g * 2.4)]; };
+export const patina = (p: P3): RGB => { const t = 0.5 + 0.5 * Math.sin(p[0] * 5.1 + p[1] * 3.3) * Math.sin(p[2] * 4.7 - p[1] * 2.1), g = 0.22 * t * t; return [BRONZE[0] * (1.05 - g), BRONZE[1] * (1 + g * 0.9), BRONZE[2] * (1 + g * 2.4)]; };
 
 /** Limbs melted together (smooth minimum of their distances); the surface comes from surface nets on a grid of `cell` metres. */
-function sculpt(o: Soup, f: Fr, limbs: readonly Limb[], cell: number, blend: number): void {
+export function sculpt(o: Soup, f: Fr, limbs: readonly Limb[], cell: number, blend: number): void {
+  if (o.mute) return;
   const pad = blend + cell * 3, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const l of limbs) for (let a = 0; a < 3; a++) { const R = Math.max(l[6], l[7]) + pad; lo[a] = Math.min(lo[a]!, l[a]! - R, l[a + 3]! - R); hi[a] = Math.max(hi[a]!, l[a]! + R, l[a + 3]! + R); }
   const [nx, ny, nz] = lo.map((v, a) => Math.ceil((hi[a]! - v) / cell) + 1) as [number, number, number], F = new Float32Array(nx * ny * nz).fill(1e3), id = (x: number, y: number, z: number): number => x + nx * (y + ny * z), at = (a: number, i: number): number => lo[a]! + i * cell;

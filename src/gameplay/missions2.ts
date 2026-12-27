@@ -1,4 +1,4 @@
-/** Missions 04–10: the search for Selim leaves Pendik and crosses the Bosphorus. */
+/** Missions 04–13: the search for Selim leaves Pendik and crosses the Bosphorus; afterwards his pictures become a book. */
 import { gate } from '../world/ferryLines';
 import type { Mission, Spot } from './missions';
 
@@ -119,6 +119,28 @@ export const MISSIONS_V2: readonly Mission[] = [
       { kind: 'enter', text: 'Arabaya dön' },
       { kind: 'reach', at: { road: 'divanyolu', at: -2866, side: 1, off: 'lane' }, r: 14, limit: 240, text: 'Balık soğumadan Sultanahmet’e çık', hint: 'Ankara Caddesi tepeye çıkar' },
       { kind: 'talk', npc: 'elif', text: 'Dikilitaş’ın yanında Elif ve Selim ile buluş', lines: [['Elif', 'Yetiştin! Son çerçeveyi şimdi astık.'], ['Selim', 'Sandığı da bulmuşsun… Dedem görse inanmazdı.'], ['Sen', 'Bütün şehri senin peşinden öğrendim, biliyorsun.'], ['Selim', 'O zaman bir fotoğraf daha çekelim. Bu kez üçümüz.']] },
+    ],
+  },
+  {
+    id: 'm12', no: '12', title: 'Taksim’de Buluşma', reward: 3800, needs: ['m11'], start: { road: 'cihangir', at: -2880, side: 1, off: 'walk' }, hour: 16.4, weather: 0,
+    brief: 'Sergideki kareler kitap oluyor. Derya, Cumhuriyet Anıtı’nda bekliyor; baskı örneğini İstiklal’deki kitapçıdan alıp götür.', done: 'Derya örneği beğendi. Kitabın kapağında kırmızı tramvay olacak.',
+    actors: { arif: { model: 'ped_03', name: 'Arif Usta', at: { road: 'cihangir', at: -2884, side: 1, off: 'walk' }, from: 0, to: 0 }, derya: { model: 'ped_10', name: 'Derya', at: { p: [-2948, -1556], yaw: 2.3 }, from: 2, to: 9 } }, car: NO_CAR,
+    steps: [
+      { kind: 'talk', npc: 'arif', text: 'Kulenin arkasında Arif Usta ile konuş', lines: [['Arif Usta', 'Duydun mu? Selim’in fotoğrafları kitap oluyormuş.'], ['Sen', 'Derya aradı. Baskı örneğini Taksim’e götürecekmişim.'], ['Arif Usta', 'Örnek İstiklal’deki kitapçıda. Yokuşu çık, Tünel’den sonrası düz.'], ['Arif Usta', 'Araba boşuna, orası yayaların.']] },
+      { kind: 'reach', at: { p: [-3003, -1122] }, r: 10, text: 'Yokuşu çıkıp Tünel Meydanı’na yürü', hint: 'Yol haritada çizili: M ile bak' },
+      { kind: 'use', at: { road: 'istiklal', at: -1236, side: 1, off: 'walk' }, prompt: 'Baskı örneğini al', give: 'Baskı örneği alındı', text: 'İstiklal’deki kitapçıdan baskı örneğini al', lines: [['Sen', 'Mürekkebi daha kurumamış. İlk sayfada Pendik sahili var.']] },
+      { kind: 'reach', at: { road: 'istiklal', at: -1470, side: -1, off: 'walk' }, r: 12, text: 'Galatasaray’ı geçip Taksim’e doğru yürü', hint: 'Tramvaya yol ver' },
+      { kind: 'talk', npc: 'derya', text: 'Cumhuriyet Anıtı’nda Derya ile buluş', lines: [['Derya', 'Tam vaktinde! Bakayım… Kâğıdı güzel olmuş.'], ['Sen', 'Selim gördü mü?'], ['Derya', 'Görse sayfaları tek tek değiştirir. Ona baskıdan sonra göstereceğiz.'], ['Derya', 'Bir eksiğimiz var: kapak. Kırmızı tramvay nasıl olur?']] },
+    ],
+  },
+  {
+    id: 'm13', no: '13', title: 'Kırmızı Tramvay', reward: 3200, needs: ['m12'], start: { p: [-2952, -1552], yaw: 2.6 }, hour: 18, weather: 0.5,
+    brief: 'Kapak fotoğrafının filmi, dükkânı kapanmadan Tünel’deki matbaaya yetişmeli. En güzel yol: kırmızı tramvay.', done: 'Film matbaada. Kitabın kapağı hazır, rafta görüşmek üzere.',
+    actors: { derya: { model: 'ped_10', name: 'Derya', at: { p: [-2948, -1556], yaw: 2.3 }, from: 0, to: 1 }, nedim: { model: 'ped_04', name: 'Matbaacı Nedim', at: { road: 'galipdede', at: -2975, side: 1, off: 'walk' }, from: 1, to: 9 } }, car: NO_CAR,
+    steps: [
+      { kind: 'talk', npc: 'derya', text: 'Anıtın yanında Derya ile konuş', lines: [['Derya', 'Kapak karesi bu makarada. Nedim Usta akşama basacak, ama dükkânı Tünel’de.'], ['Sen', 'Koşarım.'], ['Derya', 'Koşma, tramvaya bin. Kapağa koyduğun şeye bir kez binmiş olursun.']] },
+      { kind: 'tram', from: 'Taksim', to: 'Tünel', text: 'Kırmızı tramvayla Tünel’e git', hint: 'Durakta açık kapıda F ile bin, Tünel’de F ile in' },
+      { kind: 'talk', npc: 'nedim', text: 'Galip Dede Caddesi’nde Nedim Usta’yı bul', lines: [['Matbaacı Nedim', 'Kapatıyordum tam. Makara bu mu?'], ['Sen', 'Tramvayla geldi, sallanmıştır biraz.'], ['Matbaacı Nedim', 'Bu şehirde ne sallanmıyor ki. Yarına hazır.']] },
     ],
   },
 ];

@@ -4,12 +4,12 @@ import { expect, open, roam, test } from './helpers';
 test('menu, new game, pause, map and controls work with real clicks and keys', async ({ game: page }) => {
   await expect(page.getByRole('heading', { name: 'ISTANBUL' }).first()).toBeVisible(); await expect(page.getByRole('button', { name: 'Devam Et' })).toBeDisabled();
   await page.getByRole('button', { name: 'Hakkında' }).click(); await expect(page.locator('.credits p')).toHaveCount((JSON.parse(readFileSync('public/credits.json', 'utf8')) as unknown[]).length); await page.getByRole('button', { name: 'Geri' }).click();
-  await page.getByRole('button', { name: 'Kontroller' }).click(); await expect(page.getByText('Araca bin')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.getByRole('button', { name: 'Yeni Oyun' })).toBeVisible();
+  await page.getByRole('button', { name: 'Kontroller' }).click(); await expect(page.getByText('Araca, vapura, tramvaya bin')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.getByRole('button', { name: 'Yeni Oyun' })).toBeVisible();
   await page.evaluate(async () => { window.dbg.game.input.lock = () => undefined; }); await page.getByRole('button', { name: 'Yeni Oyun' }).click();
   await expect(page.locator('.goal b')).toHaveText('Sahilde Kemal’in yanına git'); await expect(page.locator('.money')).toContainText('250 ₺');
   await page.keyboard.press('m'); await expect(page.getByRole('heading', { name: 'Harita' })).toBeVisible(); await page.mouse.click(900, 200); expect(await page.evaluate(() => window.dbg.director.waypoint)).not.toBeNull(); await page.keyboard.press('m');
   await page.keyboard.press('Escape'); await expect(page.getByRole('heading', { name: 'Duraklatıldı' })).toBeVisible(); const t = await page.evaluate(() => window.dbg.game.hour); await page.waitForTimeout(500); expect(await page.evaluate(() => window.dbg.game.hour)).toBe(t);
-  await page.getByRole('button', { name: 'Görevler' }).click(); await expect(page.getByText('Sürüyor')).toBeVisible(); await expect(page.getByText('Kilitli')).toHaveCount(10); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Görevler' }).click(); await expect(page.getByText('Sürüyor')).toBeVisible(); await expect(page.getByText('Kilitli')).toHaveCount(12); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Duraklatıldı' })).toHaveCount(0); expect(await page.evaluate(() => window.dbg.game.state)).toBe('playing');
   await page.keyboard.press('F3'); await expect(page.locator('.stats')).toContainText('Çizim çağrısı'); await page.keyboard.press('F4'); expect(await page.evaluate(() => window.dbg.game.physics.debugOn)).toBe(true);
 });

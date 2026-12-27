@@ -9,14 +9,14 @@ import { coastField, playable } from '../../src/world/plan';
 const net = new RoadNetwork();
 const base: Facts = { x: 0, z: 0, driving: false, own: false, speed: 0, carHealth: 100, carDist: 0, interact: false, boarded: false, busy: false };
 /** The situation in which a step is fulfilled. */
-const solve = (r: MissionRunner, s: Step): Facts => { const t = r.target()!, f = { ...base, x: t.x, z: t.z }; return s.kind === 'talk' || s.kind === 'use' ? { ...f, interact: true } : s.kind === 'ferry' ? { ...f, arrived: 'uskudar' } : s.kind === 'reach' ? { ...f, own: true, driving: true } : { ...f, own: true, driving: true, boarded: s.kind === 'pickup' }; };
+const solve = (r: MissionRunner, s: Step): Facts => { const t = r.target()!, f = { ...base, x: t.x, z: t.z }; return s.kind === 'talk' || s.kind === 'use' ? { ...f, interact: true } : s.kind === 'ferry' ? { ...f, arrived: 'uskudar' } : s.kind === 'tram' ? { ...f, tram: s.to } : s.kind === 'reach' ? { ...f, own: true, driving: true } : { ...f, own: true, driving: true, boarded: s.kind === 'pickup' }; };
 const play = (r: MissionRunner, max = 400): void => { for (let i = 0; i < max && r.active && r.status === 'running'; i++) r.update(0.1, solve(r, r.current!)); };
 
 describe('missions', () => {
   it('can all be completed in order and pay their reward once', () => {
     const r = new MissionRunner(net); let paid = 0; r.onComplete = (m) => { paid += m.reward; };
     for (const m of MISSIONS) { expect(r.available().map((q) => q.id)).toEqual([m.id]); expect(r.start(m.id)).toBe(true); play(r); }
-    expect(r.completed).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11']); expect(paid).toBe(750 + 1200 + 2000 + 2600 + 1800 + 2200 + 3000 + 2400 + 2800 + 6000 + 3500); expect(r.available()).toEqual([]);
+    expect(r.completed).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'm13']); expect(paid).toBe(750 + 1200 + 2000 + 2600 + 1800 + 2200 + 3000 + 2400 + 2800 + 6000 + 3500 + 3800 + 3200); expect(r.available()).toEqual([]);
   });
   it('locks later missions until the earlier one is done', () => { const r = new MissionRunner(net); expect(r.start('m2')).toBe(false); r.completed = ['m1']; expect(r.start('m2')).toBe(true); });
   it('fails when the ferry leaves, and restarts from the beginning with the full time', () => {

@@ -30,6 +30,7 @@ function decal(o: Soup, x: number, z: number, yaw: number, w: number, l: number,
 export function buildMarkings(net: RoadNetwork, b: ChunkedBuilder): BoxCollider[] {
   const r = new Rng(88), colliders: BoxCollider[] = [];
   for (const e of net.edges) {
+    if (!e.road.lanes) continue;
     const P = b, road = e.road, D = (q: V2): Soup => b.soup(q[0], q[1], 'roadDecal');
     const cA = hasCrossing(net, e.a), cB = hasCrossing(net, e.b), run = e.hw - road.park;
     const s0 = cA ? e.trimA + STOP_AT + 0.4 : 0, s1 = e.len - (cB ? e.trimB + STOP_AT + 0.4 : 0);

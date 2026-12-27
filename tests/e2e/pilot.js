@@ -67,7 +67,7 @@ window.pilot = {
   toCar() { const v = dbg.director.car, s = Math.sin(v.yaw), c = Math.cos(v.yaw); this.walk(v.pos.x + c * 2.1, v.pos.z - s * 2.1, 0.9); return this.enter(); },
   /** Walks a longer way along the pavements. */
   async stroll(x, z, r = 1.5) {
-    const g = dbg.game, net = dbg.world.net, p = g.player, raw = net.route([p.pos.x, p.pos.z], [x, z]), way = [];
+    const g = dbg.game, net = dbg.world.net, p = g.player, raw = net.route([p.pos.x, p.pos.z], [x, z], true), way = [];
     for (let i = 1; i < raw.length - 1; i++) { const a = raw[i - 1], b = raw[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = net.nearest(raw[i][0], raw[i][1]).edge, o = e.hw + e.road.walk * 0.4; way.push([raw[i][0] - ((b[1] - a[1]) / l) * o, raw[i][1] + ((b[0] - a[0]) / l) * o]); }
     if (Math.hypot(x - p.pos.x, z - p.pos.z) > 30) for (const [i, q] of way.entries()) if (i % 3 === 0) { this.walk(q[0], q[1], 3, 12); await new Promise((f) => setTimeout(f, 0)); }
     return this.walk(x, z, r, 60);
@@ -79,7 +79,12 @@ window.pilot = {
       const s = d.run.current, step = d.run.step, note = { step, kind: s.kind }; log.push(note); this.blind(() => g.simulate(0.2)); const q = d.goal;
       if (['enter', 'reach', 'park', 'pickup', 'dropoff'].includes(s.kind) && g.ride.phase !== 'driving' && d.car) { const v = d.car; await this.stroll(v.pos.x + Math.cos(v.yaw) * 2.1, v.pos.z - Math.sin(v.yaw) * 2.1, 0.9); note.phase = this.enter(); }
       if (s.kind === 'enter') this.blind(() => g.simulate(0.2));
-      else if (s.kind === 'talk' || s.kind === 'use' || s.kind === 'ferry') {
+      else if (s.kind === 'reach' && !d.car) { note.walk = (await this.stroll(q.x, q.z, s.r * 0.7)).left; this.blind(() => g.simulate(0.2)); }
+      else if (s.kind === 'tram') {
+        const t = g.tram, r = t.run, ride = async (until) => { let k = 0; while (!until() && k < 400) { if (g.waiting) await wait(20); this.blind(() => g.simulate(1)); await wait(0); k++; } return k; };
+        note.walk = (await this.stroll(q.x, q.z, 1.5)).left; note.wait = await ride(() => r.open && r.stops[r.stop].name === s.from); this.toTram(); this.tap('KeyF'); this.blind(() => g.simulate(1.2)); note.aboard = t.aboard;
+        note.ride = await ride(() => r.open && r.stops[r.stop].name === s.to); this.tap('KeyF'); this.blind(() => g.simulate(1.5));
+      } else if (s.kind === 'talk' || s.kind === 'use' || s.kind === 'ferry') {
         if (g.ride.phase === 'driving') this.leave(); note.walk = (await this.stroll(q.x, q.z, s.kind === 'talk' ? 2.6 : 1.5)).left;
         if (s.kind === 'ferry') { this.tap('KeyF'); note.aboard = !!g.ferries.aboard; let t = 0; while (g.ferries.aboard && t < 200) { if (g.waiting) await wait(20); else t += 1; this.blind(() => g.simulate(1)); await wait(0); } note.sail = t; await wait(1500); this.blind(() => g.simulate(0.3)); }
         else { this.tap('KeyE'); this.blind(() => g.simulate(0.3)); this.talk(); await wait(s.kind === 'use' ? 1300 : 50); this.blind(() => g.simulate(0.3)); this.talk(); }
@@ -91,6 +96,13 @@ window.pilot = {
     }
     return { id, done: d.run.completed.includes(id), status: d.run.status, why: d.run.reason, log };
   },
-  leave() { const g = dbg.game; g.simulate(1, ['Space']); this.tap('KeyF'); g.simulate(0.5); this.settled(); return g.ride.phase; },
+  /** To the front door of the standing tram: first opposite to it, then straight up to it. */
+  toTram() { const r = dbg.game.tram.run, a = r.world(r.side * 3.2, 3.02), b = r.world(r.side * 1.65, 3.02); this.walk(a[0], a[1], 0.7, 20); return this.walk(b[0], b[1], 0.5, 6); },
+  leave() {
+    const g = dbg.game;
+    // Something may stand right beside the door: roll on a little and try again, as the message in the game asks for
+    for (let k = 0; k < 6; k++) { g.simulate(1, ['Space']); this.tap('KeyF'); g.simulate(0.5); this.settled(); if (g.ride.phase !== 'driving') break; g.simulate(0.8, [k % 3 === 2 ? 'KeyS' : 'KeyW']); }
+    return g.ride.phase;
+  },
   state() { const d = dbg.director; return { step: d.run.step, status: d.run.status, why: d.run.reason, left: d.run.left && +d.run.left.toFixed(1), done: d.run.completed, money: d.money, phase: dbg.game.ride.phase, talking: d.talking }; },
 };

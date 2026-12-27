@@ -19,6 +19,8 @@ function hillAt(x: number, z: number, d = shoreAt(x, z), out = playDist(x, z)): 
   const h = smoothstep(270, 1500, out) * smoothstep(0, 420, -d) * (72 + 34 * Math.sin(x / 310 + 1.3) + 22 * Math.sin(x / 130 - z / 240) + 16 * Math.sin(z / 170 + x / 420));
   return Math.max(base + h, 0) * smoothstep(5, -24, d) - 3 * smoothstep(-5, 9, d);
 }
+/** 0…1: paved, densely built land behind Beyoğlu, seen from Taksim Square. */
+const town = (x: number, z: number): number => smoothstep(-3900, -3500, x) * smoothstep(-2700, -2900, x) * smoothstep(-2350, -2000, z) * smoothstep(-650, -900, z);
 const inChunk = (x: number, z: number): boolean => hasChunk(Math.floor(x / CHUNK), Math.floor(z / CHUNK));
 
 export function buildBackdrop(b: ChunkedBuilder): void {
@@ -28,7 +30,7 @@ export function buildBackdrop(b: ChunkedBuilder): void {
     if (hasChunk(cx, cz)) continue; const x0 = cx * CHUNK, z0 = cz * CHUNK, mid = shoreAt(x0 + 64, z0 + 64); if (mid > 100) continue;
     const n = playDist(x0 + 64, z0 + 64) < 420 ? 4 : 2, S = CHUNK / n, o = b.soup(x0, z0, 'farLand'), H: number[][] = []; for (let i = -1; i <= n + 1; i++) H.push(Array.from({ length: n + 3 }, (_, j) => hillAt(x0 + i * S, z0 + (j - 1) * S)));
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const P = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]] as const; if (P.every(([a, c]) => H[a + 1]![c + 1]! < -2.4)) continue;
-      for (const k of [0, 1, 2, 0, 2, 3]) { const [a, c] = P[k]!, x = x0 + a * S, z = z0 + c * S, hx = (H[a + 2]![c + 1]! - H[a]![c + 1]!) / (2 * S), hz = (H[a + 1]![c + 2]! - H[a + 1]![c]!) / (2 * S), l = Math.hypot(hx, 1, hz), g = 0.75 + 0.25 * Math.sin(x * 0.037 + z * 0.051); o.vert(x, H[a + 1]![c + 1]! - 0.12, z, -hx / l, 1 / l, -hz / l, x, z, 0.17 * g, 0.2 * g, 0.125 * g); } }
+      for (const k of [0, 1, 2, 0, 2, 3]) { const [a, c] = P[k]!, x = x0 + a * S, z = z0 + c * S, hx = (H[a + 2]![c + 1]! - H[a]![c + 1]!) / (2 * S), hz = (H[a + 1]![c + 2]! - H[a + 1]![c]!) / (2 * S), l = Math.hypot(hx, 1, hz), g = 0.75 + 0.25 * Math.sin(x * 0.037 + z * 0.051), t = town(x, z); o.vert(x, H[a + 1]![c + 1]! - 0.12, z, -hx / l, 1 / l, -hz / l, x, z, (0.17 - 0.02 * t) * g, (0.2 - 0.055 * t) * g, (0.125 + 0.01 * t) * g); } }
   }
 
   // The coast road and its neighbours continue east of Pendik
@@ -65,6 +67,8 @@ export function buildBackdrop(b: ChunkedBuilder): void {
     for (let i = 0; i < 40; i++) for (let j = 0; j < 9; j++) { const p = (a: number, t: number): readonly [number, number, number] => [cx + Math.cos(a) * rx * t * (1 + 0.12 * Math.sin(a * 3)), hf(a, t), cz + Math.sin(a) * rz * t * (1 + 0.1 * Math.cos(a * 4))]; const a0 = i / 40 * 6.2832, a1 = (i + 1) / 40 * 6.2832, t0 = j / 9, t1 = (j + 1) / 9, V = [p(a0, t0), p(a1, t0), p(a1, t1), p(a0, t1)]; for (const k of [0, 1, 2, 0, 2, 3]) { const v = V[k]!; o.vert(v[0], v[1], v[2], (v[0] - cx) / rx * 0.6, 0.75, (v[2] - cz) / rz * 0.6, v[0], v[2], 0.09, 0.13, 0.075); } }
     for (let i = 0; i < 60; i++) { const a = r.range(3.3, 6.1), t = r.range(0.62, 0.93), x = cx + Math.cos(a) * rx * t, z = cz + Math.sin(a) * rz * t; new Frame(x, hf(a, t) - 3, z, r.range(0, 3)).box(b.soup(cx, cz, 'farRoof'), -8, 0, -6, 8, r.range(9, 15), 6, [0.62, 0.55, 0.46], 'fblrt'); }
   }
+  // Old quarters right behind Beyoğlu: small houses, close together. Last, so that the dice of everything above stay as they were
+  for (let i = 0; i < 850; i++) { const x = r.range(-3640, -3080), z = r.range(-2100, -880); if ([[-13, -13], [13, -13], [13, 13], [-13, 13]].some(([a, c]) => inChunk(x + a!, z + c!)) || shoreAt(x, z) > -30) continue; block(x, z, r.range(10, 18), r.range(9, 13), r.range(9, 22), rows(x, z)); }
 }
 function mound(b: ChunkedBuilder, x: number, y: number, z: number, r0: number, h: number, r: Rng): void {
   const o = b.soup(x, z, 'farLand'), n = 7, k = r.range(0.6, 1), c: RGB = [0.075 * k, 0.115 * k, 0.05 * k], ph = r.range(0, 6);

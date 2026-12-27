@@ -9,7 +9,7 @@ import { clamp, damp, dampAngle } from '../core/rng';
 import type { V2 } from '../world/plan';
 import type { Vehicle } from '../vehicles/vehicle';
 import type { Blip } from '../ui/map';
-import { heightAt } from '../world/plan';
+import { heightAt, tramStop } from '../world/plan';
 import { gate } from '../world/ferryLines';
 import { MISSIONS, MissionRunner, resolveSpot, type Facts, type Line, type Mission, type Pose, type Step } from './missions';
 import { SAVE_VERSION, SaveStore, type SaveData, type Store } from './save';
@@ -48,12 +48,13 @@ export class Director {
   quit(): void { this.hush(); this.run.abandon(); this.settle(); }
   private drop(): void { if (this.car) this.g.keep.delete(this.car); this.car = null; }
   /** Leaves the world as it is after a mission; the car stays usable. */
-  private settle(): void { this.g.ferries.callTo(null); for (const a of this.cast.values()) { if (a.mode === 'seat') this.alight(a); a.home = 1; } this.drop(); this.boarded = false; this.mark.visible = this.zone.visible = false; this.route = []; if (this.crate) this.crate.visible = false; }
+  private settle(): void { this.g.ferries.callTo(null); this.g.tram.callTo(null); for (const a of this.cast.values()) { if (a.mode === 'seat') this.alight(a); a.home = 1; } this.drop(); this.boarded = false; this.mark.visible = this.zone.visible = false; this.route = []; if (this.crate) this.crate.visible = false; }
   private clearCast(): void { for (const a of this.cast.values()) a.view.root.visible = false; this.cast.clear(); this.boarded = false; }
   private onStep(m: Mission, step: number): void {
     const net = this.g.world.net; if (!this.car && step >= m.car.from) { const s = resolveSpot(net, m.car.at); this.takeCar(m, s.x, s.z, s.yaw, 100); }
     for (const [k, a] of Object.entries(m.actors)) { const c = this.cast.get(k); if (step >= a.from && step <= a.to) { if (!c) { const s = resolveSpot(net, a.at), view = this.views.get(a.model)!; view.root.visible = true; view.setState(null); this.cast.set(k, { view, x: s.x, z: s.z, yaw: s.yaw, mode: 'stand', to: [s.x, s.z], then: () => undefined, home: 0 }); } } else if (c && c.mode === 'stand') c.home = 1; }
     const sail = m.steps.slice(step).find((q) => q.kind === 'ferry'); this.g.ferries.callTo(sail?.kind === 'ferry' ? sail.from : null);
+    const ride = m.steps.slice(step).find((q) => q.kind === 'tram'); this.g.tram.callTo(ride?.kind === 'tram' ? ride.from : null);
     const s = m.steps[step]!; if (s.kind === 'dropoff' && !this.boarded) this.seat(s.npc); // restored from a save
     if (s.kind === 'pickup') { const t = this.run.target()!; this.g.clearSpot(t.x, t.z, 11); } // room to pull in and out of the parked row
     if (this.crate) { this.crate.visible = s.kind === 'use' && s.prop === 'crate'; if (this.crate.visible) { const t = this.run.target()!; this.crate.position.set(t.x, World.surface(t.x, t.z, net), t.z); this.crate.rotation.y = t.yaw + 0.3; } }
@@ -89,17 +90,17 @@ export class Director {
   update(dt: number): void {
     const g = this.g, p = g.player, v = g.driving, x = v ? v.pos.x : p.pos.x, z = v ? v.pos.z : p.pos.z; this.playTime += dt; this.ui.wanted(g.police.level, g.police.seen);
     if (this.lines.length) { this.lineT -= dt; if (this.lineT <= 0 || this.interact) { this.interact = false; this.skipLine(); } }
-    const f: Facts = { x, z, driving: g.ride.phase !== 'foot', own: !!v && v === this.car, speed: v?.speed ?? 0, carHealth: this.car?.health ?? 100, carDist: this.car ? Math.hypot(this.car.pos.x - x, this.car.pos.z - z) : 0, interact: this.interact, boarded: this.boarded, busy: this.lines.length > 0, arrived: g.ferries.arrived }; g.ferries.arrived = null; this.run.update(dt, f);
+    const f: Facts = { x, z, driving: g.ride.phase !== 'foot', own: !!v && v === this.car, speed: v?.speed ?? 0, carHealth: this.car?.health ?? 100, carDist: this.car ? Math.hypot(this.car.pos.x - x, this.car.pos.z - z) : 0, interact: this.interact, boarded: this.boarded, busy: this.lines.length > 0, arrived: g.ferries.arrived, tram: g.tram.arrived }; g.ferries.arrived = g.tram.arrived = null; this.run.update(dt, f);
     // Offer the next mission at its start marker
-    this.nearStart = null; const offer = this.run.active ? [] : this.run.available(); let goal: Pose | null = this.run.target(), start = false; const cur = this.run.current; if (cur?.kind === 'enter' && this.car) goal = { x: this.car.pos.x, z: this.car.pos.z, yaw: 0 }; if (cur?.kind === 'ferry' && g.ferries.aboard) goal = gate(g.ferries.aboard.line.stops[g.ferries.aboard.stop].id);
+    this.nearStart = null; const offer = this.run.active ? [] : this.run.available(); let goal: Pose | null = this.run.target(), start = false; const cur = this.run.current; if (cur?.kind === 'enter' && this.car) goal = { x: this.car.pos.x, z: this.car.pos.z, yaw: 0 }; if (cur?.kind === 'ferry' && g.ferries.aboard) goal = gate(g.ferries.aboard.line.stops[g.ferries.aboard.stop].id); if (cur?.kind === 'tram' && g.tram.aboard) goal = tramStop(cur.to);
     if (!this.run.active) for (const m of offer) { const s = resolveSpot(g.world.net, m.start), d = Math.hypot(s.x - x, s.z - z); if (!goal || d < Math.hypot(goal.x - x, goal.z - z)) { goal = s; start = true; } if (d < 2 && f.speed < 2 && !f.driving) { this.nearStart = m; if (this.interact) { this.interact = false; void this.begin(m.id); return; } } }
     this.interact = false; const r = start ? 1.1 : cur?.kind === 'reach' ? Math.min(3.2, cur.r * 0.5) : cur?.kind === 'enter' ? 0 : cur?.kind === 'pickup' ? 2.4 : cur?.kind === 'park' || cur?.kind === 'dropoff' ? 0 : 0.8;
     this.mark.visible = !!goal && r > 0 && !this.talking; if (goal && r > 0) { const y = World.surface(goal.x, goal.z, g.world.net, goal.y), k = 1 + Math.sin(g.time * 2.6) * 0.05; this.mark.position.set(goal.x, y + 0.05, goal.z); this.ring.scale.set(r * k, 1, r * k); this.beam.scale.set(r * 0.92, 2.6, r * 0.92); const c = start ? 0xe2512f : 0xffb52e; (this.ring.material as THREE.MeshBasicMaterial).color.set(c); (this.beam.material as THREE.MeshBasicMaterial).color.set(c); }
-    this.goal = goal; this.actors(dt); this.routeT -= dt; if (this.routeT <= 0) { this.routeT = 0.7; const t: V2 | null = this.waypoint ?? (goal && !start ? [goal.x, goal.z] : null); this.route = t && Math.hypot(t[0] - x, t[1] - z) > 22 ? g.world.net.route([x, z], t) : []; } if (this.waypoint && Math.hypot(this.waypoint[0] - x, this.waypoint[1] - z) < 9) { this.waypoint = null; this.routeT = 0; this.ui.toast('İşaretli noktaya vardın'); }
+    this.goal = goal; this.actors(dt); this.routeT -= dt; if (this.routeT <= 0) { this.routeT = 0.7; const t: V2 | null = this.waypoint ?? (goal && !start ? [goal.x, goal.z] : null); this.route = t && Math.hypot(t[0] - x, t[1] - z) > 22 ? g.world.net.route([x, z], t, !g.driving) : []; } if (this.waypoint && Math.hypot(this.waypoint[0] - x, this.waypoint[1] - z) < 9) { this.waypoint = null; this.routeT = 0; this.ui.toast('İşaretli noktaya vardın'); }
     this.auto += dt; if ((this.dirty && this.auto > 4) || this.auto > 90) { if (!this.talking && g.ride.phase !== 'entering' && g.ride.phase !== 'exiting' && (g.driving || p.grounded)) { this.save(true); this.dirty = false; } }
   }
   goal: Pose | null = null; get goalY(): number { const g = this.goal; return g ? World.surface(g.x, g.z, this.g.world.net, g.y) : 0; }
-  setWaypoint(w: V2 | null): void { this.waypoint = w; this.routeT = 0; const p = this.g.focusPoint; this.route = w ? this.g.world.net.route([p.x, p.z], w) : []; }
+  setWaypoint(w: V2 | null): void { this.waypoint = w; this.routeT = 0; const p = this.g.focusPoint; this.route = w ? this.g.world.net.route([p.x, p.z], w, !this.g.driving) : []; }
   private actors(dt: number): void {
     const g = this.g, net = g.world.net; g.extra.length = 0;
     for (const [k, a] of this.cast) {
@@ -117,13 +118,13 @@ export class Director {
 
   // ---- saving -----------------------------------------------------------------------------------------------------
   snapshot(): SaveData {
-    const g = this.g, p = g.player, v = g.driving ?? this.car ?? null, quay = g.ferries.refuge, at = g.driving ? g.driving.pos : quay ? { x: quay.x, y: heightAt(quay.x, quay.z), z: quay.z } : p.pos;
+    const g = this.g, p = g.player, v = g.driving ?? this.car ?? null, quay = g.ferries.refuge ?? g.tram.refuge, at = g.driving ? g.driving.pos : quay ? { x: quay.x, y: heightAt(quay.x, quay.z), z: quay.z } : p.pos;
     return { version: SAVE_VERSION, savedAt: new Date().toISOString(), player: { x: r2(at.x), z: r2(at.z), y: r2(at.y), yaw: r2(p.yaw), health: Math.round(clamp(p.health, 1, 100)) }, money: this.money, hour: r2(g.hour), rain: g.weather.target, playTime: Math.round(this.playTime), missions: { completed: [...this.run.completed], active: this.run.save() }, vehicle: v ? { model: v.id, color: v.color.getHex(), x: r2(v.pos.x), z: r2(v.pos.z), y: r2(v.pos.y), yaw: r2(v.yaw), health: Math.round(v.health), driving: v === g.driving } : null, missionCar: this.car && this.car !== v ? { x: r2(this.car.pos.x), z: r2(this.car.pos.z), y: r2(this.car.pos.y), yaw: r2(this.car.yaw), health: Math.round(this.car.health) } : null };
   }
   save(quiet = false): boolean { this.auto = 0; const ok = this.store.write(this.snapshot()); if (!ok) this.ui.toast('Kayıt yazılamadı. Tarayıcı depolama alanını kontrol et.', 'bad'); else if (!quiet) this.ui.toast('Oyun kaydedildi', 'good'); return ok; }
   /** Fresh start or restore. */
   async apply(d: SaveData | null): Promise<void> {
-    const g = this.g; this.hush(); g.ride.eject(); g.ferries.leave(); g.ferries.callTo(null); this.clearCast(); this.run.abandon(); if (this.car) { g.garage.remove(this.car); this.drop(); } this.waypoint = null; this.route = []; this.mark.visible = this.zone.visible = false; if (this.crate) this.crate.visible = false; g.player.health = 100;
+    const g = this.g; this.hush(); g.ride.eject(); g.ferries.leave(); g.ferries.callTo(null); g.tram.leave(); g.tram.callTo(null); this.clearCast(); this.run.abandon(); if (this.car) { g.garage.remove(this.car); this.drop(); } this.waypoint = null; this.route = []; this.mark.visible = this.zone.visible = false; if (this.crate) this.crate.visible = false; g.player.health = 100;
     if (!d) { this.run.completed = []; this.money = 250; this.playTime = 0; await g.reset(); return; }
     this.run.completed = [...d.missions.completed]; this.money = d.money; this.playTime = d.playTime; g.hour = d.hour; g.setWeather(d.rain); g.weather.snap(); g.player.health = d.player.health; await g.placePlayer(d.player.x, d.player.z, d.player.yaw, d.player.y);
     const m = d.missions.active ? MISSIONS.find((q) => q.id === d.missions.active!.id) : undefined, s = d.vehicle, own = !!m && !!s && s.model === m.car.model && s.color === new THREE.Color(m.car.color).getHex();

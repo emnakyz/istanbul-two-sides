@@ -1,5 +1,5 @@
 /** Canvas-drawn atlases: shop signs, blade signs, windows with curtains, shop interiors, road signs. All original. */
-import { INTERIORS, interiorAtlas, type ShopKind } from './interiors';
+import { INTERIORS, ROOM, ROOM_GRID, type ShopKind } from './interiors';
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { DESTINATIONS, ROADS } from './plan';
@@ -12,21 +12,28 @@ export const SHOPS: readonly Shop[] = [
   { name: 'MARMARA MARKET', sub: 'Gıda • Manav • Şarküteri', bg: '#c4161c', fg: '#fff', kind: 'market' }, { name: 'YILDIZ FIRINI', sub: '1974’ten beri taş fırın', bg: '#5b2f14', fg: '#ffd98a', kind: 'bakery', font: F2 },
   { name: 'MARMARA ECZANESİ', sub: 'Ecz. Selin Aktaş', bg: '#f4f6f5', fg: '#c01820', kind: 'pharmacy' }, { name: 'KÖŞE LOKANTASI', sub: 'Ev yemekleri • Çorba • Pilav', bg: '#8c1b12', fg: '#fff3d6', kind: 'food', font: F2 },
   { name: 'ÇINAR KIRAATHANESİ', sub: 'Çay • Oralet • Okey', bg: '#17442d', fg: '#f3e7c3', kind: 'cafe', font: F2 }, { name: 'İSTANBUL OTO', sub: 'Alım • Satım • Kiralama', bg: '#0f2f66', fg: '#fff', kind: 'office', font: F5 },
-  { name: 'SAHİL BALIKÇISI', sub: 'Günlük taze balık', bg: '#0d5c86', fg: '#fff', kind: 'food' }, { name: 'GÜVEN OTO SERVİS', sub: 'Mekanik • Elektrik • Lastik', bg: '#f2b705', fg: '#171717', kind: 'hardware', font: F5 },
-  { name: 'Şekerci Nuri Usta', sub: 'Lokum • Baklava • Akide', bg: '#6a1038', fg: '#ffd9a0', kind: 'bakery', font: F3 }, { name: 'KUAFÖR AYŞEGÜL', sub: 'Bayan kuaförü', bg: '#2b2130', fg: '#f3b3cf', kind: 'barber', font: F4 },
-  { name: 'ÖZLEM TUHAFİYE', sub: 'İplik • Düğme • Çeyiz', bg: '#e9e2cf', fg: '#7a2349', kind: 'clothes', font: F2 }, { name: 'BEREKET DÖNER', sub: 'Et döner • Tavuk döner', bg: '#d8391b', fg: '#ffe9b0', kind: 'food' },
+  { name: 'SAHİL BALIKÇISI', sub: 'Günlük taze balık', bg: '#0d5c86', fg: '#fff', kind: 'fish' }, { name: 'GÜVEN OTO SERVİS', sub: 'Mekanik • Elektrik • Lastik', bg: '#f2b705', fg: '#171717', kind: 'hardware', font: F5 },
+  { name: 'Şekerci Nuri Usta', sub: 'Lokum • Baklava • Akide', bg: '#6a1038', fg: '#ffd9a0', kind: 'sweets', font: F3 }, { name: 'KUAFÖR AYŞEGÜL', sub: 'Bayan kuaförü', bg: '#2b2130', fg: '#f3b3cf', kind: 'barber', font: F4 },
+  { name: 'ÖZLEM TUHAFİYE', sub: 'İplik • Düğme • Çeyiz', bg: '#e9e2cf', fg: '#7a2349', kind: 'clothes', font: F2 }, { name: 'BEREKET DÖNER', sub: 'Et döner • Tavuk döner', bg: '#d8391b', fg: '#ffe9b0', kind: 'doner' },
   { name: 'GÜNEŞ KIRTASİYE', sub: 'Okul • Ofis • Fotokopi', bg: '#ffce1f', fg: '#173a7a', kind: 'books' }, { name: 'HALK KASABI', sub: 'Günlük kesim dana • kuzu', bg: '#fbfbfb', fg: '#b3131b', kind: 'butcher' },
   { name: 'ÜÇLER NALBURİYE', sub: 'Hırdavat • Boya • Tesisat', bg: '#1f5f3b', fg: '#fff', kind: 'hardware', font: F5 }, { name: 'DENİZ OPTİK', sub: 'Gözlük • Lens', bg: '#10233f', fg: '#8fd0ff', kind: 'optics', font: F4 },
-  { name: 'BÜYÜK İSKENDER PİDE', sub: 'Lahmacun • Pide • Kebap', bg: '#3c1410', fg: '#ffb545', kind: 'food', font: F2 }, { name: 'TELEFONCU CAN', sub: 'Tamir • Kılıf • Aksesuar', bg: '#e8f1f8', fg: '#0b62a8', kind: 'electronics', font: F4 },
+  { name: 'BÜYÜK İSKENDER PİDE', sub: 'Lahmacun • Pide • Kebap', bg: '#3c1410', fg: '#ffb545', kind: 'doner', font: F2 }, { name: 'TELEFONCU CAN', sub: 'Tamir • Kılıf • Aksesuar', bg: '#e8f1f8', fg: '#0b62a8', kind: 'phone', font: F4 },
   { name: 'ERKEK BERBERİ', sub: 'Salon Kemal', bg: '#f6f6f2', fg: '#1b2c63', kind: 'barber' }, { name: 'MODA ŞULE', sub: 'Tesettür • Abiye • Triko', bg: '#26201f', fg: '#e8c79a', kind: 'clothes', font: F2 },
-  { name: 'AYDIN AYAKKABI', sub: 'Tamir ve satış', bg: '#74421b', fg: '#fff', kind: 'clothes' }, { name: 'KÖFTECİ YAŞAR', sub: '1968', bg: '#12100e', fg: '#f2ead8', kind: 'food', font: F2 },
-  { name: 'ÇİÇEKÇİ GÜL', sub: 'Buket • Aranjman • Çelenk', bg: '#eaf3e3', fg: '#a01e55', kind: 'green', font: F3 }, { name: 'EMLAK DÜNYASI', sub: 'Satılık • Kiralık', bg: '#0c6b63', fg: '#fff', kind: 'office' },
-  { name: 'TEKEL 34', sub: 'Büfe • Kuruyemiş', bg: '#1a3f91', fg: '#fff', kind: 'market' }, { name: 'KURUYEMİŞ DÜNYASI', sub: 'Taze kavrulmuş', bg: '#a55a12', fg: '#fff4d8', kind: 'market' },
+  { name: 'AYDIN AYAKKABI', sub: 'Tamir ve satış', bg: '#74421b', fg: '#fff', kind: 'shoes' }, { name: 'KÖFTECİ YAŞAR', sub: '1968', bg: '#12100e', fg: '#f2ead8', kind: 'food', font: F2 },
+  { name: 'ÇİÇEKÇİ GÜL', sub: 'Buket • Aranjman • Çelenk', bg: '#eaf3e3', fg: '#a01e55', kind: 'florist', font: F3 }, { name: 'EMLAK DÜNYASI', sub: 'Satılık • Kiralık', bg: '#0c6b63', fg: '#fff', kind: 'office' },
+  { name: 'TEKEL 34', sub: 'Büfe • Kuruyemiş', bg: '#1a3f91', fg: '#fff', kind: 'market' }, { name: 'KURUYEMİŞ DÜNYASI', sub: 'Taze kavrulmuş', bg: '#a55a12', fg: '#fff4d8', kind: 'nuts' },
   { name: 'BEYAZ TEMİZLEME', sub: 'Kuru temizleme • Ütü', bg: '#e6f4fb', fg: '#1c5fa3', kind: 'cleaner', font: F4 }, { name: 'MAVİ KAFE', sub: 'Kahvaltı • Tatlı • Kahve', bg: '#1d3a52', fg: '#f7f1e3', kind: 'cafe', font: F3 },
-  { name: 'HACI BABA TATLICISI', sub: 'Künefe • Kadayıf • Sütlaç', bg: '#7e5207', fg: '#fff0c4', kind: 'bakery', font: F2 }, { name: 'AKIN ELEKTRONİK', sub: 'TV • Uydu • Beyaz eşya servisi', bg: '#d9dde2', fg: '#1b1b1b', kind: 'electronics', font: F5 },
+  { name: 'HACI BABA TATLICISI', sub: 'Künefe • Kadayıf • Sütlaç', bg: '#7e5207', fg: '#fff0c4', kind: 'sweets', font: F2 }, { name: 'AKIN ELEKTRONİK', sub: 'TV • Uydu • Beyaz eşya servisi', bg: '#d9dde2', fg: '#1b1b1b', kind: 'electronics', font: F5 },
   { name: 'SİMİT DURAĞI', sub: 'Simit • Poğaça • Çay', bg: '#f0a81c', fg: '#4a1d05', kind: 'bakery' }, { name: 'ÇARŞI MOBİLYA', sub: 'Koltuk • Yatak odası', bg: '#3a3d42', fg: '#fff', kind: 'home' },
-  { name: 'DR. DİŞ KLİNİĞİ', sub: 'Randevu ile', bg: '#fafcfd', fg: '#0a8f9c', kind: 'office', font: F4 }, { name: 'KİTAP KÖŞESİ', sub: 'Sahaf • Kitabevi', bg: '#33261c', fg: '#e8d8b9', kind: 'books', font: F2 },
-  { name: 'ANADOLU HALI', sub: 'Halı • Kilim • Yıkama', bg: '#8f2320', fg: '#ffe0b3', kind: 'home' }, { name: 'KARDEŞLER MANAV', sub: 'Tarladan sofraya', bg: '#2d7a2b', fg: '#fff', kind: 'green' },
+  { name: 'DR. DİŞ KLİNİĞİ', sub: 'Randevu ile', bg: '#fafcfd', fg: '#0a8f9c', kind: 'clinic', font: F4 }, { name: 'KİTAP KÖŞESİ', sub: 'Sahaf • Kitabevi', bg: '#33261c', fg: '#e8d8b9', kind: 'books', font: F2 },
+  { name: 'ANADOLU HALI', sub: 'Halı • Kilim • Yıkama', bg: '#8f2320', fg: '#ffe0b3', kind: 'carpet' }, { name: 'KARDEŞLER MANAV', sub: 'Tarladan sofraya', bg: '#2d7a2b', fg: '#fff', kind: 'green' },
+];
+/** Shops of İstiklal Avenue only: the numbers of the others stay as they are. */
+export const PERA: readonly Shop[] = [
+  { name: 'PERA KİTABEVİ', sub: 'Kitap • Sahaf • Plak', bg: '#1d2b26', fg: '#e9d9ae', kind: 'books', font: F2 }, { name: 'Tünel Müzikevi', sub: 'Saz • Gitar • Plak', bg: '#5a1f16', fg: '#f6e3b8', kind: 'music', font: F3 },
+  { name: 'BEYOĞLU LOKUMCUSU', sub: 'Lokum • Akide • Şerbet', bg: '#7a1f3a', fg: '#ffe2ad', kind: 'sweets', font: F2 }, { name: 'ISLAK HAMBURGER', sub: 'Taksim usulü • 24 saat', bg: '#c4210f', fg: '#fff2c9', kind: 'doner' },
+  { name: 'İNCİ PROFİTEROL', sub: 'Pastane • Tatlı salonu', bg: '#f3ead6', fg: '#5a2d12', kind: 'sweets', font: F2 }, { name: 'YILDIZ SİNEMASI', sub: '3 salon • Bugün gösterimde', bg: '#14141c', fg: '#ffcf4a', kind: 'cinema', font: F5 },
+  { name: 'CADDE GİYİM', sub: 'Kadın • Erkek • Çocuk', bg: '#ececea', fg: '#151515', kind: 'clothes', font: F4 }, { name: 'Rumeli Meyhanesi', sub: 'Meze • Balık • Canlı müzik', bg: '#123a4a', fg: '#f4ecd6', kind: 'food', font: F3 },
 ];
 export const SPECIAL = ['DENİZ TAKSİ', 'SAHİL BÜFE', 'İSKELE', 'PENDİK İSTASYONU', 'MARMARA PETROL', 'SAHİL CAMİİ', 'BALIKÇI KAHVESİ', 'MARTI RESTORAN'] as const;
 export const APTS = ['ÇINAR APT.', 'YILDIZ APT.', 'DENİZ APT.', 'HUZUR APT.', 'GÜNEŞ APT.', 'PAPATYA APT.', 'KARDEŞLER APT.', 'LALE APT.', 'ŞAFAK APT.', 'MARMARA APT.', 'GÜL APT.', 'IŞIK APT.'] as const;
@@ -48,6 +55,7 @@ function fit(g: CanvasRenderingContext2D, s: string, font: string, size: number,
 export const signUV = (i: number): UV => cell(i, 4, 16);
 export const specialUV = (n: (typeof SPECIAL)[number]): UV => cell(SHOPS.length + SPECIAL.indexOf(n), 4, 16);
 export const aptUV = (i: number): UV => cell(SHOPS.length + SPECIAL.length + i, 4, 16);
+export const peraUV = (i: number): UV => cell(SHOPS.length + SPECIAL.length + APTS.length + i, 4, 16);
 function shopSignAtlas(): HTMLCanvasElement {
   const [c, g] = canvas(4096, 2048), W = 1024, H = 128, rng = new Rng(5);
   const put = (i: number, bg: string, fg: string, name: string, sub: string, font: string): void => {
@@ -67,6 +75,7 @@ function shopSignAtlas(): HTMLCanvasElement {
   };
   SPECIAL.forEach((n, i) => put(SHOPS.length + i, sp[n][0], sp[n][1], n, sp[n][2], F1));
   APTS.forEach((n, i) => put(SHOPS.length + SPECIAL.length + i, i % 2 ? '#c9a45a' : '#2a2a2c', i % 2 ? '#2b1c08' : '#e9e3d2', n, '', F2));
+  PERA.forEach((s, i) => put(SHOPS.length + SPECIAL.length + APTS.length + i, s.bg, s.fg, s.name, s.sub, s.font ?? F1));
   return c;
 }
 export const bladeUV = (i: number): UV => { const c = i % 6, r = Math.floor(i / 6); return [(c + 0.02) / 6, 1 - (r + 0.99) / 2, (c + 0.98) / 6, 1 - (r + 0.01) / 2]; };
@@ -105,7 +114,10 @@ function windowAtlas(): HTMLCanvasElement {
   }
   return c;
 }
-export const interiorUV = (k: ShopKind): UV => cell(INTERIORS.indexOf(k), 4, 4, 0.006);
+/** Room behind a window of w × h metres: a narrow window shows a part of it (`at` 0…1: which), behind a high one the whole room is larger. */
+export const interiorUV = (k: ShopKind, w: number = ROOM.width, h: number = ROOM.height, at = 0.5): UV => {
+  const [a, b, c, d] = cell(INTERIORS.indexOf(k), ...ROOM_GRID, 0.006), f = Math.min(1, w / ROOM.width / Math.max(1, h / ROOM.height)) * (c - a), x = a + (c - a - f) * at; return [x, b, x + f, b + (d - b) * Math.min(1, h / ROOM.height)];
+};
 
 /** Road signs, plates and painted markings on one transparent atlas (4×4). */
 export const ROADSIGN = { stop: 0, yield: 1, noPark: 2, park: 3, ped: 4, limit50: 5, noEntry: 6, bus: 7, taxi: 8, info: 9, arrowS: 10, arrowSR: 11, arrowL: 12, manhole: 13, flag: 14, kiosk: 15 } as const;
@@ -139,8 +151,8 @@ export function roadSignAtlas(): THREE.CanvasTexture {
 
 /** Every lit sign, shop window and flat window of the city on one 4096² canvas; regions as in layers.ts. */
 /** Boards of the new districts: place names on buildings and direction signs. The order is the position in the atlas. */
-export const NAMES = ['KARTAL İSKELESİ', 'BOSTANCI İSKELESİ', 'KADIKÖY İSKELESİ', 'ÜSKÜDAR İSKELESİ', 'BEYLERBEYİ İSKELESİ', 'BEŞİKTAŞ İSKELESİ', 'KABATAŞ İSKELESİ', 'KARAKÖY İSKELESİ', 'HAYDARPAŞA', 'KARTAL ÇARŞI', 'KARAKÖY LİMANI', 'KABATAŞ FÜNİKÜLER', 'BOĞAZ STADYUMU', 'MEYDAN CAMİİ', 'ORTAKÖY CAMİİ', 'PENDİK ANADOLU LİSESİ', 'KIZ KULESİ', 'GALATA KULESİ', 'MODA ÇAY BAHÇESİ', 'KUMPİR', 'WAFFLE', 'KARTAL KULELERİ', 'EMİNÖNÜ İSKELESİ', 'MISIR ÇARŞISI', 'SİRKECİ GARI', 'TOPKAPI SARAYI', 'GÜLHANE PARKI', 'BALIK EKMEK', 'GALATA BALIKÇISI', 'HALİÇ LOKANTASI', 'MARTI KAHVE'] as const;
-const TARGETS = [...new Set(Object.values(DESTINATIONS).flatMap((n) => Object.values(n).flat()))], BOARDS: readonly string[] = [...NAMES, '15 TEMMUZ ŞEHİTLER KÖPRÜSÜ', 'AVRUPA', 'ASYA', '↑', '←', '→', ...TARGETS], BC = 10, BR = 12;
+export const NAMES = ['KARTAL İSKELESİ', 'BOSTANCI İSKELESİ', 'KADIKÖY İSKELESİ', 'ÜSKÜDAR İSKELESİ', 'BEYLERBEYİ İSKELESİ', 'BEŞİKTAŞ İSKELESİ', 'KABATAŞ İSKELESİ', 'KARAKÖY İSKELESİ', 'HAYDARPAŞA', 'KARTAL ÇARŞI', 'KARAKÖY LİMANI', 'KABATAŞ FÜNİKÜLER', 'BOĞAZ STADYUMU', 'MEYDAN CAMİİ', 'ORTAKÖY CAMİİ', 'PENDİK ANADOLU LİSESİ', 'KIZ KULESİ', 'GALATA KULESİ', 'MODA ÇAY BAHÇESİ', 'KUMPİR', 'WAFFLE', 'KARTAL KULELERİ', 'EMİNÖNÜ İSKELESİ', 'MISIR ÇARŞISI', 'SİRKECİ GARI', 'TOPKAPI SARAYI', 'GÜLHANE PARKI', 'BALIK EKMEK', 'GALATA BALIKÇISI', 'HALİÇ LOKANTASI', 'MARTI KAHVE', 'TAKSİM CAMİİ', 'ATATÜRK KÜLTÜR MERKEZİ', 'GEZİ PARKI', 'TAKSİM METRO', 'TAKSİM FÜNİKÜLER', 'TÜNEL', 'GALATASARAY LİSESİ', 'ÇİÇEK PASAJI', 'OTEL'] as const;
+const TARGETS = [...new Set(Object.values(DESTINATIONS).flatMap((n) => Object.values(n).flat()))], BOARDS: readonly string[] = [...NAMES, '15 TEMMUZ ŞEHİTLER KÖPRÜSÜ', 'AVRUPA', 'ASYA', '↑', '←', '→', ...TARGETS], BC = 11, BR = 12;
 export const boardUV = (n: string): UV => { const i = BOARDS.indexOf(n); if (i < 0) throw new Error(`no board "${n}"`); return cell(i, BC, BR, 0.006); };
 /** Enamel plates below the boards, 16 × 7 small cells: street names, then house numbers, four to a cell. */
 const STREETS = [...new Set(ROADS.map((r) => r.name))], SC = 16, SR = 7, S0 = 0.75; export const HOUSES = 48;
@@ -162,5 +174,5 @@ function boardAtlas(): HTMLCanvasElement {
   return c;
 }
 export function cityAtlas(): HTMLCanvasElement {
-  const [c, g] = canvas(4096, 4096); g.drawImage(boardAtlas(), 0, 3072); g.drawImage(shopSignAtlas(), 0, 0); g.drawImage(interiorAtlas(), 0, 2048); g.drawImage(windowAtlas(), 2048, 2048); g.drawImage(bladeAtlas(), 3072, 2048); return c;
+  const [c, g] = canvas(4096, 4096); g.drawImage(boardAtlas(), 0, 3072); g.drawImage(shopSignAtlas(), 0, 0); g.drawImage(windowAtlas(), 2048, 2048); g.drawImage(bladeAtlas(), 3072, 2048); return c;
 }

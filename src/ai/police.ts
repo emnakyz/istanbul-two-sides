@@ -69,7 +69,7 @@ export class Police {
   /** Shortest way over the lanes from a car to a point, as a line to follow. */
   private route({ x, y, z }: THREE.Vector3, yaw: number, [gx, gz]: V2, gy: number): V2[] {
     const from = this.graph.nearest(x, z, yaw, y) ?? this.graph.nearest(x, z, yaw + Math.PI, y); 
-    if (!from) { const n = this.net.nearest(x, z, y), a = along(n.edge, n.s); return [[a.x, a.z]]; } // strayed into a park: back to the road first
+    if (!from) { const n = this.net.nearest(x, z, y, true), a = along(n.edge, n.s); return [[a.x, a.z]]; } // strayed into a park: back to the road first
     const start = from.path.kind === 'lane' ? from.path : from.path.b;
     const prev = new Map<Lane, { l: Lane; pts: V2[] }>(), cost = new Map<Lane, number>([[start, 0]]), open = [start]; let best = start, bd = Infinity;
     while (open.length) {
@@ -133,6 +133,7 @@ export class Police {
     const turn = clamp(err, -1, 1) * Math.min(2.4, 0.35 + p.v * 0.28) * STEP * (p.v > 0.2 ? 1 : 0); p.yaw = wrapAngle(p.yaw + (Math.abs(err) < Math.abs(turn) ? err : turn));
     const nx = p.pos.x + Math.sin(p.yaw) * p.v * STEP, nz = p.pos.z + Math.cos(p.yaw) * p.v * STEP;
     if (this.net.deckAt(nx, nz) === null && this.net.deckAt(p.pos.x, p.pos.z) !== null && p.pos.y > heightAt(nx, nz) + 2) { p.v = 0; p.plan = 0; p.yaw = wrapAngle(p.yaw + turn); return; } // never over the edge of a bridge
+    if (this.net.carFree(nx, nz) && !this.net.carFree(p.pos.x, p.pos.z)) { p.v = 0; p.yaw = wrapAngle(p.yaw + turn); this.pose(p); return; } // waits at the bollards of a pedestrian street
     p.pos.set(nx, damp(p.pos.y, World.surface(nx, nz, this.net, p.pos.y), 20, STEP), nz);
     p.spin = (p.spin + (p.v * STEP) / this.lib.info.police!.wheelRadius) % (Math.PI * 2);
     p.rig.wheels.forEach((w, i) => w.rotation.set(p.spin, i < 2 ? clamp(err, -0.5, 0.5) : 0, 0, 'YXZ'));

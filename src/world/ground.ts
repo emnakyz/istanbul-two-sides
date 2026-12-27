@@ -7,8 +7,8 @@ import type { RoadNetwork } from './roads';
 import { ChunkedBuilder } from './meshBuilder';
 
 const MACRO = 4, KERB = 0.17, COPING = 0.55, SEABED = -3.2;
-type Vert = number[]; // x, z, coast, road, walk, asphalt, lawn, area fields…
-const A0 = 7;
+type Vert = number[]; // x, z, coast, road, walk, asphalt, lawn, pedestrian street, area fields…
+const A0 = 8;
 
 /** Physics cells are small so that building one collider never costs a frame. */
 export const COLLISION_CELL = 32;
@@ -24,7 +24,7 @@ export function buildGround(net: RoadNetwork, shade: (x: number, z: number) => n
 
   let areas: Area[] = [];
   const sample = (x: number, z: number): Vert => {
-    const [f, w, h] = net.fields(x, z), c = coastField(x, z), v = [x, z, c, f, w, h, w > 0 && c < 3 ? lawnField(x, z, c, w) : 9];
+    const [f, w, h, p] = net.fields(x, z), c = coastField(x, z), v = [x, z, c, f, w, h, w > 0 && c < 3 ? lawnField(x, z, c, w) : 9, p];
     for (const a of areas) v.push(areaField(a, x, z));
     return v;
   };
@@ -77,7 +77,7 @@ export function buildGround(net: RoadNetwork, shade: (x: number, z: number) => n
     rest = c.pos; if (rest.length < 3) return;
     c = clip(rest, 3, KERB); poly(c.neg, 'curb', CURB); rest = c.pos;
     if (rest.length >= 3) { c = clip(rest, 2, -COPING); poly(c.pos, 'coping', CURB); rest = c.neg; }
-    if (rest.length >= 3) { c = clip(rest, 4, 0); poly(c.neg, 'paving', CURB); rest = c.pos; }
+    if (rest.length >= 3) { c = clip(rest, 4, 0); const q = clip(c.neg, 7, 0); poly(q.neg, 'granite', CURB); poly(q.pos, 'paving', CURB); rest = c.pos; }
     for (let i = 0; i < areas.length && rest.length >= 3; i++) { c = clip(rest, A0 + i, 0); poly(c.neg, areas[i]!.mat, CURB); rest = c.pos; }
     if (rest.length >= 3) { c = clip(rest, 6, 0); poly(c.neg, 'grass', CURB); c = clip(c.pos, 4, 7); poly(c.neg, 'paving', CURB); poly(c.pos, 'yard', CURB); } // the pavement goes on to the wall or square beside it
   };
@@ -87,7 +87,7 @@ export function buildGround(net: RoadNetwork, shade: (x: number, z: number) => n
     areas = here.filter(({ q }) => x0 + MACRO > q[0] - 1 && x0 < q[2] + 1 && z0 + MACRO > q[1] - 1 && z0 < q[3] + 1).map((v) => v.a);
     const c = sample(x0 + 2, z0 + 2), M = 3.6;
     if (c[2]! > M) continue;
-    let fine = Math.abs(c[2]!) < M + 0.6 || Math.abs(c[3]!) < M || (c[3]! > 0 && Math.abs(c[4]!) < M);
+    let fine = Math.abs(c[2]!) < M + 0.6 || Math.abs(c[3]!) < M || (c[3]! > 0 && Math.abs(c[4]!) < M) || Math.abs(c[7]!) < M;
     if (!fine && c[4]! > 0) for (let k = A0; k < c.length && !fine; k++) fine = Math.abs(c[k]!) < M;
     const n = fine ? 4 : 1, st = MACRO / n, g: Vert[] = [];
     for (let a = 0; a <= n; a++) for (let e = 0; e <= n; e++) g.push(sample(x0 + a * st, z0 + e * st));

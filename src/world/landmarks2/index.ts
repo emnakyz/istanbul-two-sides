@@ -9,15 +9,16 @@ import { barracks, palace, palaceFront, school, station } from './palaces';
 import { pitch, skatepark, stalls, teagarden } from './parks';
 import { pier } from './piers';
 import { monument, statue } from './statues';
+import { arcade, church, hotel, lycee, maksem, metro, mosqueModern, opera, parkSteps, pool, republic, tunel } from './taksim';
 import { clocktower, galata, lighthouse, maiden } from './towers';
 export { buildFarLandmarks } from './far';
 
 /** `b`: always there when the chunk is loaded; `det`: fine parts, only near the player. All geometry of a landmark goes to the chunk of its centre. */
 export type Generator = (l: Landmark, b: ChunkedBuilder, det: ChunkedBuilder, out: LandmarkOut) => void;
-export const GENERATORS: Record<string, Generator> = { galata, maiden, clocktower, lighthouse, 'mosque-small': mosqueSmall, mosque, fountain, 'palace-front': palaceFront, palace, station, barracks, school, pier, stadium, tower, mall, port, funicular, stage, statue, monument, pitch, skatepark, teagarden, stalls, imperial, bazaar, 'orient-station': orientStation, topkapi, obelisk, 'garden-gate': gardenGate };
+export const GENERATORS: Record<string, Generator> = { galata, maiden, clocktower, lighthouse, 'mosque-small': mosqueSmall, mosque, fountain, 'palace-front': palaceFront, palace, station, barracks, school, pier, stadium, tower, mall, port, funicular, stage, statue, monument, pitch, skatepark, teagarden, stalls, imperial, bazaar, 'orient-station': orientStation, topkapi, obelisk, 'garden-gate': gardenGate, republic, opera, 'mosque-modern': mosqueModern, maksem, 'park-steps': parkSteps, pool, metro, hotel, tunel, lycee, arcade, church };
 
 /** Swallows a layer that the caller does not want. */
-class Nowhere extends ChunkedBuilder { private readonly none = Object.assign(new Soup(), { vert: () => undefined }); override soup(): Soup { return this.none; } }
+class Nowhere extends ChunkedBuilder { private readonly none = Object.assign(new Soup(), { vert: () => undefined, mute: true }); override soup(): Soup { return this.none; } }
 
 /** A `null` builder skips that layer, so (null, null, out) gives only colliders, props and names; `chunk` limits the run to landmarks centred in that chunk. */
 export function buildLandmarks2(b: ChunkedBuilder | null, det: ChunkedBuilder | null, out: LandmarkOut, chunk?: readonly [cx: number, cz: number]): void {

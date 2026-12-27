@@ -37,6 +37,7 @@ import { Traffic, type Obstacle } from '../ai/traffic';
 import { PedGraph } from '../ai/pedgraph';
 import { Pedestrians, type Mover } from '../ai/pedestrians';
 import { Police } from '../ai/police';
+import { StreetTram } from '../gameplay/streetTram';
 
 export type State = 'loading' | 'menu' | 'playing' | 'paused' | 'map' | 'photo' | 'cinema';
 export const START = { x: -30, z: 128, yaw: Math.PI / 2, hour: 16.6 };
@@ -44,7 +45,7 @@ const MOVE: MoveInput = { x: 0, z: 0, run: false, jump: false, walk: false };
 
 export class Game {
   state: State = 'loading'; settings: Settings = structuredClone(DEFAULTS); hour = START.hour; time = 0; frames = 0; fps = 0; frameMs = 0;
-  readonly view: View; readonly input: Input; sky!: Sky; weather!: Weather; world!: World; physics!: Physics; cam!: CameraRig; photo!: PhotoCamera; cinema!: CinematicCamera; player!: Player; lib!: VehicleLibrary; garage!: Garage; ride!: Occupancy; ferries!: Ferries; birds!: Birds; cargo!: Cargo; pigeons!: Pigeons; private track!: THREE.Group; traffic!: Traffic; signals!: Signals; peds!: Pedestrians;
+  readonly view: View; readonly input: Input; sky!: Sky; weather!: Weather; world!: World; physics!: Physics; cam!: CameraRig; photo!: PhotoCamera; cinema!: CinematicCamera; player!: Player; lib!: VehicleLibrary; garage!: Garage; ride!: Occupancy; ferries!: Ferries; /** The red tram of İstiklal. */ tram!: StreetTram; birds!: Birds; cargo!: Cargo; pigeons!: Pigeons; private track!: THREE.Group; traffic!: Traffic; signals!: Signals; peds!: Pedestrians;
   /** Set while two people talk: who is in the picture. */
   talk: { speaker: THREE.Vector3; listener: THREE.Vector3; flip: boolean } | null = null;
   police!: Police; /** Takes the fine out of the wallet; wired by the director. */ onFine: (lira: number) => number = () => 0;
@@ -66,7 +67,7 @@ export class Game {
     this.garage = new Garage(physics, this.world, this.lib, this.view.scene); this.garage.fill(stops(this.world.net)); this.world.onSolid = (k) => this.garage.enter(k); this.world.offSolid = (k) => { this.garage.leave(k, this.keep); for (const v of this.traffic.crashed.keys()) if (!this.garage.active.includes(v)) this.traffic.crashed.delete(v); }; for (const k of this.world.stream.solidKeys()) this.garage.enter(k);
     await step('Şehir halkı uyanıyor', 0.86); const hero = await heroView; await crowd; this.addCharacter(hero); this.player = new Player(physics, hero, this.world.net); this.player.teleport(START.x, START.z, START.yaw); this.player.onLand = (drop) => { if (drop > 3) this.hurt((drop - 2.6) * 14); };
     this.ride = new Occupancy(this.player, physics, this.world.net); this.ride.message = (s) => this.onMessage(s); this.ride.onChange = (p) => { if (p === 'entering' || p === 'exiting') return; this.cam.snapSoft(); if (p === 'driving' && this.ride.vehicle && (this.sky.state.night > 0.3 || this.weather.rain > 0.3)) this.ride.vehicle.lights = true; };
-    this.ferries = new Ferries(physics, this.player); const add = (o: THREE.Object3D): void => { this.view.register(o); this.view.scene.add(o); }; this.birds = new Birds(); this.cargo = new Cargo(this.ferries.fleet); this.pigeons = new Pigeons(26, (x, z) => World.surface(x, z, this.world.net), (x, y, z) => physics.capsuleFree(x, y, z)); await Promise.all([this.ferries.load(add), this.birds.load(add), this.cargo.load(add), this.pigeons.load(add)]); this.ferries.onArrive = (s) => { const q = gate(s.id); void this.placePlayer(q.x, q.z, q.yaw + Math.PI).then(() => this.cam.snap()); this.onMessage(`${s.name} İskelesi’ne vardın`); };
+    this.ferries = new Ferries(physics, this.player); const add = (o: THREE.Object3D): void => { this.view.register(o); this.view.scene.add(o); }; this.birds = new Birds(); this.cargo = new Cargo(this.ferries.fleet); this.pigeons = new Pigeons(26, (x, z) => World.surface(x, z, this.world.net), (x, y, z) => physics.capsuleFree(x, y, z)); await Promise.all([this.ferries.load(add), this.birds.load(add), this.cargo.load(add), this.pigeons.load(add), (this.tram = new StreetTram(physics, this.player)).load(add, (v) => this.addCharacter(v))]); this.tram.message = (s) => this.onMessage(s); this.ferries.onArrive = (s) => { const q = gate(s.id); void this.placePlayer(q.x, q.z, q.yaw + Math.PI).then(() => this.cam.snap()); this.onMessage(`${s.name} İskelesi’ne vardın`); };
     this.cam = new CameraRig(this.view.camera, physics); this.cam.yaw = START.yaw; this.photo = new PhotoCamera(this.view.camera, (x, z, y) => World.surface(x, z, this.world.net, y)); this.cinema = new CinematicCamera(this.view.camera);
     const graph = new LaneGraph(this.world.net), track = buildTramTrack(graph, this.world.colliders); this.track = track.root; this.view.register(this.track); this.view.scene.add(this.track); for (const b of track.colliders) { physics.addBox(b); this.world.colliders.push(b); }
     this.signals = new Signals(this.world.net); this.traffic = new Traffic(physics, graph, this.signals, this.lib, this.garage); this.traffic.max = this.settings.graphics.traffic; this.traffic.onHonk = (x, z) => this.onHorn(Math.hypot(x - this.focusPoint.x, z - this.focusPoint.z));
@@ -75,7 +76,7 @@ export class Game {
     for (const c of [...this.world.lots, ...this.world.colliders.filter((q) => (q.hx > 1.6 || q.hz > 1.6) && (q.tag === 'platform' ? q.y + q.hy - heightAt(q.x, q.z) > 0.45 : q.tag !== 'median' && q.tag !== 'invisible')).map((q) => ({ x: q.x, z: q.z, yaw: q.yaw, w: q.hx * 2, d: q.hz * 2 }))]) { const r = Math.hypot(c.w, c.d) / 2 + 1; for (let i = Math.floor((c.x - r) / 32); i <= Math.floor((c.x + r) / 32); i++) for (let j = Math.floor((c.z - r) / 32); j <= Math.floor((c.z + r) / 32); j++) { const k = i * 4096 + j, a = solid.get(k); if (a) a.push(c); else solid.set(k, [c]); } }
     const walled = (x: number, z: number): boolean => (solid.get(cell(x, z)) ?? []).some((c) => inside(c, x, z, 0.15));
     this.peds = new Pedestrians(physics, new PedGraph(this.world.net, walled), this.world.net, this.signals, this.world.colliders); this.peds.max = this.settings.graphics.peds;
-    await this.peds.load(people, 22, (v) => this.addCharacter(v));
+    await this.peds.load(people, 36, (v) => this.addCharacter(v));
     this.police = new Police(physics, this.lib, this.traffic, this.peds, this.signals, this.garage, this.world.net, this.view.scene); this.police.onMessage = (s) => this.onMessage(s); this.police.onSiren = (g) => Sound.current?.siren(this.state === 'playing' ? g : 0); this.police.onArrest = (f) => void this.arrested(f);
     // The driven car has a real headlight
     this.world.carLights = () => [...this.traffic.cars.map((c) => c.car), ...this.garage.active.filter((v) => v.lights && v !== this.driving).map((v) => ({ pos: v.rPos, quat: v.rQuat, info: v.info }))];
@@ -111,12 +112,12 @@ export class Game {
   }
   private commands(): void {
     const i = this.input, v = this.driving; if (i.hit('Space') && this.ride.phase === 'foot') this.jump = true;
-    if (i.hit('KeyF')) { if (v) this.ride.requestExit(); else if (this.ride.phase === 'foot' && !this.ferries.aboard && !this.tryEnter()) this.ferries.board(); }
+    if (i.hit('KeyF')) { if (v) this.ride.requestExit(); else if (this.ride.phase === 'foot' && !this.ferries.aboard && !this.tryEnter() && !this.tram.use()) this.ferries.board(); }
     if (i.hit('KeyC')) this.cam.mode = (this.cam.mode + 1) % (v ? 3 : 2);
     const h = !!v && i.held('KeyH'); if (h !== this.horn) { this.horn = h; if (h) this.onHorn(null); else this.onHornEnd(); }
     if (v) { if (i.hit('KeyL')) v.lights = !v.lights; if (i.hit('KeyR')) { v.recover(true); this.cam.snap(); this.onMessage('Araç yola geri alındı'); } }
   }
-  nearCar(): ReturnType<Garage['nearest']> { return this.ride.phase === 'foot' && !this.ferries.aboard ? this.garage.nearest(this.player.pos, 2.4, this.keep) : null; }
+  nearCar(): ReturnType<Garage['nearest']> { return this.ride.phase === 'foot' && !this.ferries.aboard && !this.tram.aboard ? this.garage.nearest(this.player.pos, 2.4, this.keep) : null; }
   tryEnter(): boolean { if (this.fainted) return false; const n = this.nearCar(); if (!n) return false; if (n.v?.driver) return false; const v = n.v ?? this.garage.promote(n.parked!); return this.ride.enter(v); }
 
   /** The ground below the player is still being built: time stands still instead of dropping them out of the world. */
@@ -125,12 +126,12 @@ export class Game {
   private fixed(run: boolean): void {
     const i = this.input, v = this.driving, p = this.player;
     if (this.state === 'playing') {
-      MOVE.x = run ? i.axis('KeyA', 'KeyD') : 0; MOVE.z = run ? i.axis('KeyS', 'KeyW') : 0; MOVE.run = i.held('ShiftLeft', 'ShiftRight'); MOVE.walk = i.held('AltLeft'); MOVE.jump = this.jump; this.jump = false; p.step(MOVE, this.cam.yaw); this.ferries.walk(MOVE.x, MOVE.z, this.cam.yaw, MOVE.run);
+      MOVE.x = run ? i.axis('KeyA', 'KeyD') : 0; MOVE.z = run ? i.axis('KeyS', 'KeyW') : 0; MOVE.run = i.held('ShiftLeft', 'ShiftRight'); MOVE.walk = i.held('AltLeft'); MOVE.jump = this.jump; this.jump = false; p.step(MOVE, this.cam.yaw); this.ferries.walk(MOVE.x, MOVE.z, this.cam.yaw, MOVE.run); this.tram.walk(MOVE.x, MOVE.z, this.cam.yaw);
       if (v) v.input = { throttle: i.held('KeyW') ? 1 : 0, brake: i.held('KeyS') ? 1 : 0, steer: i.axis('KeyD', 'KeyA'), hand: i.held('Space') };
     }
     for (const c of this.garage.active) c.preStep();
     this.focus.copy(this.state === 'menu' ? this.view.camera.position : this.state === 'cinema' ? this.cinema.at : v ? v.pos : p.pos);
-    this.traffic.step(this.focus, this.obstacles(), this.visible, v); this.peds.step(this.focus, this.ride.phase === 'foot' ? p.pos : null, this.movers(), this.visible, this.extra); this.ferries.step(); this.onFixed(); this.physics.step(); for (const c of this.garage.active) c.postStep();
+    this.traffic.step(this.focus, this.obstacles(), this.visible, v); this.peds.step(this.focus, this.ride.phase === 'foot' ? p.pos : null, this.movers(), this.visible, this.extra); this.ferries.step(); this.tram.step(this.walkers()); this.onFixed(); this.physics.step(); for (const c of this.garage.active) c.postStep();
     this.garage.update(this.focus, v, this.keep, this.traffic.crashed); if (this.steps++ % 60 === 0) this.garage.tow(1, this.focus, this.visible); if (this.state === 'playing') this.dangers();
     if (this.state === 'playing' && !this.fainted) this.police.step({ pos: this.focusPoint, yaw: v ? v.yaw : p.yaw, look: this.cam.yaw, speed: v ? v.speed : p.speed, car: v }, this.visible);
   }
@@ -155,7 +156,7 @@ export class Game {
   /** Height of the storey closest to `y`: undefined for the ground, the deck height on a bridge. */
   level(x: number, z: number, y?: number): number | undefined { const d = y === undefined ? null : this.world.net.deckAt(x, z); return d !== null && Math.abs(d - y!) < 3 ? d : undefined; }
   async placePlayer(x: number, z: number, yaw: number, y?: number): Promise<void> {
-    this.ferries.leave();
+    this.ferries.leave(); this.tram.leave();
     this.police.clear();
     if (!this.world.stream.ready(x, z)) { await this.world.stream.settle(x, z); this.physics.world.step(); } // rays see new colliders only after a step
     // Saved in mid-air over the sea, or an edited save: there must be something to stand on
@@ -190,19 +191,21 @@ export class Game {
     for (const c of this.garage.parked) if (c.stray) car(c.x, c.z, Math.sin(c.yaw), Math.cos(c.yaw), 0, c.car.info);
     return o;
   }
+  /** Everybody the tram has to stop for. */
+  private *walkers(): Generator<{ x: number; z: number }> { for (const p of this.peds.peds) if (p.live) yield p; if (this.ride.phase === 'foot' && !this.tram.aboard && !this.ferries.aboard) yield this.player.pos; }
   private movers(): Mover[] {
     const o: Mover[] = this.garage.active.map((c) => ({ x: c.pos.x, z: c.pos.z, vx: c.fwd.x * c.speed, vz: c.fwd.z * c.speed, r: c.info.width / 2, half: c.info.length / 2 }));
     for (const c of this.police.cars) o.push({ x: c.pos.x, z: c.pos.z, vx: Math.sin(c.yaw) * c.v, vz: Math.cos(c.yaw) * c.v, r: 0.85, half: 2.3 });
-    for (const c of this.traffic.cars) o.push({ x: c.car.pos.x, z: c.car.pos.z, vx: Math.sin(c.yaw) * c.v, vz: Math.cos(c.yaw) * c.v, r: c.car.info.width / 2, half: c.car.info.length / 2 }); return o;
+    for (const c of this.traffic.cars) o.push({ x: c.car.pos.x, z: c.car.pos.z, vx: Math.sin(c.yaw) * c.v, vz: Math.cos(c.yaw) * c.v, r: c.car.info.width / 2, half: c.car.info.length / 2 }); o.push(this.tram.mover()); return o;
   }
   private readonly sph = new THREE.Sphere(new THREE.Vector3(), 3.5);
   readonly visible = (x: number, z: number): boolean => { const c = this.view.camera.position; if (Math.hypot(x - c.x, z - c.z) > 230) return false; this.sph.center.set(x, 4, z); return cameraFrustum(this.view.camera).intersectsSphere(this.sph); };
 
   private present(dt: number): void {
     const a = clamp(this.acc / STEP, 0, 1), p = this.player, s = this.settings, cam = this.view.camera, night = this.sky.state.night;
-    for (const c of this.garage.active) c.frame(a, night); this.traffic.frame(); this.peds.frame(dt, cam.position, this.visible); this.ride.update(dt); p.frame(a, dt); this.ferries.frame(this.time, cam.position); this.birds.frame(dt, this.time, cam.position, this.ferries.fleet); this.cargo.frame(dt, this.time, cam.position, this.visible); this.pigeons.frame(dt, this.time, cam.position, this.scares(), this.visible); this.track.visible = Math.hypot(cam.position.x + 1800, cam.position.z + 350) < 420;
+    for (const c of this.garage.active) c.frame(a, night); this.traffic.frame(); this.peds.frame(dt, cam.position, this.visible); this.ride.update(dt); p.frame(a, dt); this.ferries.frame(this.time, cam.position); this.tram.frame(dt, night, cam.position); this.birds.frame(dt, this.time, cam.position, this.ferries.fleet); this.cargo.frame(dt, this.time, cam.position, this.visible); this.pigeons.frame(dt, this.time, cam.position, this.scares(), this.visible); this.track.visible = Math.hypot(cam.position.x + 1800, cam.position.z + 350) < 420;
     const v = this.ride.vehicle, ph = this.ride.phase;
-    if (!this.freeCam && this.state !== 'photo' && this.state !== 'cinema') { if (this.state === 'menu') this.cam.menu(this.time); else if (v && ph !== 'approach') this.cam.driving(v.rPos, v.rQuat, v.yaw, v.speed, v.info.length, v.info.height, dt, s, v.body); else if (this.talk && ph === 'foot') this.cam.talk(this.talk.speaker, this.talk.listener, this.talk.flip, p.body); else this.cam.onFoot(ph === 'approach' ? p.view.root.position : p.render, p.speed, dt, s, this.ferries.aboard?.body ?? p.body); }
+    if (!this.freeCam && this.state !== 'photo' && this.state !== 'cinema') { if (this.state === 'menu') this.cam.menu(this.time); else if (v && ph !== 'approach') this.cam.driving(v.rPos, v.rQuat, v.yaw, v.speed, v.info.length, v.info.height, dt, s, v.body); else if (this.talk && ph === 'foot') this.cam.talk(this.talk.speaker, this.talk.listener, this.talk.flip, p.body); else this.cam.onFoot(ph === 'approach' ? p.view.root.position : p.render, p.speed, dt, s, this.ferries.aboard?.body ?? (this.tram.aboard ? this.tram.body : p.body), this.tram.aboard ? this.tram.room(this.cam.yaw) : undefined); }
     const d = this.driving; if (d) { d.toWorld([0, 0.75, d.info.length / 2 - 0.1], this.headlamp.position); d.toWorld([0, -0.6, d.info.length / 2 + 14], this.headlamp.target.position); } this.headlamp.intensity = d?.lights ? 260 * (0.25 + night) : 0; this.headlamp.target.updateMatrixWorld();
     G.uClear.value = this.state === 'menu' || this.state === 'photo' || this.state === 'cinema' || this.freeCam ? 0 : cam.position.distanceTo(v ? v.rPos : p.render) - 0.4;
     cam.updateMatrixWorld(); this.weather.update(dt, this.sky, cam.position); this.sky.update(this.hour); G.uNight.value = this.sky.state.night; this.world.update(cam, s.graphics.drawDistance, night); this.lib.update(cam, cameraFrustum(cam)); this.world.setSignals(this.signalLight); this.world.setClocks(this.hour); this.physics.updateDebug(cam.position); this.view.render(this.sky, Math.max(dt, 0.001));
