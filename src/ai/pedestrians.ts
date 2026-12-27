@@ -15,7 +15,7 @@ import type { Signals } from './lanes';
 import type { Obstacle } from './traffic';
 
 export interface Mover { x: number; z: number; vx: number; vz: number; r: number; half: number; /** Heading of a tram: people walk round it and step off its track without a fright. */ yaw?: number }
-interface Ped { view: CharacterView; body: RAPIER.RigidBody; x: number; z: number; y: number; vx: number; vz: number; yaw: number; at: PedNode; link: PedLink | null; pref: number; side: number; wait: number; stuck: number; pause: number; dodge: number; dx: number; dz: number; live: boolean; anim: number; idle: string | null; old: boolean; mate: Ped | null; seat: boolean; avoid: number; avoidT: number; tick: number }
+interface Ped { view: CharacterView; body: RAPIER.RigidBody; x: number; z: number; y: number; vx: number; vz: number; yaw: number; at: PedNode; link: PedLink | null; pref: number; side: number; wait: number; stuck: number; pause: number; dodge: number; dx: number; dz: number; live: boolean; anim: number; idle: string | null; old: boolean; /** In a suit: met most often among the office towers. */ office: boolean; mate: Ped | null; seat: boolean; avoid: number; avoidT: number; tick: number }
 interface Spot { x: number; z: number; yaw: number; seat: boolean }
 const RAD = 0.27;
 
@@ -41,7 +41,7 @@ export class Pedestrians {
     for (let i = 0; i < count; i++) {
       const view = await CharacterView.create(ids[i % ids.length]!); add(view); view.root.visible = false; const id = ids[i % ids.length]!, old = id === 'ped_03' || id === 'ped_11'; view.root.scale.setScalar(old ? this.rng.range(0.93, 0.98) : this.rng.range(0.94, 1.06));
       const body = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0)); this.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.6, 0.25).setTranslation(0, 0.86, 0).setCollisionGroups(groups(GROUP.npc, GROUP.player)), body);
-      this.peds.push({ view, body, x: 0, z: 0, y: -50, vx: 0, vz: 0, yaw: 0, at: this.graph.nodes[0]!, link: null, pref: 1.3, side: 0, wait: 0, stuck: 0, pause: 0, dodge: 0, dx: 0, dz: 0, live: false, anim: 0, idle: null, old, mate: null, seat: false, avoid: 0, avoidT: 0, tick: i });
+      this.peds.push({ view, body, x: 0, z: 0, y: -50, vx: 0, vz: 0, yaw: 0, at: this.graph.nodes[0]!, link: null, pref: 1.3, side: 0, wait: 0, stuck: 0, pause: 0, dodge: 0, dx: 0, dz: 0, live: false, anim: 0, idle: null, old, office: id === 'ped_04' || id === 'ped_11', mate: null, seat: false, avoid: 0, avoidT: 0, tick: i });
     }
   }
   get active(): number { return this.peds.reduce((n, p) => n + (p.live ? 1 : 0), 0); }
@@ -76,7 +76,7 @@ export class Pedestrians {
     // Whoever is behind the player moves on to where he is looking
     if (live >= max && shown < max * (t ? 0.5 : 0.7) && spare) { this.hide(spare); live--; }
     for (let n = this.burst > 0 ? max : 1; n > 0 && live < max; n--) {
-      const free = this.peds.filter((q) => !q.live); const p = free[this.rng.int(0, Math.max(0, free.length - 1))]; if (!p) return;
+      const idle = this.peds.filter((q) => !q.live), suits = /^(levent|maslak)$/.test(regionAt(focus.x, focus.z).id) && this.rng.chance(0.6) ? idle.filter((q) => q.office) : [], free = suits.length ? suits : idle; const p = free[this.rng.int(0, Math.max(0, free.length - 1))]; if (!p) return;
       if (!this.spawn(p, focus, visible)) continue; live++;
       const q = free.find((o) => o !== p && !o.live);
       if (q && live < max && p.pause <= 0 && this.rate(p.x, p.z, focus, visible) > 0 && this.rng.chance(t ? 0.5 : 0.28)) { // two walking together

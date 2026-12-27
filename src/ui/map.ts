@@ -6,7 +6,7 @@ export const MAP = TERRAIN;
 /** Side of the minimap tile in metres and its pixels per metre. */
 const TILE_M = 640, SCALE = 2;
 export interface Blip { x: number; z: number; kind: 'goal' | 'mission' | 'waypoint' | 'car' | 'poi'; label?: string }
-const FILL: Record<string, string> = { promenade: '#8d8a80', grass: '#4d6b45', asphalt2: '#59626a', concrete: '#6d7270', marble: '#a9a499', soil: '#76634c', paving: '#7d8184', cycle: '#8c5a50', cobble: '#7b776d', granite: '#9a9b98' };
+const FILL: Record<string, string> = { promenade: '#8d8a80', grass: '#4d6b45', asphalt2: '#59626a', concrete: '#6d7270', marble: '#a9a499', soil: '#76634c', paving: '#7d8184', cycle: '#8c5a50', cobble: '#7b776d', granite: '#9a9b98', void: '#3c4246' };
 type Bounds = readonly [number, number, number, number];
 const boundsOf = (p: readonly V2[], m: number): Bounds => [Math.min(...p.map((q) => q[0])) - m, Math.min(...p.map((q) => q[1])) - m, Math.max(...p.map((q) => q[0])) + m, Math.max(...p.map((q) => q[1])) + m];
 

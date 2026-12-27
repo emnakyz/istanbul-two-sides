@@ -1,6 +1,8 @@
 /** Silhouettes of the landmarks for the far city: only materials of the `city` family, keyed by the chunk of the landmark like the real ones. */
 import { LANDMARKS } from '../plan';
 import type { ChunkedBuilder, RGB } from '../meshBuilder';
+import { farGalleria } from './galleria';
+import { farTower } from './skyline';
 import { chamfer, type Fr, grow, Kit, mul, ngon, rect, type XZ } from './kit';
 
 const LEAD: RGB = [0.36, 0.4, 0.44], STONE: RGB = [0.38, 0.31, 0.21], MARBLE: RGB = [0.62, 0.6, 0.55], TILE: RGB = [0.36, 0.15, 0.09];
@@ -19,6 +21,7 @@ const palace = (k: Kit): void => { const [w, d] = [k.l.foot[0] / 2, k.l.foot[1] 
 const plain = (roof: RGB) => (k: Kit): void => { const [w, d] = [k.l.foot[0] / 2, k.l.foot[1] / 2], h = k.l.height * 0.78; wall(k, rect(-w, -d, w, d), h, [0.55, 0.51, 0.44], Array.from({ length: Math.max(1, Math.floor(h / 3.4)) }, (_, i) => 1.1 + i * 3.3)); k.hip(-w - 1, -d - 1, w + 1, d + 1, h, k.l.height * 0.2, 'farRoof', roof); };
 
 const FAR: Record<string, (k: Kit) => void> = {
+  skyscraper: farTower, galleria: farGalleria,
   galata: (k) => { round(k, 0, 0, [[9.2, -2], [8.75, 0], [8, 38], [8.4, 39], [8.35, 44.3], [9.7, 45], [9.7, 45.5], [7.1, 45.5], [7.2, 50.4]], 16, STONE); round(k, 0, 0, [[8.2, 50.4], [6.6, 52.9], [0, 61.6]], 16, mul(LEAD, 0.75)); for (let i = 0; i < 14; i++) for (const [y0, y1, r, w] of [[40.2, 43.4, 8.4, 1], [45.6, 48.7, 7.15, 0.75]] as const) { const a = (i / 14) * Math.PI * 2, q = k.f.sub(Math.sin(a) * r, 0, Math.cos(a) * r, a); q.box(k.S('farRoof'), -w, y0, 0, w, y1, 0.3, [0.1, 0.1, 0.1], 'f'); } },
   maiden: (k) => { const isle = grow(chamfer(17, 18, 10), -1.1); mass(k, isle, 0.4, STONE, 'farRoof', -5); mass(k, chamfer(7.9, 6.6, 1.7), 6.3, MARBLE, 'farRoof', 0); rows(k, chamfer(7.9, 6.6, 1.7), [1.6], 1.6); const T = k.f.sub(0, 0, -1.1); mass(k, chamfer(3.15, 3.15, 0.55), 14.4, [0.44, 0.37, 0.27], 'farRoof', 5.2, T); rows(k, chamfer(3.15, 3.15, 0.55), [8, 11.4], 1.2, T); mass(k, chamfer(4, 4, 0.8), 15.1, STONE, 'farRoof', 14.4, T); mass(k, ngon(2.55, 8), 18.7, MARBLE, 'farRoof', 15.1, T); round(k, 0, -1.1, [[3, 18.8], [2.3, 20], [1.1, 21.1], [0.4, 22], [0, 24]], 10, LEAD); },
   'mosque-small': (k) => { wall(k, rect(-7, -2, 7, 12), 13.4, MARBLE, [1.8, 7.6], 2.6); wall(k, rect(-10, -12, 10, -1.6), 9.3, MARBLE, [1.6, 5.8]); for (const x of [-6.4, 6.4]) for (const z of [-1.4, 11.4]) round(k, x, z, [[1.3, 0], [1.3, 15.4], [0, 17.5]], 5, MARBLE); round(k, 0, 5, [[6.2, 13.3], [6.2, 16.7]], 10, MARBLE); dome(k, 0, 16.7, 5, 6.1, 5.7, 10); for (const x of [-7.75, 7.75]) minaret(k, x, -2.9, 32, 0.8, MARBLE); },

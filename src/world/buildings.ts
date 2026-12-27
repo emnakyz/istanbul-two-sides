@@ -32,6 +32,14 @@ interface Opening { x0: number; x1: number; y0: number; y1: number; arch?: numbe
 interface Pera { arch: number; bay: 0 | 1 | 2; crown: 0 | 1 | 2 | 3; balcony: number; order: boolean; hood: boolean; trim: RGB }
 interface Ctx { L: Lot; r: Rng; base: ChunkedBuilder; mid: ChunkedBuilder; det: ChunkedBuilder; wall: string; col: RGB; acc: RGB; frame: RGB; props: Placement[]; floorH: number; groundH: number; top: number; pera?: Pera }
 
+const PLAIN: Record<string, readonly [RGB, string]> = { old: [[0.62, 0.55, 0.45], 'facade_old_1'], renovated: [[0.7, 0.62, 0.5], 'facade_old_2'], modern: [[0.66, 0.64, 0.6], 'facade_modern_1'], commercial: [[0.55, 0.53, 0.5], 'facade_modern_2'], seaside: [[0.72, 0.66, 0.56], 'facade_old_1'], workshop: [[0.5, 0.48, 0.45], 'facade_old_2'], pera: [[0.66, 0.6, 0.5], 'facade_old_1'] };
+/** One block per house: the far city, and houses that stand so far behind the limits of the playable area that nobody comes near them. */
+export function plainHouse(l: Lot, S: (mat: string) => Soup): void {
+  const f = new Frame(l.x, l.yMin, l.z, l.yaw), h = l.y0 - l.yMin + (l.style === 'pera' ? 1.6 + l.floors * 3.4 : l.floors * 3.05) + 0.6, r = new Rng(l.seed), t = r.range(0.85, 1.1), [c, mat] = PLAIN[l.style]!, gable = l.floors < 7 && r.chance(0.5), roof = S('farRoof'), w = l.w / 2, d = l.d / 2;
+  f.box(S(mat), -w, 0, -d, w, h, d, mul(c, t * 1.35), 'fblr', 1, r.chance(0.6) ? r.range(0.05, 0.6) : 0); if (!gable) { f.box(roof, -w, h - 0.01, -d, w, h, d, [0.3, 0.29, 0.27], 't'); return; }
+  const rc: RGB = [0.36, 0.15, 0.09]; f.quad(roof, [-w, h, d], [w, h, d], [w, h + 2.4, 0], [-w, h + 2.4, 0], [0, 0, 1, 1], rc); f.quad(roof, [w, h, -d], [-w, h, -d], [-w, h + 2.4, 0], [w, h + 2.4, 0], [0, 0, 1, 1], rc); for (const s of [1, -1]) f.quad(roof, [s * w, h, s * d], [s * w, h, -s * d], [s * w, h + 2.4, 0], [s * w, h + 2.4, 0], [0, 0, 1, 1], c);
+}
+
 export function buildBuildings(lots: Lot[], base: ChunkedBuilder, mid: ChunkedBuilder, det: ChunkedBuilder): { props: Placement[]; colliders: BoxCollider[] } {
   const props: Placement[] = [], colliders: BoxCollider[] = [];
   for (const L of lots) building(L, base, mid, det, props, colliders);
@@ -39,6 +47,7 @@ export function buildBuildings(lots: Lot[], base: ChunkedBuilder, mid: ChunkedBu
 }
 
 function building(L: Lot, base: ChunkedBuilder, mid: ChunkedBuilder, det: ChunkedBuilder, props: Placement[], colliders: BoxCollider[]): void {
+  if (L.back) { plainHouse(L, (m) => base.soup(L.x, L.z, m)); colliders.push({ x: L.x, y: L.y0 + L.floors * 1.5, z: L.z, hx: L.w / 2, hy: L.floors * 1.5 + 1, hz: L.d / 2, yaw: L.yaw, tag: 'building' }); return; }
   const r = new Rng(L.seed), st = L.style; turn = 0;
   const floorH = st === 'pera' ? 3.4 : st === 'modern' ? 3.1 : st === 'commercial' ? 3.3 : 2.95, groundH = st === 'pera' ? 4.9 : L.shop || st === 'commercial' ? 3.9 : 3.2;
   const top = groundH + (L.floors - 1) * floorH;

@@ -46,7 +46,7 @@ export function createWater(depthField: (x: number, z: number) => number): THREE
   for (let j = 0; j + 1 < n; j++) for (let i = 0; i + 1 < n; i++) { const q = j * n + i; idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   // Red: distance to the nearest shore, 0…40 m, one texel per 6 m. Green: the same without the limit, up to 510 m, for the mirror image of the far shore
-  const X0 = -3500, Z0 = -2400, W = 750, H = 530, C = 6, sd = new Uint8Array(W * H * 2), far = new Float32Array(W * H);
+  const X0 = -3500, Z0 = -3120, W = 750, H = 650, C = 6, sd = new Uint8Array(W * H * 2), far = new Float32Array(W * H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, d = depthField(X0 + (i + 0.5) * C, Z0 + (j + 0.5) * C); sd[k * 2] = Math.round(Math.min(40, Math.max(0, d + 3)) * 6.375); far[k] = d <= 0 ? 0 : d < 39 ? d : 1e4; }
   const pass = (k: number, i: number, j: number, s: number): void => { let d = far[k]!; if (d === 0) return; for (const [a, b, w] of [[s, 0, 1], [0, s, 1], [s, s, 1.414], [-s, s, 1.414]] as const) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < H) d = Math.min(d, far[y * W + x]! + w * C); } far[k] = d; };
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) pass(j * W + i, i, j, -1); for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) pass(j * W + i, i, j, 1);

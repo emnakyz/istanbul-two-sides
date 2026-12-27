@@ -5,7 +5,7 @@ import { G, MaterialLibrary, patch, plain, patchWind } from '../rendering/materi
 import { createWater } from '../rendering/water';
 import type { View } from '../rendering/view';
 import { Rng, smoothstep } from '../core/rng';
-import { CURB, coastField, hasChunk, heightAt } from './plan';
+import { CURB, coastField, hasChunk, heightAt, rampDrop } from './plan';
 import { RoadNetwork } from './roads';
 import type { Lot } from './lots';
 import type { BoxCollider, Placement } from './buildings';
@@ -140,6 +140,6 @@ export class World {
     this.glow.update(lamps.map((q) => q.l), real, night > 0.12 ? this.carLights() : []);
   }
   /** Height of what one stands on; `y` picks the level where a bridge passes over the ground. */
-  static surface(x: number, z: number, net: RoadNetwork, y?: number): number { const g = heightAt(x, z) + (net.fields(x, z)[0] < 0 ? 0 : CURB), d = y === undefined ? null : net.deckAt(x, z); return d !== null && Math.abs(d - y!) < Math.abs(g - y!) ? d : g; }
+  static surface(x: number, z: number, net: RoadNetwork, y?: number): number { const g = heightAt(x, z) + (net.fields(x, z)[0] < 0 ? 0 : CURB) - rampDrop(x, z), d = y === undefined ? null : net.deckAt(x, z); return d !== null && Math.abs(d - y!) < Math.abs(g - y!) ? d : g; }
   static rng = (s: number): Rng => new Rng(s);
 }

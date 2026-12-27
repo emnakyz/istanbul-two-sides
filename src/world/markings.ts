@@ -8,7 +8,8 @@ import type { BoxCollider } from './buildings';
 
 /** Distances from the junction area to crossing centre and stop line. */
 export const CROSS_AT = 2.4, CROSS_W = 3.2, STOP_AT = 5.2;
-export const hasCrossing = (net: RoadNetwork, node: string): boolean => net.nodes.get(node)!.edges.length >= 3;
+/** Zebras at every junction, except where a motorway forks: its edge is a hard shoulder of less than 1.5 m. */
+export const hasCrossing = (net: RoadNetwork, node: string): boolean => { const e = net.nodes.get(node)!.edges; return e.length >= 3 && e.every((q) => !q.road.lanes || q.road.walk >= 1.5); };
 
 const LIFT = 0.016;
 function strip(B: ChunkedBuilder, e: Edge, s0: number, s1: number, off: number, w: number, lift = LIFT, col: RGB = [1, 1, 1]): void {

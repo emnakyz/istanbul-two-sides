@@ -31,7 +31,7 @@ export class Garage {
     const old = this.kept.get(key); this.kept.delete(key); for (const v of this.active) if (chunkKey(chunkOf(v.pos.x), chunkOf(v.pos.z)) === key) v.asleep = false;
     if (old) { for (const c of old) this.park(c.id, c.color, c.x, c.z, c.yaw, c.y).stray = c.stray; return; }
     const [cx, cz] = key.split(',').map(Number) as [number, number], r = new Rng(3434 + cx * 7919 + cz * 104729), ids = Object.keys(this.lib.info), plain = ids.filter((i) => !['taxi', 'police', 'bus', 'van', 'minibus', 'tram'].includes(i)), has = (i: string): boolean => ids.includes(i);
-    for (const b of this.bays.get(key) ?? []) { if (b.id) { if (has(b.id)) this.park(b.id, this.lib.color(b.id, 0), b.x, b.z, b.yaw); continue; } let id = r.pick(plain); if (has('van') && r.chance(0.07)) id = 'van'; if (r.chance(0.5) && b.x > 145 && b.z > 120) id = r.pick(plain); this.park(id, this.lib.color(id, r.next()), b.x, b.z, b.yaw + (r.chance(0.2) ? Math.PI : 0) + r.range(-0.03, 0.03)); }
+    for (const b of this.bays.get(key) ?? []) { if (b.id) { if (has(b.id)) this.park(b.id, this.lib.color(b.id, b.id === 'taxi' ? 0 : r.next()), b.x, b.z, b.yaw); continue; } let id = r.pick(plain); if (has('van') && r.chance(0.07)) id = 'van'; if (r.chance(0.5) && b.x > 145 && b.z > 120) id = r.pick(plain); this.park(id, this.lib.color(id, r.next()), b.x, b.z, b.yaw + (r.chance(0.2) ? Math.PI : 0) + r.range(-0.03, 0.03)); }
   }
   /** The ground under the chunk is about to go: remember its cars. */
   leave(key: string, keep: ReadonlySet<Vehicle>): void {

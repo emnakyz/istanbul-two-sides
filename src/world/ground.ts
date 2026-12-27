@@ -78,7 +78,7 @@ export function buildGround(net: RoadNetwork, shade: (x: number, z: number) => n
     c = clip(rest, 3, KERB); poly(c.neg, 'curb', CURB); rest = c.pos;
     if (rest.length >= 3) { c = clip(rest, 2, -COPING); poly(c.pos, 'coping', CURB); rest = c.neg; }
     if (rest.length >= 3) { c = clip(rest, 4, 0); const q = clip(c.neg, 7, 0); poly(q.neg, 'granite', CURB); poly(q.pos, 'paving', CURB); rest = c.pos; }
-    for (let i = 0; i < areas.length && rest.length >= 3; i++) { c = clip(rest, A0 + i, 0); poly(c.neg, areas[i]!.mat, CURB); rest = c.pos; }
+    for (let i = 0; i < areas.length && rest.length >= 3; i++) { c = clip(rest, A0 + i, 0); if (areas[i]!.mat !== 'void') poly(c.neg, areas[i]!.mat, CURB); rest = c.pos; }
     if (rest.length >= 3) { c = clip(rest, 6, 0); poly(c.neg, 'grass', CURB); c = clip(c.pos, 4, 7); poly(c.neg, 'paving', CURB); poly(c.pos, 'yard', CURB); } // the pavement goes on to the wall or square beside it
   };
 

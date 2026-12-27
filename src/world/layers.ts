@@ -9,14 +9,14 @@ export const METRES: Record<Tex, number> = {
   brick: 1.4, tiles_ceramic: 1.3, roof_tiles: 2.9, metal_shutter: 2, wood_planks: 1.5, metal_painted: 1.5, sand_or_pebbles: 2.2, facade_modern_1: 24, facade_modern_2: 18, facade_modern_3: 48, facade_old_1: 18, facade_old_2: 18,
 };
 /** Shader switches. */
-export const FLAG = { ground: 1, antiTile: 2, matte: 4, slabs: 8, glowMap: 16, glowFlat: 32, atlas: 64, bands: 128 } as const;
+export const FLAG = { ground: 1, antiTile: 2, matte: 4, slabs: 8, glowMap: 16, glowFlat: 32, atlas: 64, bands: 128, curtain: 256, advert: 512 } as const;
 export interface Surface {
   /** Texture; plain vertex colour without one. */
   tex?: Tex; color?: number; amp?: number; normal?: number; rough?: number; metal?: number; env?: number; flags?: number; glow?: number;
   /** Region of the shop/window atlas: u0, v0, width, height. */
   atlas?: readonly [number, number, number, number];
 }
-const { ground: G, antiTile: A, matte: M, slabs: S, glowMap: L, glowFlat: F, atlas: X, bands: B } = FLAG;
+const { ground: G, antiTile: A, matte: M, slabs: S, glowMap: L, glowFlat: F, atlas: X, bands: B, curtain: C, advert: V } = FLAG;
 const facade = (tex: Tex): Surface => ({ tex, amp: 0.1, flags: L, glow: 0.9 });
 /** Everything opaque in the city. The position in this table is the layer id stored per vertex. */
 export const SURFACES = {
@@ -27,8 +27,16 @@ export const SURFACES = {
   metalB: { tex: 'metal_painted', amp: 0.1 }, concreteB: { tex: 'concrete', amp: 0.2 }, marbleB: { tex: 'marble', amp: 0.1, rough: 6 },
   facade_modern_1: facade('facade_modern_1'), facade_modern_2: facade('facade_modern_2'), facade_modern_3: facade('facade_modern_3'), facade_old_1: facade('facade_old_1'), facade_old_2: facade('facade_old_2'),
   frame: { rough: 0.42, metal: 0.05 }, iron: { rough: 0.5, metal: 0.35 }, lead: { rough: 0.62, metal: 0.2, amp: 0.22 }, gold: { rough: 0.25, metal: 1 }, lampPanel: { rough: 0.6, flags: F, glow: 2.4 }, farLand: { rough: 1 }, farRoof: { rough: 0.9 }, steel: { rough: 0.45, metal: 0.55 }, paintB: { rough: 0.7 }, granite: { tex: 'stone_blocks', amp: 0.16, color: 0x9da1a6, flags: G | B }, trackbed: { tex: 'granite_cobble', amp: 0.15, color: 0x8f9296, flags: G }, rail: { rough: 0.35, metal: 0.8 }, glowTile: { tex: 'tiles_ceramic', amp: 0.08, rough: 0.8, glow: 0.55 },
+  /**
+   * Glass curtain walls of the office towers, drawn by the shader alone (rendering/cityMaterial.ts). UVs count panes and storeys, the vertex colour tints the glass, the glow is the share of lit
+   * offices. Here `color` and `metal` belong to the panels between the storeys, `amp` is their share of a storey and `env` half the width of a glazing bar in panes.
+   */
+  curtain: { color: 0x3a4248, amp: 0.24, env: 0.03, metal: 0.4, flags: C, glow: 1 }, curtainBand: { color: 0xe8e8e4, amp: 0.36, env: 0.022, metal: 0.05, flags: C, glow: 1 }, curtainSheer: { color: 0x8d979e, amp: 0.09, env: 0.016, metal: 0.7, flags: C, glow: 1 },
+  hedge: { tex: 'grass', amp: 0.4, rough: 3.4, color: 0xb9cc98, flags: M }, basin: { color: 0x1f5a63, rough: 0.12, env: 0.45, flags: G },
   // One 4096² canvas: signs on the upper half, below it shop interiors, windows and blade signs
   sign: { atlas: [0, 0.5, 1, 0.5], rough: 0.45, flags: X, glow: 1.25 }, shopGlass: { atlas: [0, 0.25, 0.5, 0.25], rough: 0.06, env: 1.35, flags: X, glow: 0.8 }, glassWin: { atlas: [0.5, 0.25, 0.25, 0.25], rough: 0.08, env: 1.5, flags: X, glow: 1.15 }, blade: { atlas: [0.75, 0.25, 0.25, 0.25], rough: 0.45, flags: X, glow: 1.5 }, board: { atlas: [0, 0, 1, 0.25], rough: 0.5, flags: X, glow: 1.1 },
+  /** Screens and advertising columns: the part of the canvas that belonged to the shop windows before they became rooms. */
+  advert: { atlas: [0, 0.25, 0.5, 0.25], rough: 0.2, flags: X | V, glow: 0.75 },
 } as const satisfies Record<string, Surface>;
 export type SurfaceName = keyof typeof SURFACES;
 export const SURFACE_NAMES = Object.keys(SURFACES) as SurfaceName[];

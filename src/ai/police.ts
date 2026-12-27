@@ -99,7 +99,7 @@ export class Police {
     p.body.setNextKinematicTranslation({ x: p.pos.x, y: p.pos.y + h, z: p.pos.z }); p.body.setNextKinematicRotation(p.rig.root.quaternion);
   }
   /** Lanes with a point within `r` metres on the same level: someone on the bridge is followed on the bridge. */
-  private lanes(o: THREE.Vector3, r: number): Lane[] { return this.graph.lanes.filter((l) => l.len >= 20 && l.pts.some((q, i) => Math.hypot(q[0] - o.x, q[1] - o.z) < r && Math.abs(levelAt(l, i) - o.y) < 14)); }
+  private lanes(o: THREE.Vector3, r: number): Lane[] { const deck = this.net.deckAt(o.x, o.z), up = deck !== null && Math.abs(deck - o.y) < 2 ? 6 : 14; /* streets run 8 m below a viaduct */ return this.graph.lanes.filter((l) => l.len >= 20 && l.pts.some((q, i) => Math.hypot(q[0] - o.x, q[1] - o.z) < r && Math.abs(levelAt(l, i) - o.y) < up)); }
   /** Some place on the road near a point. */
   private around(o: THREE.Vector3, r: number): V2 { const a = this.lanes(o, r); if (!a.length) return [o.x, o.z]; const q = this.rng.pick(a).pts.filter((p) => Math.hypot(p[0] - o.x, p[1] - o.z) < r); return q.length ? this.rng.pick(q) : [o.x, o.z]; }
   /** One patrol appears on a lane, far away and unseen, and drives in. */
