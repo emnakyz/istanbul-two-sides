@@ -22,6 +22,12 @@ export class CityMap {
     this.blocks = [...world.lots.map((l) => ({ x: l.x, z: l.z, yaw: l.yaw, w: l.w, d: l.d, lot: true })), ...world.colliders.filter((c) => (c.hx > 2.5 || c.hz > 2.5) && !['platform', 'median', 'invisible', 'pole', 'prop'].includes(c.tag ?? '') && !near.has(cell(c.x, c.z))).map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, w: c.hx * 2, d: c.hz * 2, lot: false }))];
     this.regions = REGIONS.map((r) => { const own = world.net.edges.filter((e) => e.road.region === r.id).map((e) => e.pts[e.pts.length >> 1]!), n = own.length || 1; return { name: r.name, x: own.reduce((t, p) => t + p[0], 0) / n, z: own.reduce((t, p) => t + p[1], 0) / n }; });
   }
+  /** Street names as pictures, 4 px per metre: turned text makes the frame wait for its letters every time, a turned picture does not. */
+  private readonly names = new Map<string, HTMLCanvasElement>();
+  private label(name: string): HTMLCanvasElement {
+    let c = this.names.get(name); if (c) return c; c = document.createElement('canvas'); const g = c.getContext('2d')!, font = '600 21.6px Bahnschrift, "Segoe UI", sans-serif'; g.font = font; c.width = Math.ceil(g.measureText(name).width) + 12; c.height = 36; // a new size resets the context
+    g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 5.6; g.strokeStyle = '#1c2327'; g.strokeText(name, c.width / 2, 18); g.fillStyle = '#f2ead8'; g.fillText(name, c.width / 2, 18); this.names.set(name, c); return c;
+  }
   /** Paints what lies inside the bounds; the context is already in metres. */
   private paint(g: CanvasRenderingContext2D, [x0, z0, x1, z1]: Bounds, zoom: number): void {
     const poly = (p: readonly V2[]): void => { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); }, sees = (b: Bounds): boolean => b[0] < x1 && b[2] > x0 && b[1] < z1 && b[3] > z0;
@@ -35,7 +41,7 @@ export class CityMap {
     for (const { e } of seen) if (e.road.rank === 0) { poly(e.pts); g.strokeStyle = '#c9a24a'; g.lineWidth = Math.max(0.5, 0.8 / zoom); g.stroke(); }
     if (zoom > 0.75) for (const l of this.blocks) { if (l.x < x0 - 30 || l.x > x1 + 30 || l.z < z0 - 30 || l.z > z1 + 30) continue; g.save(); g.translate(l.x, l.z); g.rotate(-l.yaw); g.fillStyle = l.lot ? '#b9b1a1' : '#c9bfa9'; g.fillRect(-l.w / 2, -l.d / 2, l.w, l.d); if (l.lot) { g.strokeStyle = '#857e70'; g.lineWidth = 0.5; g.strokeRect(-l.w / 2, -l.d / 2, l.w, l.d); } g.restore(); }
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (zoom > 1.1) { g.font = '600 5.4px Bahnschrift, "Segoe UI", sans-serif'; const done = new Set<string>(); for (const { e } of [...seen].sort((p, q) => q.e.len - p.e.len)) { if (done.has(e.road.id)) continue; done.add(e.road.id); const k = Math.min(e.pts.length - 2, e.pts.length >> 1), m = e.pts[k]!, n = e.pts[k + 1]!; let t = Math.atan2(n[1] - m[1], n[0] - m[0]); if (Math.abs(t) > Math.PI / 2) t += Math.PI; g.save(); g.translate(m[0], m[1]); g.rotate(t); g.lineWidth = 1.4; g.strokeStyle = '#1c2327'; g.strokeText(e.road.name, 0, 0); g.fillStyle = '#f2ead8'; g.fillText(e.road.name, 0, 0); g.restore(); } }
+    if (zoom > 1.1) { const done = new Set<string>(); for (const { e } of [...seen].sort((p, q) => q.e.len - p.e.len)) { if (done.has(e.road.id)) continue; done.add(e.road.id); const k = Math.min(e.pts.length - 2, e.pts.length >> 1), m = e.pts[k]!, n = e.pts[k + 1]!; let t = Math.atan2(n[1] - m[1], n[0] - m[0]); if (Math.abs(t) > Math.PI / 2) t += Math.PI; g.save(); g.translate(m[0], m[1]); g.rotate(t); const c = this.label(e.road.name); g.drawImage(c, -c.width / 8, -c.height / 8, c.width / 4, c.height / 4); g.restore(); } }
     else { g.font = `700 ${17 / zoom}px Bahnschrift, "Segoe UI", sans-serif`; for (const r of this.regions) { g.lineWidth = 4 / zoom; g.strokeStyle = 'rgba(16,25,30,.85)'; g.strokeText(r.name, r.x, r.z); g.fillStyle = '#f4efe6'; g.fillText(r.name, r.x, r.z); } }
   }
   private drawRoute(g: CanvasRenderingContext2D, zoom: number): void { if (this.route.length < 2) return; g.beginPath(); this.route.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#f2b441'; g.lineWidth = Math.max(2.6, 4 / zoom); g.stroke(); }
