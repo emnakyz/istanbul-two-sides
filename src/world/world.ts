@@ -66,7 +66,7 @@ export class World {
     await step('Apartmanlar yükseliyor', 0.5); let last = 0; await this.stream.settle(start.x, start.z, (t) => { if (t - last > 0.1) { last = t; void step('Apartmanlar yükseliyor', 0.5 + t * 0.35); } });
   }
   private async materials(): Promise<Record<Family, THREE.Material>> {
-    await this.mats.init(); const L = this.mats;
+    this.mats.init(); const L = this.mats;
     const std = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => L.add(new THREE.MeshStandardMaterial({ vertexColors: true, ...o }));
     const paint = std({ color: 0xdedcd2, roughness: 0.62, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     patch(paint, 'paint', (s) => { s.uniforms.uNoise = G.uNoise; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position.xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform sampler2D uNoise;').replace('#include <map_fragment>', 'float wn = texture2D(uNoise, vP * 0.9).b * 0.55 + texture2D(uNoise, vP * 0.11).g * 0.45; diffuseColor.a *= smoothstep(0.24, 0.5, wn) * 0.85; diffuseColor.rgb *= 0.8 + 0.25 * wn;'); });
