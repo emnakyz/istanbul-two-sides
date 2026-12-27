@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
+import type { CharacterView } from '../../src/characters/characterView';
 import { Blink, lidWeight, speech } from '../../src/characters/face';
 import { Legs, kneeAngle, reach } from '../../src/characters/legs';
+import { Player } from '../../src/characters/player';
+import { Physics } from '../../src/physics/physics';
+import { RoadNetwork } from '../../src/world/roads';
 
 /** Joints of the player model in their rest pose, without skin. */
 function skeleton(): { root: THREE.Object3D; model: THREE.Object3D } {
@@ -37,6 +42,31 @@ describe('leg IK', () => {
     const { root, model } = skeleton(), legs = new Legs(root, model), go = (n: number): void => { for (let i = 0; i < n; i++) { legs.restore(); legs.frame(1 / 60, 1, 0, () => 0); } }; go(60); const f = at(root, 'Bip01_L_Foot'), own = root.worldToLocal(f.clone());
     root.rotation.y = 0.2; go(1); expect(at(root, 'Bip01_L_Foot').distanceTo(f)).toBeLessThan(0.02);
     root.rotation.y = 1.2; go(120); expect(root.worldToLocal(at(root, 'Bip01_L_Foot')).distanceTo(own)).toBeLessThan(0.06);
+  });
+});
+/** Lets go at full speed and plays the clips the way the view does; `phase` is the place in the running cycle. */
+async function stop(phase: number, slope: number): Promise<{ slip: number; knee: number; off: number; high: number }> {
+  const b = readFileSync('public/models/characters/anim_m.glb'), clips = (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), '')).animations, { root, model } = skeleton(), mixer = new THREE.AnimationMixer(model);
+  root.updateMatrixWorld(true); const S = ['L', 'R'], J = S.map((s) => ['Thigh', 'Calf', 'Foot'].map((n) => root.getObjectByName(`Bip01_${s}_${n}`)!)), rest = J.map(([, , f], i) => { const a = f!.getWorldPosition(new THREE.Vector3()), t = at(root, `Bip01_${S[i]}_Toe0`), q = f!.getWorldQuaternion(new THREE.Quaternion()).invert(); return [new THREE.Vector3(a.x, 0, a.z - 0.05), t.setY(0)].map((p) => p.sub(a).applyQuaternion(q)); });
+  const [run, idle] = ['sprint', 'idle'].map((n) => { const a = mixer.clipAction(clips.find((c) => c.name === n)!); a.play(); a.setEffectiveTimeScale(0); return a; }) as [THREE.AnimationAction, THREE.AnimationAction], blend = (w: number): void => { run.setEffectiveWeight(w); idle.setEffectiveWeight(1 - w); mixer.update(0); };
+  const legs = new Legs(root, model), ground = (_x: number, z: number): number => z * slope, dt = 1 / 60, len = run.getClip().duration; blend(0); legs.learn(); const stand = J.map(([, , f]) => root.worldToLocal(f!.getWorldPosition(new THREE.Vector3())));
+  const soles = (): THREE.Vector3[][] => { root.updateMatrixWorld(true); return J.map(([, , f], i) => rest[i]!.map((p) => f!.localToWorld(p.clone()))); }, knees = (): number[] => J.map((l) => { const [h, k, f] = l.map((o) => o.getWorldPosition(new THREE.Vector3())) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]; return h.sub(k).angleTo(f.sub(k)); });
+  let v = 5.9, shown = v, w = 1, slip = 0, knee = 0; const glide = new THREE.Vector2(), step = (go: boolean): void => { if (!go) { v *= Math.exp(-12 * dt); w *= Math.exp(-dt * 10.7); } shown += (v - shown) * (1 - Math.exp(-14 * dt)); root.position.z += v * dt; root.position.y = ground(0, root.position.z); run.time = (run.time + (shown * dt) / 5.911) % len; legs.restore(); blend(w); legs.frame(dt, go ? 0 : 1, shown, ground, go ? null : glide.set(0, v * dt / (Math.exp(12 * dt) - 1))); };
+  run.time = phase * len; for (let i = 0; i < 20; i++) step(true); let was = soles(), k0 = knees(), turn = [0, 0];
+  for (let i = 0; i < 50; i++) {
+    step(false); const now = soles(), k = knees(), t = k.map((a, n) => a - k0[n]!); if (i) knee = Math.max(knee, ...t.map((a, n) => Math.abs(a - turn[n]!))); turn = t; k0 = k;
+    for (const n of [0, 1]) { const up = [0, 1].map((c) => Math.max(...[was, now].map((q) => q[n]![c]!.y - ground(0, q[n]![c]!.z)))), c = up[0]! < up[1]! ? 0 : 1; if (up[c]! < 0.035) slip += Math.hypot(now[n]![c]!.x - was[n]![c]!.x, now[n]![c]!.z - was[n]![c]!.z); } was = now;
+  }
+  return { slip, knee, off: Math.max(...J.map(([, , f], i) => { const p = root.worldToLocal(f!.getWorldPosition(new THREE.Vector3())); return Math.hypot(p.x - stand[i]!.x, p.z - stand[i]!.z); })), high: Math.max(...was.flat().map((p) => Math.abs(p.y - ground(0, p.z)))) };
+}
+describe('coming to a stand', () => {
+  it('drags no foot over the ground and ends in the standing pose, from any point of the running cycle', async () => {
+    for (const slope of [0, 0.12, -0.12]) for (let i = 0; i < 8; i++) { const r = await stop(i / 8, slope), at = `phase ${i}/8, slope ${slope}`; expect(r.slip, at).toBeLessThan(0.05); expect(r.off, at).toBeLessThan(0.08); expect(r.high, at).toBeLessThan(0.02); expect(r.knee, at).toBeLessThan(0.6); }
+  });
+  it('does not slide down a slope afterwards', async () => {
+    const physics = await Physics.create(), S = 60, y = 60, view = { root: new THREE.Group(), speed: 0, current: null, setState: () => undefined, update: () => undefined }; physics.addMesh(new Float32Array([-S, y - S * 0.12, -S, S, y - S * 0.12, -S, S, y + S * 0.12, S, -S, y + S * 0.12, S]), new Uint32Array([0, 2, 1, 0, 3, 2])); physics.step();
+    const p = new Player(physics, view as unknown as CharacterView, new RoadNetwork()), go = (n: number, z: number, yaw: number): void => { for (let i = 0; i < n; i++) { p.step({ x: 0, z, run: false, jump: false, walk: false }, yaw); physics.step(); } };
+    for (const yaw of [0, Math.PI / 2, Math.PI]) { p.teleport(0, 0, yaw, y); go(100, 1, yaw); go(60, 0, yaw); const a = p.pos.clone(); go(180, 0, yaw); expect(a.distanceTo(new THREE.Vector3(0, y, 0))).toBeGreaterThan(2); expect(p.pos.distanceTo(a)).toBeLessThan(0.01); expect(p.grounded).toBe(true); }
   });
 });
 describe('faces', () => {

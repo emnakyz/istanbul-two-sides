@@ -35,6 +35,7 @@ const AFOOT = new Set(['idle', 'idle_look', 'idle_shift', 'talk', 'talk_2', 'lis
 /** Feet and faces are worked out for the player and for people this close to him (m). */
 const NEAR = 12;
 const V = new THREE.Vector3();
+/** One shadow material for all skinned bodies, see DEPTH in instances.ts. */ const SKIN_DEPTH = new THREE.MeshDepthMaterial();
 
 export class CharacterView {
   readonly root = new THREE.Group(); /** Takes the body over from the clips while its target is set (in and around cars). */ readonly pose: BodyPose;
@@ -43,17 +44,18 @@ export class CharacterView {
   private phase = Math.random(); private state: string | null = null; private stateFade = 0.18; private done = false;
   speed = 0; /** The other one in a conversation; forgotten with the first clip that is no conversation. */ partner: CharacterView | null = null; private readonly legs: Legs; private readonly face: Face; private glance = -Math.random() * 8;
   /** The player's body and the ground under other people; set by the player. */ static scene: { hero: CharacterView; ground: Ground } | null = null; /** Ground under this body, if it is not the common one. */ ground: Ground | null = null;
+  /** Way the body still slides after the player let go; null while he moves. Only his own feet are brought to a stand with it. */ glide?: THREE.Vector2 | null;
   private idleClip = 'idle'; private idleTimer = 4 + Math.random() * 6;
 
   private constructor(readonly id: string, scene: THREE.Object3D, data: CharFile) {
     this.info = data.characters[id]!; this.clips = data.clips[this.info.sex] ?? data.clips.m;
     const m = SkeletonUtils.clone(scene); this.root.add(m); this.root.name = `char:${id}`;
-    m.traverse((o) => { const q = o as THREE.SkinnedMesh; if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.frustumCulled = false; } });
+    m.traverse((o) => { const q = o as THREE.SkinnedMesh; if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; if (!(q.material as THREE.Material).alphaTest) q.customDepthMaterial = SKIN_DEPTH; q.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.6); /* any pose, also lying down or stepping into a car */ } });
     this.pose = new BodyPose(this.root, m); this.legs = new Legs(this.root, m); this.face = new Face(this.root, m); this.mixer = new THREE.AnimationMixer(m);
     const set = clipSets.get(this.info.sex) ?? clipSets.get('m')!;
     for (const [n, c] of set) { const a = this.mixer.clipAction(c); const loop = this.clips[n]?.loop ?? true; a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; a.enabled = true; a.setEffectiveWeight(0); this.actions.set(n, a); }
     this.actions.get('idle')!.play(); this.actions.get('idle')!.time = Math.random() * 5; this.weights.set('idle', 1);
-    this.update(0);
+    this.update(0); this.legs.learn();
   }
   static async create(id: string): Promise<CharacterView> {
     const d = await loadCharacterData(); if (!d.characters[id]) throw new Error(`unknown character ${id}`);
@@ -74,7 +76,7 @@ export class CharacterView {
   bone(name: string): THREE.Object3D | undefined { return this.root.getObjectByName(name); }
 
   update(dt: number): void {
-    const target = new Map<string, number>(), v = this.speed / this.root.scale.x;
+    const target = new Map<string, number>(), v = this.speed / this.root.scale.x, halt = !!this.glide && v >= 0.05;
     if (this.state) {
       target.set(this.state, 1); const a = this.actions.get(this.state)!; if (a.loop === THREE.LoopOnce && a.time >= a.getClip().duration - 0.02) this.done = true;
     } else {
@@ -83,12 +85,14 @@ export class CharacterView {
       while (i < n - 1 && v > sp[i + 1]!) i++;
       const t = clamp((v - sp[i]!) / Math.max(0.01, sp[i + 1]! - sp[i]!), 0, 1), lo = GAITS[i]!, hi = GAITS[i + 1]!;
       // Only the very first moment mixes with standing: half a step of idle drags the feet
-      const k = i === 0 ? clamp(v / 0.2, 0, 1) : t; target.set(lo === 'idle' ? this.idleClip : lo, 1 - k); target.set(hi, k);
+      const k = i === 0 ? (this.glide ? 0 : clamp(v / 0.2, 0, 1)) : t; target.set(lo === 'idle' ? this.idleClip : lo, 1 - k); target.set(hi, k);
       const stride = (g: (typeof GAITS)[number]): number => { const c = this.clips[g]!; return c.speed * c.duration; };
       const st = i === 0 ? stride('walk_slow') : stride(lo) * (1 - t) + stride(hi) * t; this.phase = (this.phase + (Math.max(v, 0.02) * dt) / st) % 1;
+      // Let go: straight over to standing; the legs bring the feet there
+      if (halt) { this.idleClip = 'idle'; target.clear(); target.set('idle', 1); }
       if (v < 0.05) { if (!this.weights.has('walk_slow')) this.phase = 0.8; /* the next walk begins with the left foot leaving the ground */ this.idleTimer -= dt; if (this.idleTimer < 0) { this.idleClip = this.idleClip === 'idle' ? (Math.random() < 0.5 ? 'idle_look' : 'idle_shift') : 'idle'; if (!this.actions.has(this.idleClip)) this.idleClip = 'idle'; this.idleTimer = 6 + Math.random() * 6; } }
     }
-    const rate = dt > 0 ? 1 - Math.exp((-dt * 3.2) / Math.max(0.02, this.stateFade)) : 1; let sum = 0;
+    const rate = dt > 0 ? 1 - Math.exp((-dt * 3.2) / Math.max(0.02, halt && !this.state ? 0.3 : this.stateFade)) : 1; let sum = 0;
     for (const n of target.keys()) if (!this.weights.has(n)) this.weights.set(n, 0);
     for (const [n, w] of this.weights) { const q = w + ((target.get(n) ?? 0) - w) * rate; this.weights.set(n, q); sum += q; }
     for (const [n, w] of this.weights) {
@@ -104,7 +108,7 @@ export class CharacterView {
   private live(dt: number): void {
     const c = CharacterView.scene, own = c?.hero === this, d = !c ? Infinity : own ? 0 : this.root.position.distanceTo(c.hero.root.position); if (!c || (d > NEAR + 1 && !this.legs.active)) return;
     const seated = this.pose.target !== null, foot = !seated && (this.state ? AFOOT.has(this.state) : true) && d < NEAR;
-    if (seated) this.legs.stop(); else this.legs.frame(dt, foot ? 1 - smoothstep(2.3, 3.4, this.speed) : 0, this.state ? 0 : this.speed, this.ground ?? c.ground); if (d > NEAR) return;
+    if (seated) this.legs.stop(); else this.legs.frame(dt, foot ? 1 - smoothstep(2.3, 3.4, this.speed) : 0, this.state ? 0 : this.speed, this.ground ?? c.ground, this.glide && !foot ? null : this.glide); if (d > NEAR) return;
     // Passers-by look at the player for a moment, then not again for a while
     this.glance -= dt; if (this.glance < -9) this.glance = !own && !/talk|phone|listen/.test(this.state ?? '') && d < 4.5 && !c.hero.pose.target ? 1.3 + Math.random() * 1.4 : -Math.random() * 7;
     const to = this.partner ?? (this.glance > 0 ? c.hero : null), t = this.state === 'talk' || this.state === 'talk_2'; this.face.frame(dt, t && this.partner ? 1 : t || this.state === 'phone' ? smoothstep(-0.1, 0.1, Math.sin(this.mixer.time * 0.8 + this.root.id)) : 0, to ? to.face.at(V) : null, !seated);
