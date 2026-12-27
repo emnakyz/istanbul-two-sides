@@ -9,7 +9,7 @@ test('menu, new game, pause, map and controls work with real clicks and keys', a
   await expect(page.locator('.goal b')).toHaveText('Sahilde Kemal’in yanına git'); await expect(page.locator('.money')).toContainText('250 ₺');
   await page.keyboard.press('m'); await expect(page.getByRole('heading', { name: 'Harita' })).toBeVisible(); await page.mouse.click(900, 200); expect(await page.evaluate(() => window.dbg.director.waypoint)).not.toBeNull(); await page.keyboard.press('m');
   await page.keyboard.press('Escape'); await expect(page.getByRole('heading', { name: 'Duraklatıldı' })).toBeVisible(); const t = await page.evaluate(() => window.dbg.game.hour); await page.waitForTimeout(500); expect(await page.evaluate(() => window.dbg.game.hour)).toBe(t);
-  await page.getByRole('button', { name: 'Görevler' }).click(); await expect(page.getByText('Sürüyor')).toBeVisible(); await expect(page.getByText('Kilitli')).toHaveCount(12); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Görevler' }).click(); await expect(page.getByText('Sürüyor')).toBeVisible(); await expect(page.getByText('Kilitli')).toHaveCount(13); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Duraklatıldı' })).toHaveCount(0); expect(await page.evaluate(() => window.dbg.game.state)).toBe('playing');
   await page.keyboard.press('F3'); await expect(page.locator('.stats')).toContainText('Çizim çağrısı'); await page.keyboard.press('F4'); expect(await page.evaluate(() => window.dbg.game.physics.debugOn)).toBe(true);
 });
@@ -36,7 +36,7 @@ test('saves restore position, money, mission and car; damaged and foreign files 
 });
 
 test('a new game starts on safe ground and the real mouse turns the camera', async ({ game: page }) => {
-  await page.getByRole('button', { name: 'Yeni Oyun' }).click(); await page.waitForTimeout(1500); await page.mouse.move(600, 360);
+  await page.getByRole('button', { name: 'Yeni Oyun' }).click(); await page.waitForTimeout(1500); await page.mouse.move(600, 360); await page.waitForTimeout(300); // the way from the button must not count
   const look = () => page.evaluate(async () => { const g = window.dbg.game; return { locked: g.input.locked, yaw: g.cam.yaw, pitch: g.cam.pitch, grounded: g.player.grounded, visible: g.player.view.root.visible, health: g.player.health }; });
   const a = await look(); expect(a).toMatchObject({ locked: true, grounded: true, visible: true, health: 100 }); for (let i = 1; i <= 20; i++) await page.mouse.move(600 + i * 12, 360 + i * 3); await page.waitForTimeout(300); const b = await look();
   expect(b.yaw).toBeLessThan(a.yaw - 0.2); expect(b.pitch).toBeLessThan(a.pitch - 0.05);

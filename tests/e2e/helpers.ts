@@ -9,7 +9,7 @@ export const test = base.extend<{ game: Page }>({
     await open(page); await use(page); expect(bad).toEqual([]);
   },
 });
-export async function open(page: Page): Promise<void> { await page.addInitScript({ path: 'tests/e2e/pilot.js' }); const fps = Number(process.env.E2E_FPS); if (fps) await page.addInitScript((ms) => { const raf = window.requestAnimationFrame.bind(window); let last = 0; window.requestAnimationFrame = (f) => raf(function wait(t) { if (t - last < ms) raf(wait); else { last = t; f(t); } }); }, 1000 / fps - 2); await page.goto('./'); await page.waitForFunction(() => window.dbg, null, { timeout: 90_000 }); }
+export async function open(page: Page): Promise<void> { await page.addInitScript({ path: 'tests/e2e/pilot.js' }); await page.goto('./'); await page.waitForFunction(() => window.dbg, null, { timeout: 90_000 }); const fps = Number(process.env.E2E_FPS); if (fps) await page.evaluate((f) => window.pilot.cap(f), fps); }
 /** Straight into free roam; pointer lock is not available in headless runs. */
 export const roam = (page: Page): Promise<void> => page.evaluate(() => { const d = window.dbg; d.game.input.lock = () => undefined; d.play(); return d.director.apply(null); });
 export async function mission(page: Page, id: string, done: string[], at?: [number, number, number]): Promise<void> { await page.evaluate(async ([id, done, at]) => { const d = window.dbg; d.game.input.lock = () => undefined; d.play(); await d.director.apply(null); d.director.run.completed = done; if (at) await d.game.placePlayer(...at); await d.director.begin(id); }, [id, done, at] as const); }

@@ -1,6 +1,8 @@
 // Runs inside the page: plays the game through its real inputs (keys) with a simple driver, advancing the fixed-step simulation without drawing.
 window.pilot = {
   blind(fn) { const v = dbg.view, r = v.render, end = () => { v.render = r; dbg.game.simulate(1 / 60); }; v.render = () => {}; let q; try { q = fn(); } catch (e) { end(); throw e; } if (q instanceof Promise) return q.finally(end); end(); return q; },
+  /** Limits the frame rate, to leave the computer usable while tests run; everybody who waits for the same frame gets it. */
+  cap(fps) { const raf = window.requestAnimationFrame.bind(window), ms = 1000 / fps - 2; let last = 0; window.requestAnimationFrame = (f) => raf(function wait(t) { if (t !== last && t - last < ms) raf(wait); else { last = t; f(t); } }); },
   tap(code) { const g = dbg.game; g.input.press(code); g.simulate(1 / 60); g.input.press(code, false); },
   /** Walks to a point with W, steering with the camera. */
   walk(x, z, r = 1.2, max = 60) { return this.blind(() => {

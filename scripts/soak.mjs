@@ -7,7 +7,7 @@ const [, , minutes = '11', url = 'http://127.0.0.1:4174/istanbul-two-sides/'] = 
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--mute-audio'] });
 const p = await b.newPage({ viewport: { width: 1920, height: 1080 } }), bad = [];
 p.on('pageerror', (e) => bad.push('page error: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') bad.push('console: ' + m.text().slice(0, 300)); }); p.on('requestfailed', (r) => bad.push('request failed: ' + r.url()));
-await p.addInitScript({ path: 'tests/e2e/pilot.js' }); await p.goto(url); await p.waitForFunction(() => window.dbg, null, { timeout: 90000 }); const cdp = await p.context().newCDPSession(p); await cdp.send('Performance.enable');
+await p.addInitScript({ path: 'tests/e2e/pilot.js' }); await p.goto(url); await p.waitForFunction(() => window.dbg, null, { timeout: 90000 }); const cap = Number(process.env.E2E_FPS); if (cap) await p.evaluate((f) => pilot.cap(f), cap); const cdp = await p.context().newCDPSession(p); await cdp.send('Performance.enable');
 await p.evaluate(() => {
   const g = dbg.game, d = dbg.director, i = g.input, net = dbg.world.net; i.lock = () => {}; dbg.play();
   const S = (window.soak = { frames: [], acts: {}, tour: [], long: [], stop: false, nan: 0, under: 0 }), wait = (s) => new Promise((r) => setTimeout(r, s * 1000)), did = (k) => { S.acts[k] = (S.acts[k] ?? 0) + 1; }, rnd = (a) => a[Math.floor(Math.random() * a.length)];
