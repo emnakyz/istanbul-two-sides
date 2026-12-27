@@ -79,6 +79,7 @@ window.pilot = {
       const s = d.run.current, step = d.run.step, note = { step, kind: s.kind }; log.push(note); this.blind(() => g.simulate(0.2)); const q = d.goal;
       if (['enter', 'reach', 'park', 'pickup', 'dropoff'].includes(s.kind) && g.ride.phase !== 'driving' && d.car) { const v = d.car; await this.stroll(v.pos.x + Math.cos(v.yaw) * 2.1, v.pos.z - Math.sin(v.yaw) * 2.1, 0.9); note.phase = this.enter(); }
       if (s.kind === 'enter') this.blind(() => g.simulate(0.2));
+      else if (s.kind === 'reach' && !d.car) { note.walk = (await this.stroll(q.x, q.z, s.r * 0.7)).left; this.blind(() => g.simulate(0.2)); }
       else if (s.kind === 'tram') {
         const t = g.tram, r = t.run, ride = async (until) => { let k = 0; while (!until() && k < 400) { if (g.waiting) await wait(20); this.blind(() => g.simulate(1)); await wait(0); k++; } return k; };
         note.walk = (await this.stroll(q.x, q.z, 1.5)).left; note.wait = await ride(() => r.open && r.stops[r.stop].name === s.from); this.toTram(); this.tap('KeyF'); this.blind(() => g.simulate(1.2)); note.aboard = t.aboard;

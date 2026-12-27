@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 mkdirSync('reports', { recursive: true });
-// Real-time frame statistics on both shores, uncapped, on the real graphics card. usage: node scripts/perf.mjs [preset] [WxH] [url]; run it alone: nothing else should use the graphics card
+// Real-time frame statistics on both shores, uncapped, on the real graphics card. usage: node scripts/perf.mjs [preset] [WxH] [url], with PLACES=<regular expression> for some places only; run it alone: nothing else should use the graphics card
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -13,9 +13,9 @@ await p.addInitScript({ path: 'tests/e2e/pilot.js' }); await p.goto(url); await 
 const gpu = await p.evaluate(() => { const c = dbg.view.renderer.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); return e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; }); console.log('load', load.toFixed(1), 's;', gpu);
 await p.evaluate(async (q) => { const g = dbg.game; g.input.lock = () => {}; dbg.play(); await dbg.director.apply(null); g.settings.graphics = { ...dbg.PRESETS[q] }; g.applyGraphics(); }, preset);
 // name, x, z, camera yaw, hour, rain
-const SPOTS = [['Pendik sahil', -30, 128, 1.57, 15, 0], ['Pendik çarşı', -30, -6, 1.6, 15, 0], ['Kadıköy meydan', -1810, -430, -1.57, 15, 0], ['Üsküdar sahil', -1900, -1080, -1.9, 15, 0], ['Köprü', -2015, -1638, -1.86, 15, 0], ['Ortaköy', -2243, -1622, 2.2, 15, 0], ['Beşiktaş caddesi', -2520, -1330, 0.6, 15, 0], ['Karaköy', -2790, -660, 3, 15, 0], ['Galata', -2840, -830, -1.2, 15, 0], ['Galata Köprüsü', -2899.5, -590, 0.05, 15, 0], ['Eminönü', -2905, -434, 0.2, 15, 0], ['Sultanahmet', -2851, -140, 0.6, 15, 0], ['Galata gece', -2840, -830, -1.2, 22, 0], ['Beşiktaş yağmur', -2520, -1330, 0.6, 15, 1], ['Kadıköy gece yağmur', -1810, -430, -1.57, 22, 1]];
+const SPOTS = [['Pendik sahil', -30, 128, 1.57, 15, 0], ['Pendik çarşı', -30, -6, 1.6, 15, 0], ['Kadıköy meydan', -1810, -430, -1.57, 15, 0], ['Üsküdar sahil', -1900, -1080, -1.9, 15, 0], ['Köprü', -2015, -1638, -1.86, 15, 0], ['Ortaköy', -2243, -1622, 2.2, 15, 0], ['Beşiktaş caddesi', -2520, -1330, 0.6, 15, 0], ['Karaköy', -2790, -660, 3, 15, 0], ['Galata', -2840, -830, -1.2, 15, 0], ['Galata Köprüsü', -2899.5, -590, 0.05, 15, 0], ['Eminönü', -2905, -434, 0.2, 15, 0], ['Sultanahmet', -2851, -140, 0.6, 15, 0], ['İstiklal', -3004, -1240, 2.92, 15, 0], ['Taksim Meydanı', -2950, -1530, 3.1, 15, 0], ['Taksim girişi', -2895, -1500, -2.36, 15, 0], ['İnönü Caddesi', -2908, -1240, 2.97, 15, 0], ['İstiklal gece', -3004, -1240, 2.92, 22, 0], ['Galata gece', -2840, -830, -1.2, 22, 0], ['Beşiktaş yağmur', -2520, -1330, 0.6, 15, 1], ['Kadıköy gece yağmur', -1810, -430, -1.57, 22, 1]];
 const rows = [];
-for (const [name, x, z, yaw, hour, rain] of SPOTS) {
+for (const [name, x, z, yaw, hour, rain] of SPOTS.filter(([n]) => new RegExp(process.env.PLACES ?? '').test(n))) {
   const r = await p.evaluate(async ([x, z, yaw, hour, rain]) => {
     const g = dbg.game, wait = (ms) => new Promise((f) => setTimeout(f, ms)), deck = dbg.world.net.deckAt(x, z); g.hour = hour; g.setWeather(rain); g.weather.snap(); await g.placePlayer(x, z, yaw, deck ?? undefined); g.cam.yaw = yaw; g.cam.snap(); pilot.blind(() => g.simulate(8)); g.cam.yaw = yaw; await wait(1500);
     const f = []; let l = performance.now(); await new Promise((res) => { const e = l + 5000, k = () => { const n = performance.now(); f.push(n - l); l = n; if (n < e) requestAnimationFrame(k); else res(); }; requestAnimationFrame(k); });
