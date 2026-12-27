@@ -33,6 +33,20 @@ The table was measured with version 2.0.1. Version 2.0.2 draws the same places f
 | Beşiktaş caddesi | 97 | 110 | 426 to 383 |
 | Karaköy | 138 | 150 | 569 to 509 |
 
+Version 2.1.0, measured on 2026-12-27 on the same computer in the same way (High, 1920x1080, frame limit off):
+
+| Place | Average FPS | 1% low | Draw calls | Triangles |
+|---|---|---|---|---|
+| İstiklal Avenue | 154 | 71 | 615 | 4.8 M |
+| İstiklal Avenue, night | 139 | 56 | 540 | 4.3 M |
+| Taksim Square | 186 | 66 | 301 | 2.4 M |
+| İnönü Caddesi (heaviest new view) | 128 | 60 | 493 | 3.8 M |
+| Eminönü | 179 | 77 | 382 | 2.4 M |
+| Pendik centre | 166 | 85 | 439 | 2.9 M |
+| Beşiktaş caddesi | 210 | 146 | 523 | 2.7 M |
+
+A 31 minute drive through eleven districts with Taksim ran without errors, with a steady 79 to 84 MB of script memory. The rendered shop rooms take about 250 MB of graphics memory, 62 MB with half textures.
+
 First load on the same computer (release build served locally): about 67 MB transferred and 12 s until playable; about 19 s at a simulated 50 Mbit/s.
 
 ## How to measure
