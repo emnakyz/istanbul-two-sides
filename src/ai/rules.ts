@@ -9,7 +9,7 @@ export type JamStep = 'wait' | 'round' | 'back' | 'push' | 'recycle';
 export function jamStep(wait: number, gap: number, seen: boolean): JamStep {
   if (wait > 40 && !seen) return 'recycle';
   if (wait < 7) return 'wait';
-  if (wait > 30) return 'push';
+  if (wait > 30) return gap < 2 && Math.floor(wait) % 2 ? 'back' : 'push'; // keeps trying both: whoever stands behind may have made room by now
   return gap < 2 && wait > 11 ? 'back' : 'round';
 }
 
