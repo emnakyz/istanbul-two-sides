@@ -98,6 +98,11 @@ window.pilot = {
   },
   /** To the front door of the standing tram: first opposite to it, then straight up to it. */
   toTram() { const r = dbg.game.tram.run, a = r.world(r.side * 3.2, 3.02), b = r.world(r.side * 1.65, 3.02); this.walk(a[0], a[1], 0.7, 20); return this.walk(b[0], b[1], 0.5, 6); },
-  leave() { const g = dbg.game; g.simulate(1, ['Space']); this.tap('KeyF'); g.simulate(0.5); this.settled(); return g.ride.phase; },
+  leave() {
+    const g = dbg.game;
+    // Something may stand right beside the door: roll on a little and try again, as the message in the game asks for
+    for (let k = 0; k < 6; k++) { g.simulate(1, ['Space']); this.tap('KeyF'); g.simulate(0.5); this.settled(); if (g.ride.phase !== 'driving') break; g.simulate(0.8, [k % 3 === 2 ? 'KeyS' : 'KeyW']); }
+    return g.ride.phase;
+  },
   state() { const d = dbg.director; return { step: d.run.step, status: d.run.status, why: d.run.reason, left: d.run.left && +d.run.left.toFixed(1), done: d.run.completed, money: d.money, phase: dbg.game.ride.phase, talking: d.talking }; },
 };
