@@ -30,6 +30,8 @@ Requirements: a desktop computer with keyboard and mouse, a browser with WebGL2 
 
 | | |
 |---|---|
+| ![Levent](docs/images/17-levent.jpg) Levent | ![Maslak from the viaduct](docs/images/18-viaduct.jpg) Maslak from the viaduct |
+| ![Maslak in the rain](docs/images/19-maslak-rain.jpg) Maslak in the rain | ![The towers seen from the bridge](docs/images/20-skyline.jpg) The towers seen from the bridge |
 | ![Taksim Square](docs/images/13-taksim-square.jpg) Taksim Square | ![İstiklal Avenue](docs/images/14-istiklal-avenue.jpg) İstiklal Avenue |
 | ![The red tram](docs/images/15-red-tram.jpg) The red tram | ![The red tram in the rain](docs/images/16-red-tram-rain.jpg) The red tram in the rain |
 | ![Panorama](docs/images/01-panorama.jpg) Panorama | ![Bosphorus bridge](docs/images/02-bosphorus-bridge.jpg) Bosphorus bridge |
@@ -41,10 +43,11 @@ Requirements: a desktop computer with keyboard and mouse, a browser with WebGL2 
 
 ## Gameplay features
 
-- Thirteen story missions about the search for a missing friend, Selim, and what follows.
+- Fourteen story missions about the search for a missing friend, Selim, and what follows.
 - On foot: walk, run, jump, talk, pick things up.
 - Cars you can enter, drive, damage and recover.
 - Two road bridges and two ferry lines across the water.
+- A business district with sixteen towers of their own design and an elevated road you can drive on.
 - The nostalgic red tram of İstiklal Avenue: get in at an open door, walk about inside, get off at the next stop.
 - Traffic with signals, pedestrians, trams, ships, gulls, pigeons and cats.
 - A wanted level with police patrols.
@@ -61,7 +64,7 @@ The city is compressed and fictionalised. It is inspired by Istanbul and is **no
 | Area | Districts |
 |---|---|
 | Asian side | Pendik (start), Kartal, Maltepe, Bostancı, Kadıköy and Moda, Üsküdar, Beylerbeyi |
-| European side | Ortaköy, Beşiktaş, Dolmabahçe and Kabataş, Karaköy, Galata, İstiklal Avenue (pedestrians only), Taksim |
+| European side | Ortaköy, Beşiktaş, Dolmabahçe and Kabataş, Karaköy, Galata, İstiklal Avenue (pedestrians only), Taksim, Şişli, Levent, Maslak |
 | Historic peninsula | Eminönü, Sirkeci, Gülhane, Sultanahmet, Sarayburnu |
 
 ## Technical architecture
@@ -173,7 +176,7 @@ docs/          documentation
 ## Testing
 
 ```bash
-npm test                  # 140 unit tests
+npm test                  # 158 unit tests
 npm run assets:validate   # checks shipped models and textures
 npm run check:dist        # after a build: no development tools or unwanted files in dist/
 npm run test:e2e          # browser tests: installed Chrome, real GPU, Windows
@@ -181,7 +184,7 @@ npx playwright install chromium   # once, before the first smoke test: downloads
 npm run test:smoke        # after a build: starts the release build with software WebGL
 ```
 
-Last local run (2026-12-27): 42 of 42 browser tests and 140 of 140 unit tests passed.
+Last local run (2026-12-27): 42 of 42 browser tests and 140 of 158 unit tests passed.
 
 More: [docs/TESTING.md](docs/TESTING.md).
 
