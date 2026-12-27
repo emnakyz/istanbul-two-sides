@@ -6,6 +6,7 @@ import { along, cumulative, isClosed, offsetPose, type Edge, type RoadNetwork } 
 
 const at2 = (e: Edge, s: number): V2 => { const p = along(e, s); return [p.x, p.z]; };
 import { LANTERN, MAST, spans } from './avenue';
+import { isRank } from './business';
 import { STOP_AT, hasCrossing } from './markings';
 import { rectDist, type Lot } from './lots';
 import type { BoxCollider, Placement } from './buildings';
@@ -25,7 +26,7 @@ class Spots {
 
 export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[]): Dressing {
   let r = new Rng(1923); const d: Dressing = { props: [], colliders: [], bays: [], lamps: [], signs: [], signals: [] };
-  const taken = new Spots(); for (const c of busy) if (c.tag !== 'platform' && c.tag !== 'invisible') { // long boxes are several spots
+  const taken = new Spots(); for (const c of busy) if (c.tag !== 'platform' && c.tag !== 'invisible' && c.tag !== 'hedge') { // long boxes are several spots; hedges stand behind the pavement
     const long = Math.max(c.hx, c.hz), n = Math.ceil(long / 8), ax = c.hx >= c.hz, sx = ax ? Math.cos(c.yaw) : Math.sin(c.yaw), sz = ax ? -Math.sin(c.yaw) : Math.cos(c.yaw); if (long > 60) continue;
     for (let i = 0; i < n; i++) { const t = -long + ((i + 0.5) * 2 * long) / n; taken.add(c.x + sx * t, c.z + sz * t, Math.max(Math.min(8, Math.min(c.hx, c.hz)), long / n)); }
   }
@@ -50,10 +51,10 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
   /** One street runs into another round a sharp corner without a junction. A car that cuts it was wedged between hydrant, lamp and tree, so no hydrant stands there. */
   const turns = (id: string): boolean => { const n = net.nodes.get(id)!.edges; if (n.length !== 2) return false; const [a, b] = n.map((o) => { const p = along(o, o.a === id ? 6 : o.len - 6), sg = o.a === id ? 1 : -1; return [p.tx * sg, p.tz * sg] as const; }) as [readonly [number, number], readonly [number, number]]; return a[0] * b[0] + a[1] * b[1] > -0.7; };
   /** Taksim comes last with dice of its own: the streets of the older districts keep every lamp, tree and parked car. */
-  const young = (e: Edge): boolean => /^(istiklal|taksim)$/.test(e.road.region), bend = (e: Edge, s: number): boolean => [-13, 0, 13].some((d) => { const a = along(e, s + d - 7), b = along(e, s + d + 7); return a.tx * b.tx + a.tz * b.tz < 0.985; }), furnish = (e: Edge): void => { // no parking in tight bends and just before or after them
+  const taksim = (e: Edge): boolean => /^(istiklal|taksim)$/.test(e.road.region), newest = (e: Edge): boolean => /^(sisli|levent|maslak)$/.test(e.road.region), young = (e: Edge): boolean => taksim(e) || newest(e), bend = (e: Edge, s: number): boolean => [-13, 0, 13].some((d) => { const a = along(e, s + d - 7), b = along(e, s + d + 7); return a.tx * b.tx + a.tz * b.tz < 0.985; }), furnish = (e: Edge): void => { // no parking in tight bends and just before or after them
     if (e.y) return; // the bridge brings its own furniture
-    if (!e.road.lanes) { avenue(e); return; }
-    const R = e.road, cA = hasCrossing(net, e.a), cB = hasCrossing(net, e.b), s0 = e.trimA + (cA ? 7 : 1), s1 = e.len - (/^X[TI]$/.test(e.b) ? 0 : e.trimB) - (cB ? 7 : 1);
+    if (!e.road.lanes) { avenue(e); return; } if (e.road.walk < 1.5) { motorway(e); return; }
+    const R = e.road, cA = hasCrossing(net, e.a), cB = hasCrossing(net, e.b), fork = (id: string): number => (net.nodes.get(id)!.edges.length > 2 ? 14 : 1) /* a slip road leaves the motorway: cars cut that corner */, s0 = e.trimA + (cA ? 7 : fork(e.a)), s1 = e.len - (/^X[TILEG]$/.test(e.b) ? 0 : e.trimB) - (cB ? 7 : fork(e.b));
     // Now and then a dug-up piece of the parking lane, fenced off; its own dice, so that nothing else of the street moves
     const dig = new Rng(e.id * 131 + 17), side = dig.chance(0.5) ? 1 : -1; if (R.park > 1 && s1 - s0 > 40 && R.fronts !== 'none' && dig.chance(0.13)) {
       const s = dig.range(s0 + 14, s1 - 14), lane = e.hw - R.park, at = (ds: number, off: number): { x: number; z: number; yaw: number } => { const p = along(e, s + ds), q = offsetPose(p, side * off); return { x: q[0], z: q[1], yaw: Math.atan2(p.tx, p.tz) }; }, c = at(0, e.hw - R.park / 2);
@@ -77,7 +78,7 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
         else if (k < 0.74 && R.park > 1 && !(young(e) && bend(e, s))) put('dumpster', offsetPose(p, sd * (e.hw - 0.75))[0], offsetPose(p, sd * (e.hw - 0.75))[1], yaw, 1.2, { box: [0.7, 0.6, 0.5] }); else if (k < 0.84 && R.walk > 3) put('bench', offsetPose(p, sd * (e.hw + 1.3))[0], offsetPose(p, sd * (e.hw + 1.3))[1], yaw + Math.PI, 1.1, { box: [0.85, 0.4, 0.3] }); else if (k < 0.92 && R.walk > 4) put('planter', q[0], q[1], yaw, 0.9, { box: [0.5, 0.4, 0.4] });
       }
       if (sea) continue;
-      if (R.park > 1) for (let s = s0 + 4; s < s1 - 4; s += 5.8) { const p = along(e, s + 2.9), q = offsetPose(p, sd * (e.hw - R.park / 2 - 0.05)); if (r.chance(young(e) ? 0.48 : 0.7) && clear(q[0], q[1], 1.4) && !(young(e) && bend(e, s + 2.9))) { d.bays.push({ x: q[0], z: q[1], yaw: Math.atan2(p.tx * sd, p.tz * sd) }); taken.add(q[0], q[1], 1.6); } }
+      if (R.park > 1) for (let s = s0 + 4; s < s1 - 4; s += 5.8) { const p = along(e, s + 2.9), q = offsetPose(p, sd * (e.hw - R.park / 2 - 0.05)); if (r.chance(newest(e) ? 0.38 : young(e) ? 0.48 : 0.7) && clear(q[0], q[1], 1.4) && !(young(e) && bend(e, s + 2.9))) { d.bays.push({ x: q[0], z: q[1], yaw: Math.atan2(p.tx * sd, p.tz * sd), ...(newest(e) ? { id: r.pick(['sedan', 'hatchback', 'hatchback', 'suv']) } : {}) }); taken.add(q[0], q[1], 1.6); } } // three models are enough here: every further one costs a dozen draw calls
     }
     // Junction furniture: bollards on corners, signs in the approach
     for (const [has, sg, tr] of [[cA, 1, e.trimA], [cB, -1, e.len - e.trimB]] as const) if (has) for (const sd of [1, -1]) {
@@ -118,7 +119,7 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
   const lot = (x0: number, z0: number, n: number, step: number, yaw: number, fill: number): void => { for (let i = 0; i < n; i++) if (r.chance(fill)) d.bays.push({ x: x0 + i * step, z: z0, yaw }); };
   lot(78, 67.5, 24, 2.75, 0, 0.62); lot(78, 92, 24, 2.75, Math.PI, 0.55); lot(78, 79.5, 24, 2.75, 0, 0.3); lot(150, 131, 22, 2.75, 0, 0.5); lot(150, 145.5, 22, 2.75, Math.PI, 0.4);
   for (let i = 0; i < 3; i++) d.bays.push({ x: 24 + i * 5.6, z: 127.5 + i * 0.2, yaw: Math.PI / 2 - 0.036, id: 'taxi' }); // rank on the plaza beside the pavement: Sahil Yolu has no parking lane
-  districts(); r = new Rng(1928); for (const e of net.edges) if (young(e)) furnish(e); square();
+  districts(); r = new Rng(1928); for (const e of net.edges) if (taksim(e)) furnish(e); square(); r = new Rng(2200); for (const e of net.edges) if (newest(e)) furnish(e); for (const b of d.bays) if (isRank(b.x, b.z)) b.id = 'taxi';
   // A container or sign that came later than the parking place wins
   const bulky = d.colliders.filter((c) => c.tag === 'prop').map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, w: c.hx * 2, d: c.hz * 2 }));
   d.bays = d.bays.filter((b) => !bulky.some((c) => Math.abs(c.x - b.x) < 5 && Math.abs(c.z - b.z) < 5 && [-1.5, 0, 1.5].some((k) => rectDist(c, b.x + Math.sin(b.yaw) * k, b.z + Math.cos(b.yaw) * k) < 0.9)));
@@ -132,6 +133,10 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
   d.props.push({ id: 'fish_boat', x: quay.x, y: 0, z: quay.z, yaw: Math.PI / 2 });
   return d;
 
+  /** Motorway on the ground: tall lamps behind the hard shoulder, nothing else. */
+  function motorway(e: Edge): void {
+    for (const sd of [1, -1]) for (let s = e.trimA + (sd > 0 ? 15 : 28); s < e.len - e.trimB - 13; s += 27) { /* none in the corners where a road forks off */ const p = along(e, s), q = offsetPose(p, sd * (e.hw + 0.9)), h = offsetPose(p, sd * (e.hw - 1.2)); if (net.fields(...q)[0] > 0.5 && put('street_lamp', q[0], q[1], Math.atan2(p.tz * sd, -p.tx * sd), 0.6, { col: 0.12, h: 5 })) d.lamps.push({ x: h[0], y: heightAt(...q) + 7.6, z: h[1] }); }
+  }
   /** Street without cars: lanterns on cables, benches and planters beside the track, bins and carts along the walls, tables in the side lanes, bollards where a car road begins. */
   function avenue(e: Edge): void {
     const w = e.road.walk, wide = w > 5, at = (s: number, off: number): { q: V2; yaw: number } => { const p = along(e, s); return { q: offsetPose(p, off), yaw: Math.atan2(p.tx, p.tz) }; };

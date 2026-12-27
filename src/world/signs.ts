@@ -151,11 +151,12 @@ export function roadSignAtlas(): THREE.CanvasTexture {
 
 /** Every lit sign, shop window and flat window of the city on one 4096² canvas; regions as in layers.ts. */
 /** Boards of the new districts: place names on buildings and direction signs. The order is the position in the atlas. */
-export const NAMES = ['KARTAL İSKELESİ', 'BOSTANCI İSKELESİ', 'KADIKÖY İSKELESİ', 'ÜSKÜDAR İSKELESİ', 'BEYLERBEYİ İSKELESİ', 'BEŞİKTAŞ İSKELESİ', 'KABATAŞ İSKELESİ', 'KARAKÖY İSKELESİ', 'HAYDARPAŞA', 'KARTAL ÇARŞI', 'KARAKÖY LİMANI', 'KABATAŞ FÜNİKÜLER', 'BOĞAZ STADYUMU', 'MEYDAN CAMİİ', 'ORTAKÖY CAMİİ', 'PENDİK ANADOLU LİSESİ', 'KIZ KULESİ', 'GALATA KULESİ', 'MODA ÇAY BAHÇESİ', 'KUMPİR', 'WAFFLE', 'KARTAL KULELERİ', 'EMİNÖNÜ İSKELESİ', 'MISIR ÇARŞISI', 'SİRKECİ GARI', 'TOPKAPI SARAYI', 'GÜLHANE PARKI', 'BALIK EKMEK', 'GALATA BALIKÇISI', 'HALİÇ LOKANTASI', 'MARTI KAHVE', 'TAKSİM CAMİİ', 'ATATÜRK KÜLTÜR MERKEZİ', 'GEZİ PARKI', 'TAKSİM METRO', 'TAKSİM FÜNİKÜLER', 'TÜNEL', 'GALATASARAY LİSESİ', 'ÇİÇEK PASAJI', 'OTEL'] as const;
-const TARGETS = [...new Set(Object.values(DESTINATIONS).flatMap((n) => Object.values(n).flat()))], BOARDS: readonly string[] = [...NAMES, '15 TEMMUZ ŞEHİTLER KÖPRÜSÜ', 'AVRUPA', 'ASYA', '↑', '←', '→', ...TARGETS], BC = 11, BR = 12;
+export const NAMES = ['KARTAL İSKELESİ', 'BOSTANCI İSKELESİ', 'KADIKÖY İSKELESİ', 'ÜSKÜDAR İSKELESİ', 'BEYLERBEYİ İSKELESİ', 'BEŞİKTAŞ İSKELESİ', 'KABATAŞ İSKELESİ', 'KARAKÖY İSKELESİ', 'HAYDARPAŞA', 'KARTAL ÇARŞI', 'KARAKÖY LİMANI', 'KABATAŞ FÜNİKÜLER', 'BOĞAZ STADYUMU', 'MEYDAN CAMİİ', 'ORTAKÖY CAMİİ', 'PENDİK ANADOLU LİSESİ', 'KIZ KULESİ', 'GALATA KULESİ', 'MODA ÇAY BAHÇESİ', 'KUMPİR', 'WAFFLE', 'KARTAL KULELERİ', 'EMİNÖNÜ İSKELESİ', 'MISIR ÇARŞISI', 'SİRKECİ GARI', 'TOPKAPI SARAYI', 'GÜLHANE PARKI', 'BALIK EKMEK', 'GALATA BALIKÇISI', 'HALİÇ LOKANTASI', 'MARTI KAHVE', 'TAKSİM CAMİİ', 'ATATÜRK KÜLTÜR MERKEZİ', 'GEZİ PARKI', 'TAKSİM METRO', 'TAKSİM FÜNİKÜLER', 'TÜNEL', 'GALATASARAY LİSESİ', 'ÇİÇEK PASAJI', 'OTEL',
+  'LEVENT METRO', 'MASLAK METRO', 'ERGUVAN AVM', 'OTOPARK', 'LODOS KULESİ', 'KARAYEL PLAZA', 'POYRAZ KULESİ', 'KEŞİŞLEME PLAZA', 'YILDIZ KULESİ', 'SAMYELİ PLAZA', 'İMBAT KULELERİ', 'GÜNBATISI KULESİ', 'BORA KULESİ'] as const;
+const TARGETS = [...new Set(Object.values(DESTINATIONS).flatMap((n) => Object.values(n).flat()))], BOARDS: readonly string[] = [...NAMES, '15 TEMMUZ ŞEHİTLER KÖPRÜSÜ', 'AVRUPA', 'ASYA', '↑', '←', '→', ...TARGETS], BC = 13, BR = 12;
 export const boardUV = (n: string): UV => { const i = BOARDS.indexOf(n); if (i < 0) throw new Error(`no board "${n}"`); return cell(i, BC, BR, 0.006); };
-/** Enamel plates below the boards, 16 × 7 small cells: street names, then house numbers, four to a cell. */
-const STREETS = [...new Set(ROADS.map((r) => r.name))], SC = 16, SR = 7, S0 = 0.75; export const HOUSES = 48;
+/** Enamel plates below the boards, 19 × 7 small cells: street names, then house numbers, four to a cell. */
+const STREETS = [...new Set(ROADS.map((r) => r.name))], SC = 19, SR = 7, S0 = 0.75; export const HOUSES = 48;
 const small = (i: number, part: number, parts: number): UV => { const c = i % SC, r = Math.floor(i / SC), h = (1 - S0) / SR, v1 = 1 - S0 - r * h; return [(c + part / parts + 0.004) / SC, v1 - h * 0.97, (c + (part + 1) / parts - 0.004) / SC, v1 - h * 0.03]; };
 const STREET_OF = new Map(ROADS.map((r) => [r.id, STREETS.indexOf(r.name)]));
 export const streetUV = (road: string): UV => small(STREET_OF.get(road) ?? 0, 0, 1);
@@ -173,6 +174,35 @@ function boardAtlas(): HTMLCanvasElement {
   for (let n = 0; n < HOUSES; n++) { const i = STREETS.length + Math.floor(n / 4); plate((i % SC) * w + ((n % 4) * w) / 4, Y + Math.floor(i / SC) * h, w / 4, h, String(n * 2 + 1), 25); }
   return c;
 }
+/** Eight tall posters, two wide and two square screens: own designs for things that do not exist. */
+export const posterUV = (i: number): UV => { const c = i % 4, r = (i >> 2) % 2; return [c / 8 + 0.002, 1 - (r + 1) / 2 + 0.003, (c + 1) / 8 - 0.002, 1 - r / 2 - 0.003]; };
+export const screenUV = (i: number): UV => (i < 2 ? [0.501, 0.753 - i * 0.25, 0.999, 0.997 - i * 0.25] : [0.501 + (i - 2) * 0.25, 0.003, 0.749 + (i - 2) * 0.25, 0.497]);
+function advertAtlas(): HTMLCanvasElement {
+  const [c, g] = canvas(2048, 1024), r = new Rng(1077);
+  const at = (x: number, y: number, w: number, h: number, a: string, b: string, art: () => void, lines: readonly (readonly [string, number, number, string, string])[]): void => {
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); const q = g.createLinearGradient(0, 0, w * 0.3, h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, w, h); art(); g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const [s, at, px, col, font] of lines) { fit(g, s, font, px, w - 24); g.fillStyle = col; g.fillText(s, w / 2, at * h); } g.restore();
+  };
+  const blob = (x: number, y: number, a: number, b: number, col: string, turn = 0): void => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, a, b, turn, 0, 7); g.fill(); }, wave = (y: number, amp: number, len: number, col: string, w: number, h: number, ph = 0): void => { g.fillStyle = col; g.beginPath(); g.moveTo(0, h); for (let i = 0; i <= w; i += 8) g.lineTo(i, y + Math.sin(i / len + ph) * amp); g.lineTo(w, h); g.fill(); };
+  const tulip = (x: number, y: number, s: number, col: string): void => { g.strokeStyle = '#2f7a45'; g.lineWidth = s * 0.12; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + s * 2.6); g.stroke(); for (const t of [-0.34, 0, 0.34]) blob(x + t * s * 0.9, y, s * 0.36, s * 0.86, col, t * 0.7); };
+  const city = (w: number, y: number, col: string): void => { g.fillStyle = col; for (let i = 0; i < w; i += r.range(12, 30)) g.fillRect(i, y - r.range(20, 110), r.range(12, 28), 400); };
+  const P = [
+    ['#0c1c3f', '#7a2a5c', (): void => { blob(180, 90, 38, 38, '#ffe9b0'); city(256, 330, '#141230'); wave(330, 7, 22, '#1d3f7a', 256, 512); wave(372, 9, 30, '#2b62a0', 256, 512, 2); }, [['BOĞAZ’DA', 0.76, 46, '#ffe9b0', F2], ['CAZ GECELERİ', 0.85, 40, '#ffffff', F2], ['her cuma · 21.00', 0.94, 24, '#cfe0ff', F4]]],
+    ['#f7efe0', '#efd3c0', (): void => { for (let i = 0; i < 9; i++) tulip(24 + i * 27, 210 + (i % 3) * 46, 30, ['#c8223c', '#e8862a', '#7a2c8a'][i % 3]!); }, [['LALE ZAMANI', 0.1, 40, '#7a1c3a', F2], ['İstanbul bahçelerinde', 0.18, 22, '#40302c', F4]]],
+    ['#7a1f12', '#d1641f', (): void => { blob(128, 250, 62, 74, '#a4260e'); blob(128, 182, 62, 16, '#e6d8c0'); blob(128, 182, 52, 11, '#5a1505'); blob(128, 330, 92, 18, '#f0e6d2'); for (let i = 0; i < 3; i++) { g.strokeStyle = 'rgba(255,240,220,.5)'; g.lineWidth = 7; g.beginPath(); g.moveTo(96 + i * 32, 150); g.bezierCurveTo(80 + i * 32, 110, 120 + i * 32, 90, 100 + i * 32, 50); g.stroke(); } }, [['YAYLA ÇAYI', 0.78, 42, '#fff3dc', F1], ['demli bir mola', 0.88, 26, '#ffd9a6', F3]]],
+    ['#e9f4f7', '#9fd0de', (): void => { wave(300, 10, 34, '#4fa3bd', 256, 512); g.fillStyle = '#ffffff'; g.fillRect(50, 230, 156, 50); g.fillRect(78, 196, 96, 36); g.fillStyle = '#d23a2a'; g.fillRect(112, 150, 26, 48); wave(330, 12, 40, '#1f6d8c', 256, 512, 1); }, [['VAPURLA', 0.1, 48, '#12465c', F1], ['iki kıta, tek çay', 0.19, 24, '#12465c', F4], ['TWO SIDES HATLARI', 0.92, 22, '#ffffff', F4]]],
+    ['#10131a', '#2a3550', (): void => { for (let i = 0; i < 6; i++) { g.strokeStyle = ['#27d3c3', '#f2b441', '#e2506a'][i % 3]!; g.lineWidth = 10; g.beginPath(); g.moveTo(-20, 120 + i * 40); g.bezierCurveTo(90, 60 + i * 44, 150, 250 + i * 18, 280, 100 + i * 50); g.stroke(); } }, [['GECE', 0.78, 62, '#ffffff', F5], ['KOŞUSU', 0.87, 50, '#27d3c3', F5], ['10 km · köprüden köprüye', 0.95, 20, '#c9d4e6', F4]]],
+    ['#fbd23c', '#f29b1d', (): void => { blob(128, 220, 88, 88, '#a9581c'); blob(128, 220, 38, 38, '#f6b92e'); for (let i = 0; i < 90; i++) { const a = i * 2.4, d = 46 + (i % 9) * 4.4; blob(128 + Math.cos(a) * d, 220 + Math.sin(a) * d, 4, 2.4, '#fbe7bb', a); } }, [['TAZE SİMİT', 0.76, 44, '#4a1d05', F1], ['köşedeki arabada', 0.86, 26, '#6d300c', F3]]],
+    ['#f4f1ea', '#d9d5ca', (): void => { for (let i = 0; i < 11; i++) { g.save(); g.translate(28 + i * 20, 350); g.rotate((i % 4) * 0.03 - 0.04); g.fillStyle = ['#23415e', '#c0392b', '#3f8f3a', '#e0a020', '#6b3f7a'][i % 5]!; g.fillRect(0, -150 - (i % 3) * 26, 17, 150 + (i % 3) * 26); g.restore(); } }, [['KİTAP FUARI', 0.1, 42, '#23415e', F2], ['Maslak · 12 – 20 Ekim', 0.18, 22, '#40464c', F4], ['girişler ücretsiz', 0.9, 24, '#c0392b', F3]]],
+    ['#0a3f3a', '#0f7a5a', (): void => { for (let i = 0; i < 26; i++) blob(r.range(10, 246), r.range(60, 330), r.range(16, 44), r.range(8, 18), ['#1fa36e', '#63c27a', '#0d5c48', '#b7dd7a'][i % 4]!, r.range(0, 3)); }, [['NEFES AL', 0.77, 50, '#f2ffe8', F1], ['şehir ormanları', 0.86, 30, '#c9f2b0', F3], ['metroyla 12 dakika', 0.94, 20, '#e2ffe0', F4]]],
+  ] as const;
+  P.forEach(([a, b, art, l], i) => at((i % 4) * 256, (i >> 2) * 512, 256, 512, a, b, art, l));
+  at(1024, 0, 1024, 256, '#1a0f3d', '#c2316a', () => { blob(850, 128, 92, 92, '#ffcf5a'); for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(26,15,61,.55)'; g.fillRect(740, 60 + i * 20, 220, 7); } city(1024, 270, '#120a2b'); }, [['ERGUVAN’DA YAZ BİTMEZ', 0.36, 74, '#fff6e0', F1], ['konserler · sinema · çatı bahçesi', 0.66, 36, '#ffd6e2', F4]]);
+  at(1024, 256, 1024, 256, '#062b45', '#0f8a9c', () => { wave(170, 14, 60, '#0b5d7a', 1024, 256); wave(200, 16, 80, '#0a4560', 1024, 256, 2); }, [['İKİ KITA, BİR ŞEHİR', 0.34, 78, '#ffffff', F2], ['İstanbul seni bekliyor', 0.6, 36, '#bfeaf2', F3]]);
+  at(1024, 512, 512, 512, '#ff6a3d', '#ffb03a', () => { for (let i = 0; i < 5; i++) blob(80 + i * 90, 190 + (i % 2) * 50, 54, 54, ['#fff3da', '#c22d5a', '#1d3a52'][i % 3]!); }, [['%50’YE VARAN', 0.66, 56, '#40140a', F1], ['SONBAHAR', 0.78, 84, '#ffffff', F1], ['yalnızca bu hafta sonu', 0.92, 34, '#40140a', F4]]);
+  at(1536, 512, 512, 512, '#12151c', '#26314a', () => { g.strokeStyle = '#7fd0c8'; g.lineWidth = 5; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(256, 210, 26 + i * 17, i * 0.5, i * 0.5 + 4.4); g.stroke(); } }, [['YENİ SERGİ', 0.72, 66, '#ffffff', F2], ['IŞIĞIN ŞEHRİ', 0.84, 52, '#7fd0c8', F4]]);
+  return c;
+}
 export function cityAtlas(): HTMLCanvasElement {
-  const [c, g] = canvas(4096, 4096); g.drawImage(boardAtlas(), 0, 3072); g.drawImage(shopSignAtlas(), 0, 0); g.drawImage(windowAtlas(), 2048, 2048); g.drawImage(bladeAtlas(), 3072, 2048); return c;
+  const [c, g] = canvas(4096, 4096); g.drawImage(boardAtlas(), 0, 3072); g.drawImage(shopSignAtlas(), 0, 0); g.drawImage(advertAtlas(), 0, 2048); g.drawImage(windowAtlas(), 2048, 2048); g.drawImage(bladeAtlas(), 3072, 2048); return c;
 }

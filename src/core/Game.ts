@@ -183,12 +183,12 @@ export class Game {
   readonly keep = new Set<Vehicle>();
   readonly extra: Obstacle[] = [];
   private obstacles(): Obstacle[] {
-    const o = [...this.extra], p = this.player; if (this.ride.phase === 'foot') o.push({ x: p.pos.x, z: p.pos.z, r: 0.45, vx: p.vel.x, vz: p.vel.z, ped: true });
+    const o = [...this.extra], p = this.player; if (this.ride.phase === 'foot') o.push({ x: p.pos.x, y: p.pos.y, z: p.pos.z, r: 0.45, vx: p.vel.x, vz: p.vel.z, ped: true });
     this.peds.obstacles(o);
-    for (const c of this.police.cars) o.push({ x: c.pos.x, z: c.pos.z, r: 1.1, vx: Math.sin(c.yaw) * c.v, vz: Math.cos(c.yaw) * c.v });
-    const car = (x: number, z: number, fx: number, fz: number, v: number, i: { length: number; width: number }): void => { const n = Math.max(2, Math.round(i.length / 1.8)); for (let k = 0; k < n; k++) { const s = ((k + 0.5) / n - 0.5) * i.length; o.push({ x: x + fx * s, z: z + fz * s, r: i.width / 2, vx: fx * v, vz: fz * v }); } };
-    for (const c of this.garage.active) car(c.pos.x, c.pos.z, c.fwd.x, c.fwd.z, c.speed, c.info);
-    for (const c of this.garage.parked) if (c.stray) car(c.x, c.z, Math.sin(c.yaw), Math.cos(c.yaw), 0, c.car.info);
+    for (const c of this.police.cars) o.push({ x: c.pos.x, y: c.pos.y, z: c.pos.z, r: 1.1, vx: Math.sin(c.yaw) * c.v, vz: Math.cos(c.yaw) * c.v });
+    const car = (x: number, y: number | undefined, z: number, fx: number, fz: number, v: number, i: { length: number; width: number }): void => { const n = Math.max(2, Math.round(i.length / 1.8)); for (let k = 0; k < n; k++) { const s = ((k + 0.5) / n - 0.5) * i.length; o.push({ x: x + fx * s, y, z: z + fz * s, r: i.width / 2, vx: fx * v, vz: fz * v }); } };
+    for (const c of this.garage.active) car(c.pos.x, c.pos.y, c.pos.z, c.fwd.x, c.fwd.z, c.speed, c.info);
+    for (const c of this.garage.parked) if (c.stray) car(c.x, undefined, c.z, Math.sin(c.yaw), Math.cos(c.yaw), 0, c.car.info);
     return o;
   }
   /** Everybody the tram has to stop for. */

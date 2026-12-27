@@ -4,12 +4,11 @@ No dates are promised.
 
 ## Now
 
-- `v2.2.0`: Levent and Maslak, a modern business district.
+- `v2.3.0`: a second Bosphorus bridge.
 - Fix problems reported in [Issues](https://github.com/emnakyz/istanbul-two-sides/issues).
 
 ## Planned, in this order
 
-- A second Bosphorus bridge.
 - A road tunnel under the Bosphorus.
 - Better vehicles, characters and animation.
 - A livelier city (walking cats, more street life) and new missions.

@@ -102,7 +102,7 @@ export class RoadNetwork {
     // Roads on a deck are built by the bridge generator and leave no trace on the ground
     roads.forEach((r, ri) => { if (!r.deck) this.index(ri, this.pullBack(r, lines[ri]!)); });
     for (const e of this.edges) { const X = e.pts.map((p) => p[0]), Z = e.pts.map((p) => p[1]); this.boxes[e.id] = [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)]; }
-    for (const e of this.edges) for (let i = 0; i < e.pts.length; i++) { const p = e.pts[i]!, k = Math.floor(p[0] / 64) * 4096 + Math.floor(p[1] / 64), a = this.cells.get(k); if (!a) this.cells.set(k, [e]); else if (!a.includes(e)) a.push(e); }
+    for (const e of this.edges) for (let i = 0; i < e.pts.length; i++) { const r = e.y ? e.hw + e.road.walk + 0.6 : 0; /* deckAt() looks into one cell only: a deck belongs to every cell it covers */ for (const [dx, dz] of r ? [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]] : [[0, 0]]) { const p = e.pts[i]!, k = Math.floor((p[0] + dx!) / 64) * 4096 + Math.floor((p[1] + dz!) / 64), a = this.cells.get(k); if (!a) this.cells.set(k, [e]); else if (!a.includes(e)) a.push(e); } }
     for (const e of this.edges) { e.trimA = this.trim(e, true); e.trimB = this.trim(e, false); }
   }
 
@@ -155,7 +155,7 @@ export class RoadNetwork {
     return [f, w, h, p];
   }
   /** Pedestrian streets and the squares behind bollards: no car is driven there by the game. */
-  carFree(x: number, z: number): boolean { const f = this.fields(x, z); return f[0] > 0 && (f[3] < 0 || CAR_FREE.some((a) => areaField(a, x, z) < 0)); }
+  carFree(x: number, z: number): boolean { const f = this.fields(x, z); return f[0] > 0 && (f[3] < 0 || (CAR_FREE.some((a) => areaField(a, x, z) < 0) && this.deckAt(x, z) === null)); }
   /** Distance outside the carriageway of every road except `skip`. */
   private others(skip: RoadDef, x: number, z: number): number {
     const near = this.measure(x, z), d = this.dist;

@@ -5,7 +5,7 @@
 ```bash
 npm run typecheck
 npm run lint
-npm test                  # 140 unit tests (Vitest)
+npm test                  # 158 unit tests (Vitest)
 npm run assets:validate
 ```
 
@@ -28,9 +28,11 @@ npm run test:smoke
 npm run test:e2e
 ```
 
-They need an installed Google Chrome and a real GPU; the launch flags (`--use-angle=d3d11`) are written for Windows. They build their own copy with the inspection handle (`dist-e2e/`) and play the game: walking, driving, both bridges, streaming between districts, traffic, police, saves, menus, photo mode, city tour, the walk from Galata to Taksim, the red tram and all missions. `E2E_PORT` and `E2E_CHANNEL` override the port and browser; with `E2E_REUSE=1` the tests use a server that already runs there. The run takes a long time and should not share the graphics card with other work.
+They need an installed Google Chrome and a real GPU; the launch flags (`--use-angle=d3d11`) are written for Windows. They build their own copy with the inspection handle (`dist-e2e/`) and play the game: walking, driving, both bridges, streaming between districts, traffic, police, saves, menus, photo mode, city tour, the walk from Galata to Taksim, the red tram, Levent and Maslak, and all missions. `E2E_PORT` and `E2E_CHANNEL` override the port and browser; with `E2E_REUSE=1` the tests use a server that already runs there. The run takes a long time and should not share the graphics card with other work.
 
-Last local run (2026-12-27): 42 of 42 browser tests and 140 of 140 unit tests passed.
+Last local run (2026-12-27): 48 of 48 browser tests and 158 of 158 unit tests passed; two of the menu tests only after the tests themselves had been corrected and repeated.
+
+`E2E_FPS=20` limits the frame rate of the browser tests, so that the computer stays usable.
 
 ## What CI runs
 

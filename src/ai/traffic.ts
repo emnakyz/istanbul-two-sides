@@ -13,7 +13,7 @@ import type { Vehicle } from '../vehicles/vehicle';
 import { groundPose } from '../vehicles/garage';
 import type { Connector, Lane, LaneGraph, Path, Signals } from './lanes';
 
-export interface Obstacle { x: number; z: number; r: number; vx: number; vz: number; ped?: boolean }
+export interface Obstacle { x: number; z: number; r: number; vx: number; vz: number; ped?: boolean; /** Height, to tell the road on a viaduct from the one below; without it the obstacle counts everywhere. */ y?: number }
 export interface TrafficCar { uid: number; car: FleetCar; path: Lane | Connector; s: number; v: number; next: Connector | null; body: RAPIER.RigidBody; yaw: number; ox: number; oz: number; oy: number; wait: number; desire: number; acc: number; honk: number; reserved: Connector | null; odo: number; move: { a: number; from: number; len: number; hold: number } | null; other: Lane | null; think: number; back: number; seen: number; /** Last thing that held the car up, for diagnosis. */ why: string }
 const Q = new THREE.Quaternion(), TILT = new THREE.Euler(0, 0, 0, 'YXZ'); let uid = 1;
 /** Height on a bridge at arc length s; undefined on the ground. */
@@ -139,7 +139,7 @@ export class Traffic {
       }
       // Anything standing or moving across the path ahead
       const look = Math.min(40, 5 + c.v * 1.7), hw = c.car.info.width / 2 + 0.28;
-      for (const o of obstacles) { if (Math.abs(o.x - c.car.pos.x) > look + 6 || Math.abs(o.z - c.car.pos.z) > look + 6) continue; const slow = Math.hypot(o.vx, o.vz) < 3.4; for (let d = half * 0.6; d < half + look; d += 1.3) { const q = this.point(c, c.s + d), t = slow ? Math.min(1, (d / Math.max(2, c.v)) * 0.7) : 0; if (Math.hypot(o.x + o.vx * t - q[0], o.z + o.vz * t - q[1]) < hw + o.r || Math.hypot(o.x - q[0], o.z - q[1]) < hw + o.r) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); see(Math.max(0.02, d - half - 0.5), Math.max(0, o.vx * fx + o.vz * fz), o, o.ped ? 'person' : 'obstacle'); if (!o.ped || Math.hypot(o.vx, o.vz) < 0.3) c.honk += STEP; /* nobody honks at people who are crossing */ break; } } }
+      for (const o of obstacles) { if (Math.abs(o.x - c.car.pos.x) > look + 6 || Math.abs(o.z - c.car.pos.z) > look + 6 || Math.abs((o.y ?? c.car.pos.y) - c.car.pos.y) > 3) continue; const slow = Math.hypot(o.vx, o.vz) < 3.4; for (let d = half * 0.6; d < half + look; d += 1.3) { const q = this.point(c, c.s + d), t = slow ? Math.min(1, (d / Math.max(2, c.v)) * 0.7) : 0; if (Math.hypot(o.x + o.vx * t - q[0], o.z + o.vz * t - q[1]) < hw + o.r || Math.hypot(o.x - q[0], o.z - q[1]) < hw + o.r) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); see(Math.max(0.02, d - half - 0.5), Math.max(0, o.vx * fx + o.vz * fz), o, o.ped ? 'person' : 'obstacle'); if (!o.ped || Math.hypot(o.vx, o.vz) < 0.3) c.honk += STEP; /* nobody honks at people who are crossing */ break; } } }
       // Other traffic that is not ahead in the same lane: merging, crossing or passing
       c.seen = 0;
       for (const o of this.cars) {
@@ -242,7 +242,7 @@ export class Traffic {
   /** A fast simulated car about to touch traffic turns that car into a simulated one, so both react physically. */
   private crashes(hot: Vehicle | null, visible: (x: number, z: number) => boolean): void {
     if (hot && Math.abs(hot.speed) > 2.2) for (const c of [...this.cars]) {
-      const dx = c.car.pos.x - hot.pos.x, dz = c.car.pos.z - hot.pos.z, d = Math.hypot(dx, dz), reach = (c.car.info.length + hot.info.length) / 2; if (d > reach + 2.5 || c.car.id === 'tram') continue;
+      const dx = c.car.pos.x - hot.pos.x, dz = c.car.pos.z - hot.pos.z, d = Math.hypot(dx, dz), reach = (c.car.info.length + hot.info.length) / 2; if (d > reach + 2.5 || c.car.id === 'tram' || Math.abs(c.car.pos.y - hot.pos.y) > 3) continue;
       const s = Math.sign(hot.speed), closing = (hot.fwd.x * hot.speed - Math.sin(c.yaw) * c.v) * (dx / d) + (hot.fwd.z * hot.speed - Math.cos(c.yaw) * c.v) * (dz / d), along_ = (dx * hot.fwd.x + dz * hot.fwd.z) * s, lat = Math.abs(dx * hot.fwd.z - dz * hot.fwd.x), cs = Math.abs(Math.cos(c.yaw - hot.yaw)), sn = Math.abs(Math.sin(c.yaw - hot.yaw)), ex = (c.car.info.width * cs + c.car.info.length * sn) / 2 + hot.info.width / 2, ey = (c.car.info.length * cs + c.car.info.width * sn) / 2 + hot.info.length / 2;
       if (closing < 2 || along_ < 0 || lat > ex + 0.25 || along_ > ey + closing * 0.12 + 0.25 || this.garage.active.length > 10) continue; this.crash(c);
     }
