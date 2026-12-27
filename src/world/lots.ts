@@ -7,7 +7,7 @@ export type { Style } from './plan';
 export interface Lot {
   id: number; x: number; z: number; yaw: number; w: number; d: number; floors: number; style: Style; seed: number; shop: boolean;
   /** Ground-floor level and lowest terrain under the footprint. */
-  y0: number; yMin: number; blindL: boolean; blindR: boolean; roadId: string; region: string;
+  y0: number; yMin: number; blindL: boolean; blindR: boolean; /** Another house stands so close behind that the back is bare wall (Beyoğlu, where three streets run side by side). */ blindB?: boolean; roadId: string; region: string;
 }
 export const lotCorners = (l: { x: number; z: number; yaw: number; w: number; d: number }, grow = 0): V2[] => {
   const c = Math.cos(l.yaw), s = Math.sin(l.yaw), hw = l.w / 2 + grow, hd = l.d / 2 + grow;
@@ -24,7 +24,7 @@ export function overlap(a: V2[], b: V2[]): boolean {
   }
   return true;
 }
-const FLOORS: Record<Style, readonly [number, number]> = { old: [4, 6], renovated: [5, 7], modern: [7, 10], commercial: [4, 6], seaside: [2, 3], workshop: [1, 2] };
+const FLOORS: Record<Style, readonly [number, number]> = { old: [4, 6], renovated: [5, 7], modern: [7, 10], commercial: [4, 6], seaside: [2, 3], workshop: [1, 2], pera: [4, 7] };
 
 /** Sides of a road that get buildings: +1 right, -1 left of the point order. */
 export const fronts = (f: string | undefined): (1 | -1)[] => (f === 'none' ? [] : f === 'left' ? [-1] : f === 'right' ? [1] : [1, -1]);
@@ -47,39 +47,39 @@ export function placeLots(net: RoadNetwork): Lot[] {
     return !solid.some((s) => overlap(s, c));
   };
   // Rank order: main streets get their fronts first, side streets fill in.
-  // Pendik comes first with one sequence, as in V1; elsewhere every street side has its own, so that a change stays local.
-  const later = (e: Edge): number => (e.road.region === 'pendik' ? 0 : 1);
+  // Pendik comes first with one sequence, as in V1; elsewhere every street side has its own, so that a change stays local. Taksim is last: the lots of the older districts keep their numbers.
+  const later = (e: Edge): number => (e.road.region === 'pendik' ? 0 : /^(istiklal|taksim)$/.test(e.road.region) ? 2 : 1);
   for (const e of [...net.edges].sort((a, b) => later(a) - later(b) || a.road.rank - b.road.rank || a.id - b.id)) for (const side of fronts(e.road.fronts)) {
     if (later(e)) rng = new Rng(e.id * 2 + (side > 0 ? 1 : 0) + 7100);
     const r = e.road, mix = r.mix ?? [['old', 1] as const];
-    let s = 1;
-    while (s < e.len - 8) {
+    let s = 1, last = 0, end = !r.lanes && side > 0 && net.nodes.get(e.b)!.edges.length === 1 && r.fronts !== 'left'; // a blind alley ends at the front of a house
+    while (end || s < e.len - 8) {
       const total = mix.reduce((n, m) => n + m[1], 0); let pick = rng.next() * total, style: Style = 'old';
       for (const [st, w] of mix) { pick -= w; if (pick <= 0) { style = st; break; } }
       const w = style === 'modern' ? rng.range(17, 23) : style === 'commercial' ? rng.range(15, 22) : rng.range(11, 17), d = rng.range(11.5, 14.5);
       let placed = false;
       for (const ww of [w, 13, 10.5]) {
         const p = along(e, s + ww / 2);
-        const setback = style === 'modern' && r.rank === 0 && r.fronts ? 2.4 : r.rank >= 2 ? 0.35 : 0.12;
-        const c = offsetPose(p, side * (e.hw + r.walk + setback + d / 2));
-        const nx = side * p.tz, nz = -side * p.tx; // towards the road
+        const setback = style === 'modern' && r.rank === 0 && r.fronts ? 2.4 : r.rank >= 2 || !r.lanes ? 0.35 : 0.12;
+        const q = end ? along(e, e.len) : null, o = e.hw + r.walk + setback + d / 2, c: V2 = q ? [q.x + q.tx * o, q.z + q.tz * o] : offsetPose(p, side * o);
+        const nx = q ? -q.tx : side * p.tz, nz = q ? -q.tz : -side * p.tx; // towards the road
         const lot: Lot = { id: lots.length, x: c[0], z: c[1], yaw: Math.atan2(nx, nz), w: ww, d, floors: rng.int(...(r.floors ?? FLOORS[style])), style, seed: rng.int(1, 1e9), shop: rng.chance(r.shops ?? 0.3), y0: 0, yMin: 0, blindL: false, blindR: false, roadId: r.id, region: r.region };
         const cs = lotCorners(lot), slim = lotCorners(lot, -0.35);
+        if (style === 'pera' && lot.floors === last) lot.floors += last < 6 ? 1 : -1; // neighbours never end at the same height
         if (near(c[0], c[1]).some((o) => Math.hypot(o.x - lot.x, o.z - lot.z) < 34 && overlap(slim, lotCorners(o, -0.35))) || !free(cs)) continue;
         const hs = cs.map((q) => heightAt(q[0], q[1]) + CURB);
         lot.y0 = Math.max(hs[2]!, hs[3]!) + 0.06; lot.yMin = Math.min(...hs) - 0.6;
         // A back side higher than the floor level would let the slope poke inside.
         if (Math.max(hs[0]!, hs[1]!) > lot.y0 + 1.4) lot.y0 = Math.max(hs[0]!, hs[1]!) - 1.2;
-        lots.push(lot); const k = Math.floor(c[0] / 64) * 4096 + Math.floor(c[1] / 64), g = grid.get(k); if (g) g.push(lot); else grid.set(k, [lot]); placed = true;
-        s += ww + (rng.chance(r.rank >= 2 ? 0.3 : 0.16) ? rng.range(2.5, 5) : 0.04);
+        lots.push(lot); const k = Math.floor(c[0] / 64) * 4096 + Math.floor(c[1] / 64), g = grid.get(k); if (g) g.push(lot); else grid.set(k, [lot]); placed = true; last = lot.floors; if (end) break;
+        s += ww + (rng.chance(!r.lanes ? 0 : r.rank >= 2 ? 0.3 : 0.16) ? rng.range(2.5, 5) : 0.04);
         break;
       }
-      if (!placed) s += 1.5;
+      if (end) end = false; else if (!placed) s += 1.5;
     }
   }
-  rng = new Rng(90210);
   for (let gx = -3060; gx < -384; gx += 21) for (let gz = -2040; gz < 200; gz += 21) {
-    if (!hasChunk(Math.floor(gx / CHUNK), Math.floor(gz / CHUNK))) continue; const x = gx + rng.range(-3, 3), z = gz + rng.range(-3, 3), out = playDist(x, z); if (out < 5 || net.fields(x, z)[1] < 7 || coastField(x, z) > -14) continue;
+    if (!hasChunk(Math.floor(gx / CHUNK), Math.floor(gz / CHUNK))) continue; rng = new Rng(90210 + gx * 4096 + gz); /* dice per cell: a new district does not reshuffle the others */ const x = gx + rng.range(-3, 3), z = gz + rng.range(-3, 3), out = playDist(x, z); if (out < 5 || net.fields(x, z)[1] < 7 || coastField(x, z) > -14) continue;
     const n = net.nearest(x, z), p = along(n.edge, n.s), side = (x - p.x) * -p.tz + (z - p.z) * p.tx > 0 ? 1 : -1, style: Style = rng.pick(['old', 'renovated', 'modern', 'old'] as const), [f0, f1] = FLOORS[style];
     const lot: Lot = { id: lots.length, x, z, yaw: Math.atan2(side * p.tz, -side * p.tx), w: rng.range(12, 18), d: rng.range(11, 13.5), floors: rng.int(f0, Math.min(8, f1)), style, seed: rng.int(1, 1e9), shop: false, y0: 0, yMin: 0, blindL: false, blindR: false, roadId: n.edge.road.id, region: n.edge.road.region }, cs = lotCorners(lot), slim = lotCorners(lot, 0.6);
     if (near(x, z).some((o) => Math.hypot(o.x - x, o.z - z) < 34 && overlap(slim, lotCorners(o))) || !free(cs)) continue;
@@ -91,6 +91,7 @@ export function placeLots(net: RoadNetwork): Lot[] {
     const hit = [-0.3, 0, 0.3].filter((k) => { const b = k * l.d, x = l.x + a * c + b * s, z = l.z - a * s + b * c; return near(x, z).some((o) => o !== l && inside(o, x, z)); }).length >= 2;
     if (hit) { if (sd < 0) l.blindL = true; else l.blindR = true; }
   }
+  for (const l of lots) if (/^(istiklal|taksim)$/.test(l.region)) { const c = Math.cos(l.yaw), s = Math.sin(l.yaw); l.blindB = [-0.3, 0, 0.3].filter((k) => [1.5, 4, 6.5, 9].some((q) => { const a = k * l.w, b = -l.d / 2 - q, x = l.x + a * c + b * s, z = l.z - a * s + b * c; return near(x, z).some((o) => o !== l && inside(o, x, z)); })).length >= 2; }
   return lots;
 }
 export function inside(l: { x: number; z: number; yaw: number; w: number; d: number }, x: number, z: number, grow = 0): boolean {

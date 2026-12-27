@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BRIDGE_LINE, G, patch } from './materials';
 import { LANDMARKS, heightAt } from '../world/plan';
 import { FLAG, LAYER_TEXTURES, METRES, SURFACES, SURFACE_NAMES, type Surface } from '../world/layers';
+import { emptyRooms, loadRooms, ROOM, ROOM_GRID } from '../world/interiors';
 
 const B = BRIDGE_LINE, f = (v: number): string => v.toFixed(4), STEEL = SURFACE_NAMES.indexOf('metalB');
 /** Floodlit towers, light along cables and hangers. The steel is found by its place, so the bridge needs no layer of its own. */
@@ -10,7 +11,7 @@ const BRIDGE_LIGHTS = `if (l == ${STEEL}) { vec2 q = position.xz - vec2(${f(B.x)
         if (s > -190.0 && s < ${f(B.span + 192)} && o < 17.0) { bool tower = min(abs(s), abs(s - ${f(B.span)})) < 4.6; if (tower || (o > 13.9 && position.y > 35.5 - 29.0 * m * m)) { vGlow = 2.6; vLA.z += ${FLAG.glowFlat}.0; vLC.z = tower ? 0.16 : 0.55; } } }`;
 
 /** Monuments that are floodlit at night: their ground plan, turned box by box. */
-const LIT = LANDMARKS.filter((l) => /^(mosque|mosque-small|galata|maiden|palace|palace-front|clocktower|clock|barracks|fountain|lighthouse|imperial|topkapi|obelisk|bazaar|orient-station)$/.test(l.kind) || l.id === 'haydarpasa');
+const LIT = LANDMARKS.filter((l) => /^(mosque|mosque-small|galata|maiden|palace|palace-front|clocktower|clock|barracks|fountain|lighthouse|imperial|topkapi|obelisk|bazaar|orient-station|republic|mosque-modern|maksem|church|opera|park-steps|tunel|arcade|lycee)$/.test(l.kind) || l.id === 'haydarpasa');
 
 /** Which monument may stand in a cell (0: none). The city has millions of vertices, a loop over all monuments in each of them costs more than a millisecond. The outermost cells stay empty. */
 const FX = -3500, FZ = -2400, FC = 8, FW = 532, FH = 394;
@@ -23,6 +24,24 @@ const floodMap = (): THREE.DataTexture => {
   const t = new THREE.DataTexture(d, FW, FH, THREE.RedFormat); t.unpackAlignment = 1; t.needsUpdate = true; return t;
 };
 const FLOOD = { uFloodA: { value: LIT.map((l) => new THREE.Vector4(l.x, l.z, Math.cos(l.yaw), Math.sin(l.yaw))) }, uFloodB: { value: LIT.map((l) => new THREE.Vector4(l.foot[0] / 2 + 3, l.foot[1] / 2 + 3, l.kind === 'maiden' ? 2 : heightAt(l.x, l.z), l.height)) }, uFloodMap: { value: floodMap() } };
+
+/**
+ * Shop window: the three pictures of a room (world/interiors.ts) at their depths. The pictures are seen from ROOM.from metres before the glass, so a point q of the
+ * window's plane that lies z metres behind it is found at 0.5 + (q - 0.5) * from / (from + z). S = how far the line of sight moves in q per metre of depth.
+ */
+const RM = ROOM, C0 = [0.5 / ROOM_GRID[0], 0.25 / ROOM_GRID[1]] as const, DAY = 0.3;
+const SHOP_WINDOW = `
+        vec3 P = -vViewPosition, X = dFdx(P), Y = dFdy(P), n0 = normalize(cross(X, Y)); float V = max(abs(dot(P, n0)), 0.05), xx = dot(X, X), xy = dot(X, Y), yy = dot(Y, Y);
+        vec3 S = (P - n0 * dot(P, n0)) / max(V, 0.1 * length(P)); float sx = dot(S, X), sy = dot(S, Y), g = 1.0 / max(xx * yy - xy * xy, 1e-12);
+        const vec2 cell = vec2(${f(C0[0])}, ${f(C0[1])}); vec2 c = floor(vCUv / cell), q = vCUv / cell - c, gx = dx / cell, gy = dy / cell, s = (gx * (sx * yy - sy * xy) + gy * (sy * xx - sx * xy)) * g;
+        float room = (c.x + ${f(ROOM_GRID[0])} * (${f(ROOM_GRID[1] * 2 - 1)} - c.y)) * 3.0, k = ${f(RM.from)} / ${f(RM.from + RM.front)}, z = 1.0 + ${f(RM.front)} / V;
+        vec2 p = 0.5 + (q + s * ${f(RM.front)} - 0.5) * k; vec4 A = textureGrad(uRooms, vec3(p, room + 2.0), gx * k * z, gy * k * z); A.a *= step(abs(p.x - 0.5), 0.5) * step(abs(p.y - 0.5), 0.5); gRoom = A.rgb;
+        if (A.a < 0.99) {
+          k = ${f(RM.from)} / ${f(RM.from + RM.mid)}; z = 1.0 + ${f(RM.mid)} / V; vec2 h = q + s * ${f(RM.mid)}; p = 0.5 + (h - 0.5) * k; vec4 M = textureGrad(uRooms, vec3(p, room + 1.0), gx * k * z, gy * k * z); M.a *= step(abs(h.x - 0.5), 0.5) * step(abs(h.y - 0.5), 0.5); vec3 B = M.rgb;
+          if (M.a < 0.99) { // the line of sight ends at the back wall or before it at a side, the floor or the ceiling
+            vec2 e = (step(0.0, s) - q) / (s + (step(0.0, s) * 2.0 - 1.0) * 1e-5); float t = clamp(min(e.x, e.y), 0.0, ${f(RM.depth)}); k = ${f(RM.from)} / (${f(RM.from)} + t); z = 1.0 + t / V;
+            B = mix(textureGrad(uRooms, vec3(0.5 + (q + s * t - 0.5) * k, room), gx * k * z, gy * k * z).rgb, B, M.a); }
+          gRoom = mix(B, gRoom, A.a); }`;
 
 const N = 64, SIZE = 1024;
 /** The five facade textures are the last ones; their windows sit on a regular grid. */
@@ -39,7 +58,7 @@ const table = (): { a: THREE.Vector4[]; b: THREE.Vector4[]; c: THREE.Vector4[]; 
   }
   return t;
 };
-const U = { uColors: { value: null as THREE.Texture | null }, uNormals: { value: null as THREE.Texture | null }, uAtlas: { value: null as THREE.Texture | null } };
+const U = { uColors: { value: null as THREE.Texture | null }, uNormals: { value: null as THREE.Texture | null }, uAtlas: { value: null as THREE.Texture | null }, uRooms: { value: null as THREE.Texture | null } };
 
 /** Uploads the layer images straight from the decoded bitmaps; nothing passes through a canvas. */
 export async function loadCityTextures(renderer: THREE.WebGLRenderer, atlas: HTMLCanvasElement, half: boolean): Promise<void> {
@@ -60,6 +79,7 @@ export async function loadCityTextures(renderer: THREE.WebGLRenderer, atlas: HTM
   renderer.state.unbindTexture();
   const at = new THREE.CanvasTexture(atlas); at.colorSpace = THREE.SRGBColorSpace; at.anisotropy = 8; at.minFilter = THREE.LinearMipmapLinearFilter; at.generateMipmaps = true;
   U.uColors.value = colors; U.uNormals.value = normals; U.uAtlas.value = at;
+  const empty = emptyRooms(); U.uRooms.value = empty; loadRooms(renderer, half).then((t) => { U.uRooms.value = t; empty.dispose(); }, (e: unknown) => console.warn('shop interiors:', e)); // the game does not wait for them
 }
 
 export function cityMaterial(o: { decal?: boolean } = {}): THREE.MeshStandardMaterial {
@@ -77,9 +97,9 @@ export function cityMaterial(o: { decal?: boolean } = {}): THREE.MeshStandardMat
           if (abs(k.x) < b.x && abs(k.y) < b.y && h < b.w * 1.3) vFlood = (0.25 + 0.75 * exp(-max(h, 0.0) / (b.w * 0.55))) * (1.0 - 0.85 * max(normal.y, 0.0)); } } }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray;
-      uniform sampler2DArray uColors; uniform sampler2DArray uNormals; uniform sampler2D uAtlas; uniform sampler2D uNoise; uniform float uWet; uniform float uNight; uniform float uRain; uniform float uTime;
+      uniform sampler2DArray uColors; uniform sampler2DArray uNormals; uniform sampler2D uAtlas; uniform sampler2DArray uRooms; uniform sampler2D uNoise; uniform float uWet; uniform float uNight; uniform float uRain; uniform float uTime;
       flat varying vec4 vLA; flat varying vec4 vLB; flat varying vec4 vLC; varying vec2 vCUv; varying vec3 vWPos; varying float vGlow; varying float vFlood;
-      float gMacro; float gPuddle; vec4 gNR; bool gGround;
+      float gMacro; float gPuddle; vec4 gNR; bool gGround; bool gShop; vec3 gRoom;
       /** Rings of falling drops: one drop per cell and second, two layers. */
       vec2 rings(vec2 p) {
         vec2 o = vec2(0.0);
@@ -93,18 +113,13 @@ export function cityMaterial(o: { decal?: boolean } = {}): THREE.MeshStandardMat
       int fl = int(vLA.z + 0.5); gGround = (fl & ${FLAG.ground}) != 0; gNR = vec4(0.5, 0.5, 1.0, 0.0); gPuddle = 0.0;
       vec2 dx = dFdx(vCUv), dy = dFdy(vCUv), nUv = gGround ? vWPos.xz : vec2(vWPos.x + vWPos.z, vWPos.y * 1.7);
       gMacro = texture2D(uNoise, nUv * 0.011).r * 0.6 + texture2D(uNoise, nUv * 0.057).g * 0.4; float nB = texture2D(uNoise, nUv * 0.03).g, nC = texture2D(uNoise, nUv * 0.035).r + (texture2D(uNoise, nUv * 0.21).b - 0.5) * 0.08;
-      vec4 aT = textureGrad(uAtlas, vCUv, dx, dy);
-      if ((fl & ${FLAG.atlas}) != 0 && vCUv.x < 0.5 && vCUv.y > 0.25 && vCUv.y < 0.5 && dx.x * dx.x + dy.y * dy.y < 2e-5) { // shop window: the picture is the back wall of a room 1.7 m deep, with side walls, floor and ceiling
-        vec3 P = -vViewPosition, X = dFdx(P), Y = dFdy(P), n0 = normalize(cross(X, Y)), D = normalize(P); float dn = abs(dot(D, n0)), xx = dot(X, X), xy = dot(X, Y), yy = dot(Y, Y);
-        vec3 S = (D - n0 * dot(D, n0)) * 1.7 / max(dn, 0.12); float sx = dot(S, X), sy = dot(S, Y), g = 1.0 / max(xx * yy - xy * xy, 1e-12);
-        vec2 cell = vec2(0.125, 0.0625), c = floor(vCUv / cell) * cell, q = (vCUv - c) / cell, s = (dx * (sx * yy - sy * xy) + dy * (sy * xx - sx * xy)) * g / cell, e = (step(0.0, s) - q) / (s + (step(0.0, s) * 2.0 - 1.0) * 1e-5);
-        float k = min(1.0, min(e.x, e.y)); vec2 r = clamp(q + s * k, 0.012, 0.988);
-        aT = textureGrad(uAtlas, c + r * cell, dx, dy) * (k > 0.999 ? 1.0 : e.x < e.y ? mix(0.95, 0.62, k) : s.y > 0.0 ? 0.86 : mix(0.75, 0.42, k)); }
+      gShop = (fl & ${FLAG.atlas}) != 0 && vCUv.x < 0.5 && vCUv.y > 0.25 && vCUv.y < 0.5; if (gShop) { ${SHOP_WINDOW} }
       if (vLC.w >= 0.0) {
         vec3 tc = textureGrad(uColors, vec3(vCUv, vLC.w), dx, dy).rgb;
         if ((fl & ${FLAG.antiTile}) != 0) tc = mix(tc, textureGrad(uColors, vec3(vec2(vCUv.y, -vCUv.x) * 0.61 + 0.37, vLC.w), vec2(dx.y, -dx.x) * 0.61, vec2(dy.y, -dy.x) * 0.61).rgb, smoothstep(0.42, 0.58, nB));
         diffuseColor.rgb *= tc; gNR = vec4(textureGrad(uNormals, vec3(vCUv, vLC.w), dx, dy).rgb, 1.0);
-      } else if ((fl & ${FLAG.atlas}) != 0) diffuseColor.rgb *= aT.rgb;
+      } else if (gShop) diffuseColor.rgb = gRoom * 0.12 + 0.012; // the room has its own light; what the sun shows is mostly dust on the glass
+      else if ((fl & ${FLAG.atlas}) != 0) diffuseColor.rgb *= textureGrad(uAtlas, vCUv, dx, dy).rgb;
       diffuseColor.rgb *= vLB.rgb * mix(1.0 - vLA.y, 1.0 + vLA.y * 0.75, smoothstep(0.25, 0.75, gMacro));
       if (gGround) { gPuddle = uWet * smoothstep(0.555, 0.6, nC + (texture2D(uNoise, nUv * 0.6).b - 0.5) * 0.05) * smoothstep(0.9962, 0.9992, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); // water stands only where it is flat
         diffuseColor.rgb *= 1.0 - uWet * (0.34 + 0.2 * gMacro + 0.18 * gPuddle); } else diffuseColor.rgb *= 1.0 - uWet * 0.12;
@@ -124,11 +139,12 @@ export function cityMaterial(o: { decal?: boolean } = {}): THREE.MeshStandardMat
         vec2 nn = (gNR.rg * 2.0 - 1.0) * vLA.w; vec3 geoN = normal; if (dt > 0.0) normal = normalize(-(T * nn.x + B * nn.y) * inversesqrt(dt) + normal * sqrt(max(0.05, 1.0 - dot(nn, nn))));
         normal = normalize(mix(normal, geoN, max(gPuddle * 0.92, gGround ? uWet * 0.45 : 0.0))); // a film of water fills the grain
         if (gGround && uRain > 0.01 && dx.x * dx.x + dy.y * dy.y < 0.01) { vec2 r = rings(vWPos.xz) * uRain * (0.06 + 0.2 * gPuddle) * smoothstep(26.0, 6.0, length(vViewPosition)); normal = normalize(normal + (viewMatrix * vec4(r.x, 0.0, r.y, 0.0)).xyz); } }`)
-      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nif ((int(vLA.z + 0.5) & ${FLAG.matte}) != 0) { material.specularF90 = 0.12; material.specularColorBlended *= 0.5; }`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nif ((int(vLA.z + 0.5) & ${FLAG.matte}) != 0) { material.specularF90 = 0.12; material.specularColorBlended *= 0.5; }\nif (gShop) material.specularColorBlended *= 2.0; // a pane mirrors on both of its sides`)
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined(USE_ENVMAP) && defined(STANDARD)\nradiance *= vLC.y; if (gGround && uWet > 0.0) radiance *= 1.0 - uWet * 0.45 * smoothstep(0.45, 0.05, inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix).y); // low rays meet houses, not the sky\n#endif')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.64, 0.34) * 0.62 * vFlood * smoothstep(0.2, 0.7, uNight);
-      if (vGlow > 0.004) { float on = vGlow > 1.5 ? smoothstep(0.15, 0.4, uNight) : smoothstep(vGlow, vGlow + 0.05, uNight * 0.62);
+      if (gShop) totalEmissiveRadiance += gRoom * vColor.rgb * mix(${f(DAY)}, vLC.z * 0.72, vGlow > 1.5 ? smoothstep(0.15, 0.4, uNight) : vGlow > 0.004 ? smoothstep(vGlow, vGlow + 0.05, uNight * 0.62) : 0.0);
+      else if (vGlow > 0.004) { float on = vGlow > 1.5 ? smoothstep(0.15, 0.4, uNight) : smoothstep(vGlow, vGlow + 0.05, uNight * 0.62);
         vec3 tint = mix(vec3(1.0, 0.6, 0.3), vec3(1.0, 0.86, 0.66), fract(vGlow * 37.0)); int tl = int(vLC.w + 0.5);
         if ((int(vLA.z + 0.5) & ${FLAG.glowMap}) != 0 && tl >= ${FACADE}) { // whole-block facades: single windows light up, the wall stays dark
           bool half0 = tl == ${FACADE} || tl == ${FACADE + 2}; vec2 n = tl == ${FACADE} ? vec2(14.0, 8.0) : tl == ${FACADE + 2} ? vec2(12.0) : vec2(6.0), q = vCUv * n + (half0 ? 0.0 : 0.5), w = max(abs(dx), abs(dy)) * n, e = abs(fract(q) - 0.5);

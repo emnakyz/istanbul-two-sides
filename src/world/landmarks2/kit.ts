@@ -4,7 +4,7 @@ import { Rng } from '../../core/rng';
 import { CURB, coastField, heightAt, type Landmark } from '../plan';
 import { Frame, type ChunkedBuilder, type P3, type RGB, type Soup } from '../meshBuilder';
 import type { LandmarkOut } from '../landmarks';
-import { boardUV, interiorUV, windowUV, type NAMES, type ShopKind } from '../signs';
+import { boardUV, darkUV, interiorUV, windowUV, type NAMES, type ShopKind } from '../signs';
 
 /** Point of a plan. Outlines run front left → front right → back right → back left: the outside is on the +z side of every edge. */
 export type XZ = readonly [number, number];
@@ -62,7 +62,7 @@ const archLine = (k: Arch, w: number, n = w < 0.8 ? 4 : w < 2.2 ? 6 : 8): XZ[] =
 /** One row of openings in a wall; heights are measured in the wall's own frame. */
 export interface Open {
   y: number; w: number; /** Up to the springing line. */ h: number; arch?: Arch; /** Depth of the reveal. */ d?: number;
-  fill?: 'win' | 'shop' | 'door' | 'open'; panes?: readonly number[]; kind?: ShopKind; /** 2 = always lit at night, undefined = some. */ lit?: number;
+  fill?: 'win' | 'shop' | 'door' | 'open'; /** Curtains by number; −1 is dark glass. */ panes?: readonly number[]; kind?: ShopKind; /** 2 = always lit at night, undefined = some. */ lit?: number;
   /** Bays that have this opening. */ at?: (i: number) => boolean;
   /** Width of the surround, 0 = none. */ trim?: number; sill?: boolean; key?: boolean; /** Upright and horizontal glazing bars. */ bars?: readonly [number, number]; hood?: 'gable' | 'flat';
 }
@@ -171,7 +171,7 @@ export class Kit {
     for (let i = 0; i + 1 < path.length; i++) { const a = path[i]!, c = path[i + 1]!; sf.face(o, [[m + a[0], ys + a[1], -d], [m + c[0], ys + c[1], -d], [m + c[0], ys + c[1], front], [m + a[0], ys + a[1], front]], dark); }
     if (y > 0.02 && !(fill === 'open' && q.sill === false)) sf.face(o, [[m - hw, y, 0], [m + hw, y, 0], [m + hw, y, -d], [m - hw, y, -d]], col);
     const lit = q.lit ?? (this.r.chance(0.7) ? this.r.range(0.05, 0.6) : 0), pane = (mat: string, uv: readonly [number, number, number, number], c: RGB, e: number): void => sf.quad(this.S(mat), [m - hw, y, -d], [m + hw, y, -d], [m + hw, yb, -d], [m - hw, yb, -d], uv, c, e);
-    if (fill === 'win') pane('glassWin', windowUV(this.r.pick(q.panes ?? [3, 5, 7, 11, 13])), GLASS, lit); else if (fill === 'shop') pane('shopGlass', interiorUV(q.kind ?? 'cafe'), [0.85, 0.9, 0.95], lit); else if (fill === 'door') this.leaves(sf, m, y, w, yb - y, -d, s.frame);
+    if (fill === 'win') { const n = this.r.pick(q.panes ?? [3, 5, 7, 11, 13]); pane('glassWin', n < 0 ? darkUV : windowUV(n), GLASS, lit); } else if (fill === 'shop') pane('shopGlass', interiorUV(q.kind ?? 'cafe', w, yb - y, Math.abs(m * 0.37) % 1), [0.85, 0.9, 0.95], lit); else if (fill === 'door') this.leaves(sf, m, y, w, yb - y, -d, s.frame);
     if (fill === 'win' || fill === 'shop') { const [v, z] = q.bars ?? [1, 1], F = this.D('frame'), b = 0.035, z0 = -d + 0.005, z1 = -d + 0.07, T = (x: number): number => ys + archY(k, w, x);
       for (let i = 0; i <= v + 1; i++) { const x = -hw + (w * i) / (v + 1), a = Math.max(-hw, x - b), c = Math.min(hw, x + b); sf.box(F, m + a, y, z0, m + c, T(x) - (i % (v + 1) ? 0 : 0.01), z1, s.frame, 'f'); }
       for (let i = 0; i <= z + 1; i++) { const Y = y + (h * i) / (z + 1); sf.box(F, m - hw, Y - (i ? b : 0), z0, m + hw, Y + (i ? b : 2 * b), z1, s.frame, 'f'); } }

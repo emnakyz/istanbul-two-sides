@@ -1,5 +1,6 @@
 /** Walkable graph for pedestrians: pavements on both sides of every road, corners, crossings, square, park and promenade paths. */
 import { AREAS, CURB, areaBox, areaField, coastField, playable, type V2 } from '../world/plan';
+import { TAKSIM_WALKS } from '../world/plan/taksim';
 import { along, cumulative, offsetPose, roadY, type Edge, type RoadNetwork } from '../world/roads';
 import { CROSS_AT, hasCrossing } from '../world/markings';
 
@@ -7,7 +8,7 @@ import { CROSS_AT, hasCrossing } from '../world/markings';
 export class PedNode {
   /** Every link as built, before the check. */
   readonly all: PedLink[] = []; private ok: PedLink[] | null = null;
-  constructor(readonly id: number, readonly x: number, readonly z: number, private readonly usable: (a: PedNode, l: PedLink) => boolean, /** 0..1: how much foot traffic the place has. */ public busy = 1, /** Height on a bridge. */ readonly y?: number) {}
+  constructor(readonly id: number, readonly x: number, readonly z: number, private readonly usable: (a: PedNode, l: PedLink) => boolean, /** 0..1: how much foot traffic the place has; the avenue and the big square have 5, their side lanes 3, see Pedestrians. */ public busy = 1, /** Height on a bridge. */ readonly y?: number) {}
   get links(): PedLink[] { return (this.ok ??= this.all.filter((l) => this.usable(this, l))); }
   get spawn(): boolean { return this.links.length > 0; }
 }
@@ -19,10 +20,10 @@ const ROUTES: readonly (readonly V2[])[] = [
   [[-74, 124], [-66, 140], [-60, 156], [-64, 165]],
   [[12, 126], [0, 131]], [[58, 128], [62, 142], [54, 160]], [[128, 124], [132, 142], [130, 165]],
   [[-12, 1], [-2, 9], [10, 22], [20, 34], [12, 50]], [[34, 0], [22, 10], [10, 22]], [[42, 24], [28, 26], [20, 34]],
-  [[-66, 22], [-49, 20], [-40, 28], [-28, 21], [-14, 26], [10, 22]], [[-50, -8], [-46, 6], [-49, 20]], [[-40, 28], [-43, 44], [-44, 52]], [[-26, -1], [-32, 8], [-28, 21]],
+  [[-66, 22], [-49, 20], [-40, 28], [-28, 21], [-14, 26], [10, 22]], [[-50, -8], [-46, 6], [-49, 20]], [[-40, 28], [-43, 44], [-44, 52]], [[-26, -1], [-32, 8], [-28, 21]], ...TAKSIM_WALKS,
 ];
 /** Line people follow. They keep up to 0.55 m to either side of it and are 0.25 m wide; houses start 0.12 m behind the pavement. */
-export const pavementOffset = (e: Edge): number => e.hw + Math.max(0.6, Math.min(e.road.walk * 0.5 + 0.62, e.road.walk - 0.7));
+export const pavementOffset = (e: Edge): number => !e.road.lanes ? e.road.walk * 0.55 : e.hw + Math.max(0.6, Math.min(e.road.walk * 0.5 + 0.62, e.road.walk - 0.7));
 
 const key32 = (x: number, z: number): number => Math.floor(x / 32) * 4096 + Math.floor(z / 32);
 
@@ -33,16 +34,17 @@ export class PedGraph {
     const ends = new Map<string, PedNode>(), key = (e: Edge, atA: boolean, sd: number): string => `${e.id}:${atA ? 'a' : 'b'}:${sd}`;
     for (const e of net.edges) {
       if (e.y && e.road.speed > 15) continue; // no walking on motorway bridges
-      this.busy = e.road.rank === 0 && e.road.speed >= 14 ? 0.15 : Math.max(0.25, Math.min(1, (e.road.walk - 0.8) / 2.4)); // few people beside fast roads
+      this.busy = !e.road.lanes ? (e.road.walk > 5 ? 5 : 3) : e.road.rank === 0 && e.road.speed >= 14 ? 0.15 : Math.max(0.25, Math.min(1, (e.road.walk - 0.8) / 2.4)); // few people beside fast roads
       const off = pavementOffset(e), wider = (id: string): number => Math.max(0, ...net.nodes.get(id)!.edges.map((q) => (q.hw > e.hw + 0.5 ? q.hw + 1 : 0))), s0 = hasCrossing(net, e.a) ? e.trimA + CROSS_AT : Math.max(1, e.trimA, wider(e.a)), s1 = e.len - (hasCrossing(net, e.b) ? e.trimB + CROSS_AT : Math.max(1, e.trimB, wider(e.b))), n = Math.max(1, Math.round((s1 - s0) / 11));
+      const other: (PedNode | null)[] = [];
       for (const sd of [1, -1]) {
         let prev: PedNode | null = null;
         for (let i = 0; i <= n; i++) {
-          const q = offsetPose(along(e, s0 + ((s1 - s0) * i) / n), sd * off); if (!playable(q[0], q[1], 3)) { prev = null; continue; }
-          const c = this.node(q[0], q[1], e.y ? roadY(e, s0 + ((s1 - s0) * i) / n, 0, 0) + CURB : undefined); if (prev) this.link(prev, c); if (i === 0) ends.set(key(e, true, sd), c); if (i === n) ends.set(key(e, false, sd), c); prev = c;
+          const q = offsetPose(along(e, s0 + ((s1 - s0) * i) / n), sd * off); if (!playable(q[0], q[1], 3)) { prev = null; other.push(null); continue; }
+          const c = this.node(q[0], q[1], e.y ? roadY(e, s0 + ((s1 - s0) * i) / n, 0, 0) + CURB : undefined); if (prev) this.link(prev, c); if (!e.road.lanes) { const o = sd < 0 ? other[i] : null; if (o && i % 2 === 0) this.link(o, c); other.push(c); } /* people change sides where no car drives */ if (i === 0) ends.set(key(e, true, sd), c); if (i === n) ends.set(key(e, false, sd), c); prev = c;
         }
       }
-      for (const atA of [true, false]) if (hasCrossing(net, atA ? e.a : e.b)) { const l = ends.get(key(e, atA, 1)), r = ends.get(key(e, atA, -1)); if (l && r) this.link(l, r, { node: atA ? e.a : e.b, edge: e.id, hw: e.hw }); }
+      for (const atA of [true, false]) if (e.road.lanes && hasCrossing(net, atA ? e.a : e.b)) { const l = ends.get(key(e, atA, 1)), r = ends.get(key(e, atA, -1)); if (l && r) this.link(l, r, { node: atA ? e.a : e.b, edge: e.id, hw: e.hw }); }
     }
     // Corners: neighbouring arms around a junction share the pavement between them
     for (const nd of net.nodes.values()) {
@@ -59,14 +61,14 @@ export class PedGraph {
     // Free routes, joined to each other and to the closest pavement node
     const walks = [...this.nodes], first = walks.length;
     for (const r of ROUTES) {
-      let prev: PedNode | null = null;
+      let prev: PedNode | null = null; this.busy = TAKSIM_WALKS.includes(r) ? 5 : 1;
       r.forEach(([x, z], i) => {
         let c = this.nodes.find((o) => o.id >= first && Math.hypot(o.x - x, o.z - z) < 0.5) ?? null; const fresh = !c; c ??= this.node(x, z); if (prev) this.link(prev, c);
         if (fresh && (i === 0 || i === r.length - 1)) { let best: PedNode | null = null, bd = 17; for (const w of walks) { const d = Math.hypot(w.x - x, w.z - z); if (d < bd) { bd = d; best = w; } } if (best) this.link(best, c); }
         prev = c;
       });
     }
-    this.districts(walks);
+    this.busy = 1; this.districts(walks);
     for (const n of this.nodes) { const k = key32(n.x, n.z), a = this.cells.get(k); if (a) a.push(n); else this.cells.set(k, [n]); }
   }
   /** Nodes within `r` metres. */

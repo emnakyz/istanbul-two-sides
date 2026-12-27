@@ -1,8 +1,9 @@
-/** Plan of the playable city, from Pendik over the Bosphorus and Galata bridges to Sultanahmet: roads, land, terrain, areas. +X east, +Z south, metres. No three.js. */
+/** Plan of the playable city, from Pendik over the Bosphorus and Galata bridges to Sultanahmet and up to Taksim: roads, land, terrain, areas. +X east, +Z south, metres. No three.js. */
 import { ANATOLIA_AREAS, ANATOLIA_BUS, ANATOLIA_COAST, ANATOLIA_DRIVES, ANATOLIA_LANDMARKS, ANATOLIA_REGIONS, ANATOLIA_ROADS, ANATOLIA_SIGNALS, ANATOLIA_VIEWS, ANATOLIA_WALL } from './plan/anatolia';
 import { EUROPE_AREAS, EUROPE_BUS, EUROPE_COAST, EUROPE_DRIVES, EUROPE_LANDMARKS, EUROPE_REGIONS, EUROPE_ROADS, EUROPE_SIGNALS, EUROPE_VIEWS, EUROPE_WALL, ISLET } from './plan/europe';
 import { EMINONU_AREAS, EMINONU_BUS, EMINONU_DRIVES, EMINONU_LANDMARKS, EMINONU_REGIONS, EMINONU_ROADS, EMINONU_SIGNALS, EMINONU_VIEWS, EMINONU_WALL, PENINSULA } from './plan/eminonu';
 import { PENDIK_AREAS, PENDIK_BUS, PENDIK_DRIVES, PENDIK_LANDMARKS, PENDIK_REGION, PENDIK_ROADS, PENDIK_SIGNALS, RAIL_Z, V1_COAST } from './plan/pendik';
+import { TAKSIM_AREAS, TAKSIM_BLOCK, TAKSIM_BUS, TAKSIM_LANDMARKS, TAKSIM_LEVELS, TAKSIM_REGIONS, TAKSIM_ROADS, TAKSIM_SIGNALS, TAKSIM_VIEWS, TAKSIM_WALL } from './plan/taksim';
 import { GRID } from './plan/terrain-grid';
 import type { Area, BusStop, Drive, Landmark, RegionDef, RoadDef, V2, Viewpoint } from './plan/types';
 import { ISLANDS } from './plan/islands';
@@ -13,15 +14,15 @@ export const CURB = 0.14, SEA_LEVEL = 0;
 /** Extent of all generated ground, edge at multiples of 128 so that chunks line up with V1. */
 export const TERRAIN = { x0: -3072, x1: 384, z0: -2048, z1: 208 };
 
-export const REGIONS: readonly RegionDef[] = [PENDIK_REGION, ...ANATOLIA_REGIONS, ...EUROPE_REGIONS, ...EMINONU_REGIONS];
+export const REGIONS: readonly RegionDef[] = [PENDIK_REGION, ...ANATOLIA_REGIONS, ...EUROPE_REGIONS, ...EMINONU_REGIONS, ...TAKSIM_REGIONS];
 /** Pendik first: its edge ids stay those of V1. */
-export const ROADS: readonly RoadDef[] = [...PENDIK_ROADS, ...ANATOLIA_ROADS, ...EUROPE_ROADS, ...EMINONU_ROADS];
-export const SIGNALS: readonly string[] = [...PENDIK_SIGNALS, ...ANATOLIA_SIGNALS, ...EUROPE_SIGNALS, ...EMINONU_SIGNALS];
-export const AREAS: readonly Area[] = [...PENDIK_AREAS, ...ANATOLIA_AREAS, ...EUROPE_AREAS, ...EMINONU_AREAS];
-export const LANDMARKS: readonly Landmark[] = [...PENDIK_LANDMARKS, ...ANATOLIA_LANDMARKS, ...EUROPE_LANDMARKS, ...EMINONU_LANDMARKS];
+export const ROADS: readonly RoadDef[] = [...PENDIK_ROADS, ...ANATOLIA_ROADS, ...EUROPE_ROADS, ...EMINONU_ROADS, ...TAKSIM_ROADS];
+export const SIGNALS: readonly string[] = [...PENDIK_SIGNALS, ...ANATOLIA_SIGNALS, ...EUROPE_SIGNALS, ...EMINONU_SIGNALS, ...TAKSIM_SIGNALS];
+export const AREAS: readonly Area[] = [...PENDIK_AREAS, ...ANATOLIA_AREAS, ...EUROPE_AREAS, ...EMINONU_AREAS, ...TAKSIM_AREAS];
+export const LANDMARKS: readonly Landmark[] = [...PENDIK_LANDMARKS, ...ANATOLIA_LANDMARKS, ...EUROPE_LANDMARKS, ...EMINONU_LANDMARKS, ...TAKSIM_LANDMARKS];
 export const DRIVES: readonly Drive[] = [...PENDIK_DRIVES, ...ANATOLIA_DRIVES, ...EUROPE_DRIVES, ...EMINONU_DRIVES];
-export const BUS_STOPS: readonly BusStop[] = [...PENDIK_BUS, ...ANATOLIA_BUS, ...EUROPE_BUS, ...EMINONU_BUS];
-export const VIEWS: readonly Viewpoint[] = [...ANATOLIA_VIEWS, ...EUROPE_VIEWS, ...EMINONU_VIEWS];
+export const BUS_STOPS: readonly BusStop[] = [...PENDIK_BUS, ...ANATOLIA_BUS, ...EUROPE_BUS, ...EMINONU_BUS, ...TAKSIM_BUS];
+export const VIEWS: readonly Viewpoint[] = [...ANATOLIA_VIEWS, ...EUROPE_VIEWS, ...EMINONU_VIEWS, ...TAKSIM_VIEWS];
 export const onDrive = (x: number, z: number, r = 0): boolean => DRIVES.some(({ a, b, hw }) => {
   const ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez), s = ((x - a[0]) * ex + (z - a[1]) * ez) / l, d = ((x - a[0]) * -ez + (z - a[1]) * ex) / l;
   return Math.abs(d) < hw + r && s > -r && s < l + r;
@@ -61,6 +62,9 @@ export const DESTINATIONS: Readonly<Record<string, Readonly<Record<string, reado
   Em1: { GE: ['Karaköy', 'Beşiktaş'], Em3: ['Sirkeci', 'Sultanahmet'], Em2: ['Haliç'] },
   Em3: { Em1: ['Galata Köprüsü'], X21: ['Sarayburnu'], Si1: ['Sultanahmet'] },
   Di1: { Ay1: ['Ayasofya', 'Gülhane'], Si2: ['Sirkeci', 'Eminönü'], Di2: ['Beyazıt'] },
+  Do3: { XT: ['Taksim'], Do1: ['Dolmabahçe', 'Kabataş'], X18: ['Beşiktaş'], Do4: ['Galata Kulesi'] },
+  Ga3: { XI: ['Tünel', 'Taksim'], Ga2: ['Galata Kulesi'], Ga6: ['Karaköy'] },
+  Tk1: { Tk4: ['Dolmabahçe', 'Beşiktaş'], Tk3: ['Levent'], Sr3: ['Galata Kulesi', 'Karaköy'] },
 };
 
 // ------------------------------------------------------------------ Land outline
@@ -121,13 +125,13 @@ export function coastField(x: number, z: number): number {
 }
 
 // ------------------------------------------------------------------ Terrain
+const ease = (v: number): number => { const k = v < 0 ? 0 : v > 1 ? 1 : v; return k * k * (3 - 2 * k); };
 /** V1 formula: valid for x >= -384. */
 const RAIL_BED = 21.5;
 function pendikHeight(x: number, z: number): number {
   let t = (112 - z) / 420; t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t);
   let h = 1.7 + t * (24 + 3.2 * Math.sin(x / 88 + 0.7) + 1.6 * Math.sin(x / 47 - z / 61));
   if (z < -194 && z > -234) { // level yard behind the station, then the cutting (or bank) that carries the railway
-    const ease = (v: number): number => { const k = v < 0 ? 0 : v > 1 ? 1 : v; return k * k * (3 - 2 * k); };
     const yard = ease((-194 - z) / 5) * (1 - ease((Math.abs(x) - 60) / 9)); h += (22.42 - h) * yard;
     h = RAIL_BED + (h - RAIL_BED) * ease((Math.abs(z - RAIL_Z + 2.5) - 7.2) / 6.3);
   }
@@ -155,14 +159,28 @@ export function heightAt(x: number, z: number): number {
 }
 
 // ------------------------------------------------------------------ Playable limits
-/** Invisible walls on the land side (open polylines). The sea needs none: falling in triggers the water recovery. */
-export const WALLS: readonly (readonly V2[])[] = [ANATOLIA_WALL, EUROPE_WALL, EMINONU_WALL];
+/** The wall of the European side opens at the two streets that lead up to Taksim. */
+const gap = (end: V2 | undefined): number => { const i = EUROPE_WALL.findIndex((p) => p[0] === end?.[0] && p[1] === end[1]); if (i < 0) throw new Error('the wall of Taksim does not meet the wall of Europe'); return i; };
+const [G0, G1] = [gap(TAKSIM_WALL[0]), gap(TAKSIM_WALL.at(-1))], [B0, B1] = [gap(TAKSIM_BLOCK.at(-1)), gap(TAKSIM_BLOCK[0])];
+/** Invisible walls on the land side (polylines). The sea needs none: falling in triggers the water recovery. */
+export const WALLS: readonly (readonly V2[])[] = [ANATOLIA_WALL, [...EUROPE_WALL.slice(0, G0), ...TAKSIM_WALL, ...EUROPE_WALL.slice(G1 + 1)], [...EUROPE_WALL.slice(B0, B1), ...TAKSIM_BLOCK], EMINONU_WALL];
 /** Same limits as closed polygons (land plus a strip of water), for `inPlay` and the "henüz kapalı" message. */
 export const PLAYABLE: readonly (readonly V2[])[] = [
   [...ANATOLIA_WALL, [-1860, -1640], [-1846, -1560], [-1900, -1420], [-1990, -1200], [-2050, -1130], [-2140, -1010], [-2140, -920], [-2040, -880], [-2060, -540], [-2000, -380], [-1930, -230], [-1800, -140], [-1560, -110], [-1440, -30], [-1300, 0], [-1240, 60], [-1140, 180], [-985, 236], [-850, 200], [-600, 236], [-420, 230]],
   [...EUROPE_WALL, [-2780, -600], [-2680, -650], [-2590, -760], [-2570, -930], [-2490, -1110], [-2390, -1330], [-2240, -1540], [-2180, -1640], [-2170, -1760], [-2130, -1900]],
   [...EMINONU_WALL, [-2676, -80], [-2652, -200], [-2656, -320], [-2690, -420], [-2770, -478], [-2860, -492]],
+  [...TAKSIM_WALL, [-2966, -950], ...TAKSIM_BLOCK, [-2870, -1090], [-2870, -1140]],
 ];
+// The hill of Taksim: control points near its streets and squares are lifted. A point reaches 40 m along both axes: those that touch an older district stay.
+for (let j = 0; j < GM; j++) for (let i = 0; i < GN; i++) {
+  const x = GX + i * GS, z = GZ + j * GS; let most = 0, sum = 0, h = 0; if (x > -2750 || z < -1860 || z > -1000) continue;
+  for (const { line, r, fall } of TAKSIM_LEVELS) {
+    let d = Infinity, y = 0; for (let k = 0; k + 1 < line.length; k++) { const a = line[k]!, b = line[k + 1]!, ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez))), q = Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t); if (q < d) { d = q; y = a[2] + (b[2] - a[2]) * t; } }
+    const w = ease((r + fall - d) / fall); most = Math.max(most, w); sum += w * w; h += w * w * y;
+  }
+  if (!sum) continue; let free = Infinity; for (const a of [-40, 0, 40]) for (const b of [-40, 0, 40]) free = Math.min(free, polySdf(PLAYABLE[1]!, x + a, z + b));
+  gridH[j * GN + i]! += most * ease(free / 26) * (h / sum - gridH[j * GN + i]!);
+}
 export const inPlay = (x: number, z: number): boolean => PLAYABLE.some((p) => polySdf(p, x, z) < 0);
 
 /** Uniform Catmull-Rom through 2D points. */
@@ -174,6 +192,14 @@ export function catmull(p: readonly V2[], seg: number, t: number): V2 {
   };
   return [f(0), f(1)];
 }
+/** Track of the nostalgic tram of İstiklal Avenue, every 4 m or closer, and its stops as indices into it. */
+export const ISTIKLAL_TRAM = ((): { pts: readonly V2[]; stops: readonly { name: string; i: number }[] } => {
+  const way = TAKSIM_ROADS.find((r) => r.id === 'istiklal')!.pts, cp = way.map((p) => [p[0], p[1]] as V2), pts: V2[] = [cp[0]!], at = new Map<string, number>([[way[0]![2]!, 0]]);
+  for (let i = 0; i + 1 < cp.length; i++) { const n = Math.ceil(Math.hypot(cp[i + 1]![0] - cp[i]![0], cp[i + 1]![1] - cp[i]![1]) / 4); for (let k = 1; k <= n; k++) pts.push(k === n ? cp[i + 1]! : catmull(cp, i, k / n)); const name = way[i + 1]![2]; if (name) at.set(name, pts.length - 1); }
+  return { pts, stops: [{ name: 'Tünel', i: at.get('Is0')! + 2 }, { name: 'Galatasaray', i: at.get('Is2')! }, { name: 'Taksim', i: at.get('Is5')! }] };
+})();
+/** Where people wait for the tram: beside the track at a stop, looking along it towards Taksim. */
+export function tramStop(name: string): { x: number; z: number; yaw: number } { const { pts, stops } = ISTIKLAL_TRAM, i = stops.find((q) => q.name === name)!.i, a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!, yaw = Math.atan2(b[0] - a[0], b[1] - a[1]); return { x: pts[i]![0] - Math.cos(yaw) * 2.8, z: pts[i]![1] + Math.sin(yaw) * 2.8, yaw }; }
 export const lerp2 = (a: V2, b: V2, t: number): V2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 export { ISLANDS };
 

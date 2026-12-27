@@ -13,7 +13,7 @@ export interface GeoData {
 }
 const layerOf = new Map<string, number>(SURFACE_NAMES.map((n, i) => [n, i]));
 export const familyOf = (mat: string): Family => {
-  if (mat === 'asphaltPatch') return 'patch';
+  if (mat === 'asphaltPatch' || mat === 'trackbed' || mat === 'rail') return 'patch';
   if (mat === 'cloth' || mat === 'glassRail') return mat;
   if ((DECALS as readonly string[]).includes(mat)) return mat as Family;
   if (!layerOf.has(mat)) throw new Error(`unknown world material "${mat}"`);

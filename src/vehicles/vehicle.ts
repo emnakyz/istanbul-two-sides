@@ -89,7 +89,7 @@ export class Vehicle {
   /** Puts the car upright on the nearest carriageway (manual R, overturned, or in the sea). */
   recover(toRoad = false): void {
     this.recoveries++; let x = this.safe.p.x, y: number | undefined = this.safe.p.y, z = this.safe.p.z, yaw = this.safe.yaw;
-    if (toRoad || !Number.isFinite(x)) { const n = this.net.nearest(this.pos.x, this.pos.z, this.pos.y), p = along(n.edge, clamp(n.s, n.edge.trimA + 4, n.edge.len - n.edge.trimB - 4)), dir = Math.sin(this.yaw) * p.tx + Math.cos(this.yaw) * p.tz >= 0 ? 1 : -1, o = offsetPose(p, dir * (n.edge.road.median / 2 + n.edge.road.laneW / 2)); [x, z] = o; y = roadY(n.edge, n.s, x, z); yaw = Math.atan2(p.tx * dir, p.tz * dir); }
+    if (toRoad || !Number.isFinite(x)) { const n = this.net.nearest(this.pos.x, this.pos.z, this.pos.y, true), p = along(n.edge, clamp(n.s, n.edge.trimA + 4, n.edge.len - n.edge.trimB - 4)), dir = Math.sin(this.yaw) * p.tx + Math.cos(this.yaw) * p.tz >= 0 ? 1 : -1, o = offsetPose(p, dir * (n.edge.road.median / 2 + n.edge.road.laneW / 2)); [x, z] = o; y = roadY(n.edge, n.s, x, z); yaw = Math.atan2(p.tx * dir, p.tz * dir); }
     this.set(x, z, yaw, y);
   }
   set(x: number, z: number, yaw: number, y = heightAt(x, z)): void {

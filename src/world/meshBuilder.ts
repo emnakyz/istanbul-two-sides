@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 /** Growable triangle soup for one material. */
 export class Soup {
+  /** Nobody looks at the result: costly shapes may be skipped. */
+  mute = false;
   pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; ext: number[] = [];
   vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, r = 1, g = 1, b = 1, e = 0): void {
     this.pos.push(x, y, z); this.nor.push(nx, ny, nz); this.uv.push(u, v); this.col.push(r, g, b); this.ext.push(e);

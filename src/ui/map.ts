@@ -6,7 +6,7 @@ export const MAP = TERRAIN;
 /** Side of the minimap tile in metres and its pixels per metre. */
 const TILE_M = 640, SCALE = 2;
 export interface Blip { x: number; z: number; kind: 'goal' | 'mission' | 'waypoint' | 'car' | 'poi'; label?: string }
-const FILL: Record<string, string> = { promenade: '#8d8a80', grass: '#4d6b45', asphalt2: '#59626a', concrete: '#6d7270', marble: '#a9a499', soil: '#76634c', paving: '#7d8184', cycle: '#8c5a50', cobble: '#7b776d' };
+const FILL: Record<string, string> = { promenade: '#8d8a80', grass: '#4d6b45', asphalt2: '#59626a', concrete: '#6d7270', marble: '#a9a499', soil: '#76634c', paving: '#7d8184', cycle: '#8c5a50', cobble: '#7b776d', granite: '#9a9b98' };
 type Bounds = readonly [number, number, number, number];
 const boundsOf = (p: readonly V2[], m: number): Bounds => [Math.min(...p.map((q) => q[0])) - m, Math.min(...p.map((q) => q[1])) - m, Math.max(...p.map((q) => q[0])) + m, Math.max(...p.map((q) => q[1])) + m];
 
@@ -17,7 +17,7 @@ export class CityMap {
   private readonly edges: { e: World['net']['edges'][number]; b: Bounds }[]; private readonly blocks: { x: number; z: number; yaw: number; w: number; d: number; lot: boolean }[]; private readonly regions: { name: string; x: number; z: number }[];
   constructor(world: World) {
     this.tile.width = this.tile.height = TILE_M * SCALE;
-    this.edges = [...world.net.edges].sort((p, q) => (p.y ? 1 : 0) - (q.y ? 1 : 0) || q.road.rank - p.road.rank).map((e) => ({ e, b: boundsOf(e.pts, e.hw + 4) }));
+    this.edges = [...world.net.edges].sort((p, q) => (p.y ? 1 : 0) - (q.y ? 1 : 0) || q.road.rank - p.road.rank).map((e) => ({ e, b: boundsOf(e.pts, e.hw + e.road.walk + 4) }));
     const near = new Set<string>(), cell = (x: number, z: number): string => `${Math.round(x / 9)},${Math.round(z / 9)}`; for (const l of world.lots) for (const i of [-9, 0, 9]) for (const j of [-9, 0, 9]) near.add(cell(l.x + i, l.z + j));
     this.blocks = [...world.lots.map((l) => ({ x: l.x, z: l.z, yaw: l.yaw, w: l.w, d: l.d, lot: true })), ...world.colliders.filter((c) => (c.hx > 2.5 || c.hz > 2.5) && !['platform', 'median', 'invisible', 'pole', 'prop'].includes(c.tag ?? '') && !near.has(cell(c.x, c.z))).map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, w: c.hx * 2, d: c.hz * 2, lot: false }))];
     this.regions = REGIONS.map((r) => { const own = world.net.edges.filter((e) => e.road.region === r.id).map((e) => e.pts[e.pts.length >> 1]!), n = own.length || 1; return { name: r.name, x: own.reduce((t, p) => t + p[0], 0) / n, z: own.reduce((t, p) => t + p[1], 0) / n }; });
@@ -31,7 +31,8 @@ export class CityMap {
     for (const a of [...[...AREAS].reverse(), ...ISLAND_AREAS]) { g.fillStyle = g.strokeStyle = FILL[a.mat]!; if (a.poly) { poly(a.poly); g.closePath(); g.fill(); } else if (a.circle) { g.beginPath(); g.arc(a.circle[0], a.circle[1], a.circle[2], 0, 7); g.fill(); } else { poly(a.path!); g.lineWidth = a.width!; g.stroke(); } }
     g.restore();
     const seen = this.edges.filter((e) => sees(e.b));
-    for (const extra of [2.6, 0]) for (const { e } of seen) { poly(e.pts); g.strokeStyle = extra ? '#848b8d' : e.road.rank === 0 ? '#39444b' : '#2b3338'; g.lineWidth = Math.max(e.hw * 2 + extra * 2, (extra ? 3.4 : 2.2) / zoom); g.stroke(); }
+    for (const { e } of seen) if (!e.road.lanes) { poly(e.pts); g.strokeStyle = FILL.granite!; g.lineWidth = Math.max(e.road.walk * 2, 2.6 / zoom); g.stroke(); }
+    for (const extra of [2.6, 0]) for (const { e } of seen) { if (!e.road.lanes) continue; poly(e.pts); g.strokeStyle = extra ? '#848b8d' : e.road.rank === 0 ? '#39444b' : '#2b3338'; g.lineWidth = Math.max(e.hw * 2 + extra * 2, (extra ? 3.4 : 2.2) / zoom); g.stroke(); }
     for (const { e } of seen) if (e.road.rank === 0) { poly(e.pts); g.strokeStyle = '#c9a24a'; g.lineWidth = Math.max(0.5, 0.8 / zoom); g.stroke(); }
     if (zoom > 0.75) for (const l of this.blocks) { if (l.x < x0 - 30 || l.x > x1 + 30 || l.z < z0 - 30 || l.z > z1 + 30) continue; g.save(); g.translate(l.x, l.z); g.rotate(-l.yaw); g.fillStyle = l.lot ? '#b9b1a1' : '#c9bfa9'; g.fillRect(-l.w / 2, -l.d / 2, l.w, l.d); if (l.lot) { g.strokeStyle = '#857e70'; g.lineWidth = 0.5; g.strokeRect(-l.w / 2, -l.d / 2, l.w, l.d); } g.restore(); }
     g.textAlign = 'center'; g.textBaseline = 'middle';

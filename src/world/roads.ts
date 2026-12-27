@@ -1,5 +1,5 @@
 /** Road graph + distance fields derived from the plan. Pure data, no three.js. */
-import { CURB, ROADS, catmull, heightAt, type RoadDef, type V2 } from './plan';
+import { AREAS, CURB, ROADS, areaField, catmull, heightAt, type RoadDef, type V2 } from './plan';
 
 export interface Edge {
   id: number; road: RoadDef; a: string; b: string;
@@ -13,6 +13,7 @@ export interface Edge {
 export interface Node { id: string; x: number; z: number; edges: Edge[]; }
 export interface Pose2 { x: number; z: number; tx: number; tz: number; }
 
+/** Half of the carriageway; 0 for a pedestrian street. */
 export const halfWidth = (r: RoadDef): number => (r.lanes * r.laneW + r.median) / 2 + r.park;
 
 /** Position + unit tangent at arc length s. */
@@ -42,7 +43,7 @@ export function cumulative(pts: V2[]): { pts: V2[]; cum: number[]; len: number }
 }
 
 interface Seg { road: number; ax: number; az: number; ex: number; ez: number; il: number; }
-const CELL = 16, REACH = 34, FAR = 40;
+const CELL = 16, REACH = 34, FAR = 40, CAR_FREE = AREAS.filter((a) => a.mat === 'granite');
 
 /** Short street stub beyond the playable area: closed with barriers, no traffic. */
 export const isClosed = (net: RoadNetwork, e: Edge): boolean => e.pts[0]![0] < -400 && (net.nodes.get(e.a)!.edges.length === 1 || net.nodes.get(e.b)!.edges.length === 1);
@@ -145,14 +146,16 @@ export class RoadNetwork {
     return near.sort((a, b) => a - b);
   }
 
-  /** [carriageway field, outer pavement field, asphalt-only carriageway field]; negative inside. Junction corners are rounded by the smooth union. */
-  fields(x: number, z: number): [number, number, number] {
-    const near = this.measure(x, z), d = this.dist, A = this.gA, B = this.gB, G = this.group; let f = FAR, w = FAR, h = FAR;
+  /** [carriageway field, outer pavement field, asphalt-only carriageway field, field of the pedestrian streets]; negative inside. Junction corners are rounded by the smooth union. */
+  fields(x: number, z: number): [number, number, number, number] {
+    const near = this.measure(x, z), d = this.dist, A = this.gA, B = this.gB, G = this.group; let f = FAR, w = FAR, h = FAR, p = FAR;
     for (const i of near) A[G[i]!] = B[G[i]!] = FAR;
-    for (const i of near) { const r = this.roads[i]!, g = G[i]!, a = d[i]! - this.hw[i]!, b = a - r.walk; if (a < A[g]!) A[g] = a; if (b < B[g]!) B[g] = b; if (r.surface !== 'cobble' && a < h) h = a; }
-    for (const i of near) { const g = G[i]!; if (A[g] === FAR && B[g] === FAR) continue; f = smin(f, A[g]!, 7); w = smin(w, B[g]!, 4); A[g] = B[g] = FAR; }
-    return [f, w, h];
+    for (const i of near) { const r = this.roads[i]!, g = G[i]!, a = d[i]! - this.hw[i]!, b = a - r.walk; if (b < B[g]!) B[g] = b; if (!r.lanes) { if (b < p) p = b; continue; } if (a < A[g]!) A[g] = a; if (r.surface !== 'cobble' && a < h) h = a; }
+    for (const i of near) { const g = G[i]!; if (A[g] === FAR && B[g] === FAR) continue; if (A[g] !== FAR) f = smin(f, A[g]!, 7); w = smin(w, B[g]!, 4); A[g] = B[g] = FAR; }
+    return [f, w, h, p];
   }
+  /** Pedestrian streets and the squares behind bollards: no car is driven there by the game. */
+  carFree(x: number, z: number): boolean { const f = this.fields(x, z); return f[0] > 0 && (f[3] < 0 || CAR_FREE.some((a) => areaField(a, x, z) < 0)); }
   /** Distance outside the carriageway of every road except `skip`. */
   private others(skip: RoadDef, x: number, z: number): number {
     const near = this.measure(x, z), d = this.dist;
@@ -175,20 +178,20 @@ export class RoadNetwork {
     for (const e of this.cells.get(Math.floor(x / 64) * 4096 + Math.floor(z / 64)) ?? []) if (e.y) { const n = this.closest([e], x, z); if (n.d < e.hw + e.road.walk + 0.6) return roadY(e, n.s, x, z) + (n.d > e.hw ? CURB : 0); }
     return null;
   }
-  /** Nearest edge and arc length: used for routing and AI. With a height, roads on another level (bridge above, street below) are ignored. */
-  nearest(x: number, z: number, y?: number): { edge: Edge; s: number; d: number } {
+  /** Nearest edge and arc length: used for routing and AI. With a height, roads on another level (bridge above, street below) are ignored; `cars` leaves out pedestrian streets. */
+  nearest(x: number, z: number, y?: number, cars = false): { edge: Edge; s: number; d: number } {
     const cx = Math.floor(x / 64), cz = Math.floor(z / 64), seen = new Set<Edge>(); let best = { edge: this.edges[0]!, s: 0, d: Infinity };
     for (let R = 1; R <= 2; R++) { // two rings of cells, then the whole map
       for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (const e of this.cells.get((cx + i) * 4096 + cz + j) ?? []) seen.add(e);
-      if (seen.size) best = this.closest(seen, x, z, y);
+      if (seen.size) best = this.closest(seen, x, z, y, cars);
       if (best.d < R * 64) return best;
     }
-    const all = this.closest(this.edges, x, z, y); return all.d < Infinity ? all : this.closest(this.edges, x, z);
+    const all = this.closest(this.edges, x, z, y, cars); return all.d < Infinity ? all : this.closest(this.edges, x, z, undefined, cars);
   }
-  private closest(list: Iterable<Edge>, x: number, z: number, y?: number): { edge: Edge; s: number; d: number } {
+  private closest(list: Iterable<Edge>, x: number, z: number, y?: number, cars = false): { edge: Edge; s: number; d: number } {
     let best = { edge: this.edges[0]!, s: 0, d: Infinity };
     for (const e of list) {
-      const q = this.boxes[e.id]!; if (Math.hypot(Math.max(0, q[0] - x, x - q[2]), Math.max(0, q[1] - z, z - q[3])) >= best.d) continue;
+      const q = this.boxes[e.id]!; if ((cars && !e.road.lanes) || Math.hypot(Math.max(0, q[0] - x, x - q[2]), Math.max(0, q[1] - z, z - q[3])) >= best.d) continue;
       for (let i = 0; i + 1 < e.pts.length; i++) {
       const [ax, az] = e.pts[i]!, [bx, bz] = e.pts[i + 1]!;
       const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
@@ -199,16 +202,16 @@ export class RoadNetwork {
     }
     return best;
   }
-  /** Shortest route along the road graph as a polyline. */
-  route(from: V2, to: V2): V2[] {
-    const s = this.nearest(from[0], from[1]), g = this.nearest(to[0], to[1]);
+  /** Shortest route along the road graph as a polyline. By car, pedestrian streets are the last resort: only where the start or the goal lies in one. */
+  route(from: V2, to: V2, foot = false): V2[] {
+    const s = this.nearest(from[0], from[1]), g = this.nearest(to[0], to[1]), cost = (e: Edge): number => (foot || e.road.lanes ? 1 : 25);
     const part = (e: Edge, s0: number, s1: number): V2[] => {
       const n = Math.max(1, Math.ceil(Math.abs(s1 - s0) / 6)); const out: V2[] = [];
       for (let i = 0; i <= n; i++) { const p = along(e, s0 + ((s1 - s0) * i) / n); out.push([p.x, p.z]); }
       return out;
     };
     if (s.edge === g.edge) return [from, ...part(s.edge, s.s, g.s), to];
-    const dist = new Map<string, number>([[s.edge.a, s.s], [s.edge.b, s.edge.len - s.s]]);
+    const dist = new Map<string, number>([[s.edge.a, s.s * cost(s.edge)], [s.edge.b, (s.edge.len - s.s) * cost(s.edge)]]);
     const prev = new Map<string, Edge>(), done = new Set<string>();
     for (;;) {
       let u = '', best = Infinity;
@@ -217,11 +220,11 @@ export class RoadNetwork {
       done.add(u);
       if (done.has(g.edge.a) && done.has(g.edge.b)) break;
       for (const e of this.nodes.get(u)!.edges) {
-        const v = e.a === u ? e.b : e.a, nd = best + e.len;
+        const v = e.a === u ? e.b : e.a, nd = best + e.len * cost(e);
         if (nd < (dist.get(v) ?? Infinity)) { dist.set(v, nd); prev.set(v, e); }
       }
     }
-    let n = dist.get(g.edge.a)! + g.s <= dist.get(g.edge.b)! + g.edge.len - g.s ? g.edge.a : g.edge.b;
+    let n = dist.get(g.edge.a)! + g.s * cost(g.edge) <= dist.get(g.edge.b)! + (g.edge.len - g.s) * cost(g.edge) ? g.edge.a : g.edge.b;
     let tail = part(g.edge, n === g.edge.a ? 0 : g.edge.len, g.s);
     while (prev.has(n)) {
       const e = prev.get(n)!; const p = e.b === n ? e.a : e.b;

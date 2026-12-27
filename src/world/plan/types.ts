@@ -1,12 +1,13 @@
 /** Data contract of the V2 map. No three.js, no imports: every region file and the game may use it. +X east, +Z south, metres. */
 export type V2 = readonly [number, number];
-export type Style = 'old' | 'renovated' | 'modern' | 'commercial' | 'seaside' | 'workshop';
+export type Style = 'old' | 'renovated' | 'modern' | 'commercial' | 'seaside' | 'workshop' | 'pera';
 
 export interface RoadDef {
   id: string; name: string; region: string;
   /** Control points; a third element names a graph node. A road changes its id only at a node with exactly two arms. */
   pts: readonly (readonly [number, number, string?])[];
-  lanes: 2 | 4 | 6; laneW: number; median: number; park: number; walk: number; speed: number;
+  /** 0 = pedestrian street: no carriageway and no kerb, stone from wall to wall, `walk` metres to each side of the middle. */
+  lanes: 0 | 2 | 4 | 6; laneW: number; median: number; park: number; walk: number; speed: number;
   /** Lower value has priority at unsignalled junctions. */
   rank: number;
   /** Surface height per control point: elevated structure, not part of the ground distance field. */
@@ -20,7 +21,7 @@ export interface RoadDef {
 }
 export interface RegionDef { id: string; name: string; box: readonly [number, number, number, number]; character: string; pedDensity: number; trafficDensity: number }
 
-export type AreaMat = 'promenade' | 'grass' | 'asphalt2' | 'concrete' | 'marble' | 'soil' | 'paving' | 'cycle' | 'cobble';
+export type AreaMat = 'promenade' | 'grass' | 'asphalt2' | 'concrete' | 'marble' | 'soil' | 'paving' | 'cycle' | 'cobble' | 'granite';
 export interface Area {
   id: string; mat: AreaMat;
   /** Convex or concave polygon, or a path (polyline + width). Earlier entries win. */
