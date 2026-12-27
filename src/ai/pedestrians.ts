@@ -62,15 +62,15 @@ export class Pedestrians {
     if (d > 66) return 3;
     const y = World.surface(x, z, this.net, focus.y); return this.hidden(x, y + 1.7, z) && this.hidden(x, y + 0.5, z) ? 4 : 0;
   }
-  /** 0…1: in or beside the pedestrian streets and squares in the heart of the city (region density 2 and more) more people are out, as many as the cars leave time for: all with 6 cars within 90 m, none with 12. */
+  /** 0…1: in or beside the pedestrian streets and squares in the heart of the city (region density 2 and more) more people are out, as many as the cars leave time for: all with 6 cars within 90 m, none with 12. They also stay closer to the player, so that the street looks full. */
   private throng = 0;
   private populate(focus: THREE.Vector3, visible: (x: number, z: number) => boolean, cars: number): void {
     this.throng = regionAt(focus.x, focus.z).pedDensity >= 2 && (this.net.fields(focus.x, focus.z)[3] < 4 || this.net.carFree(focus.x, focus.z)) ? clamp((12 - cars) / 6, 0, 1) : 0;
     if (Math.hypot(focus.x - this.last.x, focus.z - this.last.z) > 40) this.burst = 1; this.last.copy(focus); this.eye.set(focus.x, focus.y + 2.2, focus.z);
-    const t = this.throng, max = Math.round(Math.min(this.max * (1 + 0.45 * t), this.peds.length) * crowdShare(G.uNight.value, G.uWet.value, 0.5 + 0.35 * t, 0.5 + 0.2 * t));
+    const t = this.throng, max = Math.round(Math.min(this.max * (1 + t), this.peds.length) * crowdShare(G.uNight.value, G.uWet.value, 0.5 + 0.35 * t, 0.5 + 0.2 * t));
     let live = 0, shown = 0, spare: Ped | null = null, far = 25;
     for (const p of this.peds) if (p.live) {
-      const d = Math.hypot(p.x - focus.x, p.z - focus.z), v = visible(p.x, p.z); if (d > 108 || (!v && d > 40 && live >= max)) { this.hide(p); continue; }
+      const d = Math.hypot(p.x - focus.x, p.z - focus.z), v = visible(p.x, p.z); if (d > 108 - 24 * t || (!v && d > 40 && live >= max)) { this.hide(p); continue; }
       live++; if (v && d < 95) shown++; else if (!v && d > far) { far = d; spare = p; }
     }
     // Whoever is behind the player moves on to where he is looking
@@ -97,7 +97,7 @@ export class Pedestrians {
         if (n) { this.place(p, n, s.x, s.z); p.link = null; p.pause = this.rng.range(30, 90); p.yaw = s.yaw; p.seat = s.seat && p.view.has('sit'); p.idle = p.seat ? 'sit' : 'idle'; p.view.setState(p.idle, { fade: 0.01 }); p.body.setTranslation({ x: p.x, y: p.y, z: p.z }, true); return true; }
       }
     }
-    const list = this.graph.near(focus.x, focus.z, 93); if (!list.length) return false;
+    const list = this.graph.near(focus.x, focus.z, 93 - 17 * this.throng); if (!list.length) return false;
     let best: PedNode | null = null, score = 0;
     for (let k = 0; k < 24 && score < 4; k++) {
       const n = this.rng.pick(list); if (this.throng ? n.busy < 5 && (n.busy < 3 || this.rng.next() > 0.12) : this.rng.next() > n.busy) continue; if (!n.spawn) continue; /* the crowd stays where no cars are, most of it on the avenue itself */

@@ -12,7 +12,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, 
   const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = String(v); else if (k.startsWith('on')) e.addEventListener(k.slice(2), v as EventListener); else if (k in e) (e as unknown as Record<string, unknown>)[k] = v; else e.setAttribute(k, String(v)); } e.append(...kids.filter((x): x is Node | string => x !== null)); return e;
 }
 const btn = (label: string, fn: () => void, cls = '', disabled = false): HTMLButtonElement => h('button', { type: 'button', class: cls, onclick: fn, disabled }, label);
-const KEYS_FOOT: [string, string][] = [['W A S D', 'Yürü'], ['Shift', 'Koş'], ['Alt', 'Yavaş yürü'], ['Boşluk', 'Zıpla'], ['E', 'Konuş, etkileş'], ['F', 'Araca bin'], ['Fare', 'Etrafa bak'], ['Tekerlek', 'Kamera uzaklığı'], ['C', 'Kamera modu'], ['M', 'Harita'], ['F8', 'Fotoğraf modu'], ['F9', 'Şehir turu filmi'], ['F10', 'Arayüzü gizle'], ['Esc', 'Duraklat']];
+const KEYS_FOOT: [string, string][] = [['W A S D', 'Yürü'], ['Shift', 'Koş'], ['Alt', 'Yavaş yürü'], ['Boşluk', 'Zıpla'], ['E', 'Konuş, etkileş'], ['F', 'Araca, vapura, tramvaya bin'], ['Fare', 'Etrafa bak'], ['Tekerlek', 'Kamera uzaklığı'], ['C', 'Kamera modu'], ['M', 'Harita'], ['F8', 'Fotoğraf modu'], ['F9', 'Şehir turu filmi'], ['F10', 'Arayüzü gizle'], ['Esc', 'Duraklat']];
 const KEYS_CAR: [string, string][] = [['W', 'Gaz'], ['S', 'Fren, geri vites'], ['A D', 'Direksiyon'], ['Boşluk', 'El freni'], ['F', 'Araçtan in'], ['L', 'Farlar'], ['H', 'Korna'], ['R', 'Aracı yola al'], ['C', 'Kamera modu'], ['F3', 'Performans bilgisi']];
 if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') KEYS_CAR.push(['F4', 'Çarpışma görünümü']);
 

@@ -76,7 +76,7 @@ export class Game {
     for (const c of [...this.world.lots, ...this.world.colliders.filter((q) => (q.hx > 1.6 || q.hz > 1.6) && (q.tag === 'platform' ? q.y + q.hy - heightAt(q.x, q.z) > 0.45 : q.tag !== 'median' && q.tag !== 'invisible')).map((q) => ({ x: q.x, z: q.z, yaw: q.yaw, w: q.hx * 2, d: q.hz * 2 }))]) { const r = Math.hypot(c.w, c.d) / 2 + 1; for (let i = Math.floor((c.x - r) / 32); i <= Math.floor((c.x + r) / 32); i++) for (let j = Math.floor((c.z - r) / 32); j <= Math.floor((c.z + r) / 32); j++) { const k = i * 4096 + j, a = solid.get(k); if (a) a.push(c); else solid.set(k, [c]); } }
     const walled = (x: number, z: number): boolean => (solid.get(cell(x, z)) ?? []).some((c) => inside(c, x, z, 0.15));
     this.peds = new Pedestrians(physics, new PedGraph(this.world.net, walled), this.world.net, this.signals, this.world.colliders); this.peds.max = this.settings.graphics.peds;
-    await this.peds.load(people, 26, (v) => this.addCharacter(v));
+    await this.peds.load(people, 36, (v) => this.addCharacter(v));
     this.police = new Police(physics, this.lib, this.traffic, this.peds, this.signals, this.garage, this.world.net, this.view.scene); this.police.onMessage = (s) => this.onMessage(s); this.police.onSiren = (g) => Sound.current?.siren(this.state === 'playing' ? g : 0); this.police.onArrest = (f) => void this.arrested(f);
     // The driven car has a real headlight
     this.world.carLights = () => [...this.traffic.cars.map((c) => c.car), ...this.garage.active.filter((v) => v.lights && v !== this.driving).map((v) => ({ pos: v.rPos, quat: v.rQuat, info: v.info }))];
