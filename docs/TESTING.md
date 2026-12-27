@@ -28,7 +28,7 @@ npm run test:smoke
 npm run test:e2e
 ```
 
-They need an installed Google Chrome and a real GPU; the launch flags (`--use-angle=d3d11`) are written for Windows. They build their own copy with the inspection handle (`dist-e2e/`) and play the game: walking, driving, both bridges, streaming between districts, traffic, police, saves, menus, photo mode, city tour and the missions. `E2E_PORT` and `E2E_CHANNEL` override the port and browser. The run takes a long time and should not share the graphics card with other work.
+They need an installed Google Chrome and a real GPU; the launch flags (`--use-angle=d3d11`) are written for Windows. They build their own copy with the inspection handle (`dist-e2e/`) and play the game: walking, driving, both bridges, streaming between districts, traffic, police, saves, menus, photo mode, city tour and the missions. `E2E_PORT` and `E2E_CHANNEL` override the port and browser; with `E2E_REUSE=1` the tests use a server that already runs there. The run takes a long time and should not share the graphics card with other work.
 
 Last local run (2026-12-25): 35 of 36 browser tests passed. The one failure (mission 11: the test driver got stuck in traffic) passed 4 of 4 repeated runs; traffic-dependent tests can be flaky. Unit tests: 109 of 109.
 
