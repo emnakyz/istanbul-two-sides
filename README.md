@@ -160,6 +160,7 @@ src/
   ai/          traffic, pedestrians, police, birds, cargo ships
   gameplay/    missions, mission director, saves, ferries
   ui/          menus, HUD, map (Turkish)
+assets-src/    sources of the packed city textures, not shipped
 public/        models, textures, skies, credits
 tests/         unit (Vitest), e2e and smoke (Playwright)
 scripts/       asset check, release build check, measurements
@@ -169,7 +170,7 @@ docs/          documentation
 ## Testing
 
 ```bash
-npm test                  # 109 unit tests
+npm test                  # 114 unit tests
 npm run assets:validate   # checks shipped models and textures
 npm run check:dist        # after a build: no development tools or unwanted files in dist/
 npm run test:e2e          # browser tests: installed Chrome, real GPU, Windows
@@ -177,7 +178,7 @@ npx playwright install chromium   # once, before the first smoke test: downloads
 npm run test:smoke        # after a build: starts the release build with software WebGL
 ```
 
-Last local run (2026-12-25): 35 of 36 browser tests passed. The one failure (mission 11: the test driver got stuck in traffic) passed 4 of 4 repeated runs; traffic-dependent tests can be flaky. Unit tests: 109 of 109.
+Last local run (2026-12-27): 36 of 36 browser tests and 114 of 114 unit tests passed.
 
 More: [docs/TESTING.md](docs/TESTING.md).
 
@@ -193,7 +194,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Feedback is welcome in [Issues](https://
 - Tested with desktop Chrome. Other browsers are not verified.
 - The city is compressed and fictionalised.
 - Buildings cannot be entered; shop interiors are an effect behind the windows.
-- A foot can visibly slide when the character stops from a run.
+- Cats do not move yet, and shop interiors look drawn rather than real.
 
 ## Asset credits
 
