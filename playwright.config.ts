@@ -5,5 +5,5 @@ const port = Number(process.env.E2E_PORT ?? 4174), url = `http://127.0.0.1:${por
 export default defineConfig({
   testDir: 'tests/e2e', outputDir: 'test-results', timeout: 170_000, workers: 2, fullyParallel: true, retries: 0, reporter: [['list'], ['json', { outputFile: 'test-results/e2e.json' }]],
   use: { baseURL: url, channel: process.env.E2E_CHANNEL ?? 'chrome', viewport: { width: 1280, height: 720 }, launchOptions: { args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] } },
-  webServer: { command: `npx vite build --mode e2e --outDir dist-e2e && npx vite preview --port ${port} --outDir dist-e2e`, url, reuseExistingServer: false, timeout: 180_000 },
+  webServer: { command: `npx vite build --mode e2e --outDir dist-e2e && npx vite preview --port ${port} --outDir dist-e2e`, url, reuseExistingServer: !!process.env.E2E_REUSE, timeout: 180_000 },
 });
