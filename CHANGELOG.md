@@ -13,6 +13,8 @@ A second bridge over the Bosphorus.
 
 ### Fixed
 
+- Traffic gives way to the player where he has the right of way. Before, cars turned or pulled out in front of him.
+- At the motorway forks of Levent and Maslak the raised strip ran on through the junction and cars hit it.
 - Behind Kadıköy and Maltepe the distance showed sea where there is land.
 
 ## [2.2.1-beta.1] - 2026-12-28

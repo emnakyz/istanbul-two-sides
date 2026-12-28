@@ -40,6 +40,22 @@ test('traffic stops at red lights and stays in its lane', async ({ game: page })
   expect(r.red).toBe(0); expect(r.green).toBeGreaterThan(3); expect(r.off).toBe(0); expect(r.waited).toBeGreaterThan(0);
 });
 
+test('cars that turn across the road wait for the player who has the right of way', async ({ game: page }) => {
+  test.setTimeout(150_000); await roam(page);
+  // The fork before Levent, straight on from the bridge: against one car that turns left in front of him and one that joins the road towards the bridge
+  const r = await page.evaluate(async () => {
+    const g = window.dbg.game, T = g.traffic, P = window.pilot, out: any[] = []; T.max = 0; await g.placePlayer(-2701, -1880, 0);
+    for (const [from, to] of [['tem-guney', 'levent-cikisi'], ['levent-cikisi', 'kopru-levent']]) for (const back of [10, 18, 26]) {
+      for (const c of [...T.cars]) T.remove(c); if (g.ride.phase === 'driving') g.ride.eject();
+      const [x, z] = P.kerb(-2690, -1850); g.clearSpot(x, z, 6); const v = g.garage.spawn('hatchback', g.lib.color('hatchback', 0.7), x, z, -2.55); g.ride.instant(v); P.blind(() => g.simulate(0.5, ['Space']));
+      const lane = T.graph.lanes.find((l: any) => l.to === 'K0' && l.edge.road.id === from && l.out.some((k: any) => k.b.edge.road.id === to)); let c: any = null, why = false, near = 99; const old = g.onFixed;
+      // The other car sets out when the player is 30 m before the fork
+      g.onFixed = () => { old(); if (!c && Math.hypot(v.pos.x + 2718, v.pos.z + 1936) < 30) { c = T.add('sedan', lane, lane.len - back, 8); c.next = lane.out.find((k: any) => k.b.edge.road.id === to); } if (c) { why ||= c.why === 'junction:yield:player'; near = Math.min(near, Math.hypot(c.car.pos.x - v.pos.x, c.car.pos.z - v.pos.z)); } };
+      const t = await P.tour(-2790, -2115, { stop: false, r: 26, speed: 13, max: 60 }); g.onFixed = old; out.push({ from, back, why, near: +near.toFixed(1), left: t.left, damage: t.damage });
+    }
+    return out; });
+  for (const q of r) { const s = JSON.stringify(r); expect(q.damage, s).toBe(0); expect(q.left, s).toBeLessThan(30); expect(q.near, s).toBeLessThan(30); } for (const from of ['tem-guney', 'levent-cikisi']) expect(r.some((q) => q.from === from && q.why), JSON.stringify(r)).toBe(true);
+});
 test('a failed mission can be retried; the minimap follows the player', async ({ game: page }) => {
   await roam(page); await page.evaluate(async () => { const d = window.dbg.director; d.run.completed = ['m1']; await d.begin('m2'); d.run.abandon(); d.run.start('m2', 1); d.run.fail('Süre doldu'); });
   await expect(page.getByRole('heading', { name: 'Görev başarısız' })).toBeVisible(); await page.getByRole('button', { name: 'Yeniden dene' }).click(); await page.waitForTimeout(1500);

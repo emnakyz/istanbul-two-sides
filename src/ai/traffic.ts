@@ -14,6 +14,8 @@ import { groundPose } from '../vehicles/garage';
 import type { Connector, Lane, LaneGraph, Path, Signals } from './lanes';
 
 export interface Obstacle { x: number; z: number; r: number; vx: number; vz: number; ped?: boolean; /** Height, to tell the road on a viaduct from the one below; without it the obstacle counts everywhere. */ y?: number }
+/** What the right of way needs to know about a car. */
+type Rival = Pick<TrafficCar, 'path' | 's' | 'v' | 'yaw' | 'next' | 'uid'>;
 export interface TrafficCar { uid: number; car: FleetCar; path: Lane | Connector; s: number; v: number; next: Connector | null; body: RAPIER.RigidBody; yaw: number; ox: number; oz: number; oy: number; wait: number; desire: number; acc: number; honk: number; reserved: Connector | null; odo: number; move: { a: number; from: number; len: number; hold: number } | null; other: Lane | null; think: number; back: number; seen: number; /** Last thing that held the car up, for diagnosis. */ why: string }
 const Q = new THREE.Quaternion(), TILT = new THREE.Euler(0, 0, 0, 'YXZ'); let uid = 1;
 /** Height on a bridge at arc length s; undefined on the ground. */
@@ -113,9 +115,10 @@ export class Traffic {
       this.add(id, l, Math.min(best.s, l.len - 14), l.speed * (l.y ? 0.95 : 0.6)); // traffic on the bridge is already at speed
     }
   }
-  private burst = 0; private refused = '';
+  private burst = 0; private refused = ''; private me: Vehicle | null = null; private rival: Rival | null | undefined;
 
   step(focus: THREE.Vector3, obstacles: readonly Obstacle[], visible: (x: number, z: number) => boolean, hot: Vehicle | null): void {
+    this.me = hot; this.rival = undefined;
     this.signals.update(STEP); this.spawnT -= STEP; this.burst -= STEP * 6; if (this.spawnT <= 0) { this.spawnT = 0.15; this.populate(focus, visible, 0.15); }
     const on = new Map<Lane | Connector, TrafficCar[]>(), put = (p: Lane | Connector, c: TrafficCar): void => { const a = on.get(p); if (a) a.push(c); else on.set(p, [c]); };
     for (const c of this.cars) { put(c.path, c); if (c.other) put(c.other, c); }
@@ -231,12 +234,21 @@ export class Traffic {
     for (const h of this.held.get(k.node)?.values() ?? []) if (k.conflicts.has(h.id)) { this.refused = 'held'; return false; }
     // Yield: side roads to the main road, left turns to oncoming traffic, equal roads to the car from the right
     const hx = Math.sin(c.yaw), hz = Math.cos(c.yaw);
-    for (const o of this.cars) {
-      if (o === c || o.path.kind !== 'lane' || !o.next || o.path.to !== k.node || !k.conflicts.has(o.next.id) || o.v < 1.5) continue; const eta = (o.path.len - o.s) / Math.max(1, o.v), rank = o.path.edge.road.rank - k.a.edge.road.rank;
+    const first = (o: Rival): boolean => {
+      if (o.path.kind !== 'lane' || !o.next || o.path.to !== k.node || !k.conflicts.has(o.next.id) || o.v < 1.5) return false; const eta = (o.path.len - o.s) / Math.max(1, o.v), rank = o.path.edge.road.rank - k.a.edge.road.rank;
       const prio = lit ? k.turn === 'L' && o.next.turn !== 'L' && this.signals.state(k.node, o.path.edge.id).light !== 'red' : rank < 0 || (rank === 0 && ((k.turn === 'L' && o.next.turn === 'S') || Math.sin(o.yaw) * -hz + Math.cos(o.yaw) * hx < -0.5));
-      if (prio && eta < 3.2 && c.wait < 9) { this.refused = 'yield:' + o.uid; return false; }
-    }
+      return prio && eta < 3.2 && c.wait < 9;
+    };
+    for (const o of this.cars) if (o !== c && first(o)) { this.refused = 'yield:' + o.uid; return false; }
+    if (this.rival === undefined) this.rival = this.player(); const me = this.rival, p = me?.path;
+    // Nobody knows which way he will take: all of them count, a turn to the left only where there is nothing else
+    if (me && p && (p.kind === 'conn' ? p.node === k.node && k.conflicts.has(p.id) : p.out.some((next) => (next.turn === 'S' || next.turn === 'R' || p.out.every((q) => q.turn === 'L' || q.turn === 'U')) && first({ ...me, next })))) { this.refused = 'yield:player'; return false; }
     this.hold(c, k); return true;
+  }
+  /** The player at the wheel as one more car on its way to a junction. */
+  private player(): Rival | null {
+    const v = this.me; if (!v || v.speed < 1.5) return null; const at = this.graph.nearest(v.pos.x, v.pos.z, v.yaw, v.pos.y); if (!at || at.d > 4) return null;
+    return { path: at.path, s: at.s, v: v.speed, yaw: v.yaw, next: null, uid: 0 };
   }
 
   /** A fast simulated car about to touch traffic turns that car into a simulated one, so both react physically. */
