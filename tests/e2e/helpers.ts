@@ -16,7 +16,7 @@ export async function mission(page: Page, id: string, done: string[], at?: [numb
 export const state = (page: Page): Promise<any> => page.evaluate(() => window.pilot.state());
 
 export type Leg = readonly [name: string, x: number, z: number];
-export interface Ride { left: number; jam?: number[]; err?: string; waits: number; kmh: number; jump: number; air: number; under: number; health: number; rec: number }
+export interface Ride { left: number; jam?: (number | string)[]; err?: string; waits: number; kmh: number; jump: number; air: number; under: number; health: number; rec: number }
 /** Drives a list of legs with one car; `jump` is the largest change of height in one step of 1/60 s, `air` counts steps without a wheel on the ground, `under` steps below a road deck the car should be on (its ends lie on the road before it). */
 export const drive = (page: Page, from: readonly [number, number, number], legs: readonly Leg[], o: { speed: number; fast?: boolean; quiet?: boolean }): Promise<Record<string, Ride>> => page.evaluate(async ({ from, legs, o }) => {
   const g = window.dbg.game, P = window.pilot, net = g.world.net, out: Record<string, Ride> = {}; if (o.quiet) g.traffic.max = 0;

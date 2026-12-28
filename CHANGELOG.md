@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.4.0-beta.1] - 2026-12-28
+## [2.4.0-beta.1] - 2026-12-29
 
 A road tunnel under the Bosphorus.
 
