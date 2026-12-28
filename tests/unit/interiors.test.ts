@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { INTERIORS, ROOM } from '../../src/world/interiors';
 import { PERA, SHOPS, interiorUV } from '../../src/world/signs';
@@ -9,6 +9,9 @@ describe('shop interiors', () => {
   it('have one picture each, small enough to follow after the start', () => {
     for (const k of INTERIORS) expect(existsSync(`${DIR}${k}.webp`), k).toBe(true);
     const files = readdirSync(DIR); expect(files).toHaveLength(INTERIORS.length); expect(files.reduce((s, f) => s + statSync(DIR + f).size, 0)).toBeLessThan(2.5e6);
+  });
+  it('are uploaded through three.js: settings of the graphics card changed behind its back turned flags and signs upside down', () => {
+    const raw = (readdirSync('src', { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && /(?<!state)\.pixelStorei\(/.test(readFileSync(`src/${f}`, 'utf8'))); expect(raw).toEqual([]);
   });
   it('match the sign above the window', () => {
     expect([['SAHİL BALIKÇISI', 'fish'], ['BEREKET DÖNER', 'doner'], ['BEYOĞLU LOKUMCUSU', 'sweets'], ['Tünel Müzikevi', 'music'], ['ANADOLU HALI', 'carpet'], ['TELEFONCU CAN', 'phone']].filter(([n, k]) => kind(n!) !== k)).toEqual([]);

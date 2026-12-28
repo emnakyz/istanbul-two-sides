@@ -176,7 +176,7 @@ docs/          documentation
 ## Testing
 
 ```bash
-npm test                  # 158 unit tests
+npm test                  # 159 unit tests
 npm run assets:validate   # checks shipped models and textures
 npm run check:dist        # after a build: no development tools or unwanted files in dist/
 npm run test:e2e          # browser tests: installed Chrome, real GPU, Windows
