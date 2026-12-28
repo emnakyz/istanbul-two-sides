@@ -19,7 +19,7 @@ const plot = (l: { x: number; z: number; yaw: number; foot: readonly [number, nu
 describe('the older districts', () => {
   it('keep their ground, edge numbers and house plots', () => {
     for (const [x, z, h] of OLD) expect(heightAt(x, z), `${x},${z}`).toBeCloseTo(h, 3);
-    expect(new Set(ROADS.map((r) => r.id)).size).toBe(ROADS.length); expect(own[0]!.id).toBe(317); expect(net.edges.slice(317)).toEqual(own);
+    expect(new Set(ROADS.map((r) => r.id)).size).toBe(ROADS.length); expect(own[0]!.id).toBe(317); expect(net.edges.slice(317, 317 + own.length)).toEqual(own); /* the northern bridge follows */
     expect(gen.lots.findIndex((l) => /^(sisli|levent|maslak)$/.test(l.region))).toBe(2070); expect(gen.lots[1879]!.region).toMatch(/istiklal|taksim/);
   });
   it('lie, with the new one, inside the limits a save may name', () => { for (const e of own) for (const [x, z] of e.pts) { expect(z).toBeGreaterThan(TERRAIN.z0 + 100); expect(x).toBeGreaterThan(TERRAIN.x0 + 100); } });

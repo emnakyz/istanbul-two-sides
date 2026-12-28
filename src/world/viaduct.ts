@@ -1,5 +1,5 @@
-/** Elevated roads on concrete piers: every road with a deck that is not one of the two bridges. */
-import { BRIDGE, CHUNK, CURB, heightAt } from './plan';
+/** Elevated roads on concrete piers: every road with a deck that is not one of the three bridges. */
+import { BRIDGE, BRIDGE2, CHUNK, CURB, heightAt } from './plan';
 import { along, offsetPose, roadY, type Edge, type RoadNetwork } from './roads';
 import type { ChunkedBuilder, P3, RGB, Soup } from './meshBuilder';
 import { bar, face, type BridgeOut } from './bridge';
@@ -13,7 +13,7 @@ const GANTRIES: Readonly<Record<string, readonly [forward: readonly string[], ba
 
 export function buildViaducts(net: RoadNetwork, b: ChunkedBuilder, near: ChunkedBuilder): BridgeOut {
   const out: BridgeOut = { colliders: [], props: [], lamps: [], deck: new Map() };
-  for (const e of net.edges) if (e.y && e.road.id !== BRIDGE.road && e.road.id !== 'galata-kopru') viaduct(net, e, b, near, out);
+  for (const e of net.edges) if (e.y && e.road.id !== BRIDGE.road && e.road.id !== BRIDGE2.road && e.road.id !== 'galata-kopru') viaduct(net, e, b, near, out);
   return out;
 }
 

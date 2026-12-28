@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.3.0-beta.1] - 2026-12-28
+
+A second bridge over the Bosphorus.
+
+### Added
+
+- **Kuzey Köprüsü**, a suspension bridge of its own design between Maslak and Kavacık: 985 m long, white towers with a pointed arch, upright twin hangers, warm white light, two lanes and an emergency lane in each direction. Traffic and patrol cars use it, cargo ships pass below.
+- **Motorways on both shores** that join it with the first bridge to a ring.
+- **The Asian shore north of Beylerbeyi**: a shore road past painted waterside houses to the quay of Göksu with a small harbour and a fortress ruin, and up to Kavacık.
+- Mission 15 "İkinci Köprü".
+- **Street cats** in five coats. They sit, wash, stroll along walls, come to a player who stands still and rub along his legs, and run from cars.
+- Pedestrians stop to look into shop windows, and some walk in groups of three.
+
+### Changed
+
+- The older districts run 4 to 6 % faster than in 2.2.0.
+
+### Fixed
+
+- Traffic gives way to the player where he has the right of way. Before, cars turned or pulled out in front of him.
+- At the motorway forks of Levent and Maslak the raised strip ran on through the junction and cars hit it.
+- Behind Kadıköy and Maltepe the distance showed sea where there is land.
+
 ## [2.2.1-beta.1] - 2026-12-28
 
 ### Fixed

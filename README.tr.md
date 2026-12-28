@@ -30,6 +30,8 @@ Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım h�
 
 | | |
 |---|---|
+| ![Gün batımında ikinci köprü](docs/images/21-second-bridge.jpg) Gün batımında ikinci köprü | ![Göksu Rıhtımı](docs/images/22-goksu-quay.jpg) Göksu Rıhtımı |
+| ![Anadolu’ya geçiş](docs/images/23-second-bridge-day.jpg) Anadolu’ya geçiş | ![Ortaköy’de bir sokak kedisi](docs/images/25-street-cat.jpg) Ortaköy’de bir sokak kedisi |
 | ![Levent](docs/images/17-levent.jpg) Levent | ![Viyadükten Maslak](docs/images/18-viaduct.jpg) Viyadükten Maslak |
 | ![Yağmurda Maslak](docs/images/19-maslak-rain.jpg) Yağmurda Maslak | ![Köprüden kuleler](docs/images/20-skyline.jpg) Köprüden kuleler |
 | ![Taksim Meydanı](docs/images/13-taksim-square.jpg) Taksim Meydanı | ![İstiklal Caddesi](docs/images/14-istiklal-avenue.jpg) İstiklal Caddesi |
@@ -43,13 +45,13 @@ Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım h�
 
 ## Oynanış özellikleri
 
-- Kayıp arkadaş Selim'in izini sürdüğünüz ve sonrasını yaşadığınız on dört hikâye görevi.
+- Kayıp arkadaş Selim'in izini sürdüğünüz ve sonrasını yaşadığınız on beş hikâye görevi.
 - Yaya: yürüme, koşma, zıplama, konuşma, eşya alma.
 - Binilebilen, sürülebilen, hasar alan ve yola geri alınabilen araçlar.
-- Suyun üzerinde iki karayolu köprüsü ve iki vapur hattı.
+- İkisi Boğaz’da olmak üzere üç karayolu köprüsü ve iki vapur hattı.
 - Kendi tasarımımız on altı kuleli bir iş merkezi ve üzerinde araç sürülebilen bir viyadük.
 - İstiklal Caddesi'nin nostaljik kırmızı tramvayı: açık kapıdan binin, içinde dolaşın, bir sonraki durakta inin.
-- Trafik ışıklı araç trafiği, yayalar, tramvaylar, gemiler, martılar, güvercinler ve kediler.
+- Trafik ışıklı araç trafiği, vitrinlere bakan yayalar, tramvaylar, gemiler, martılar, güvercinler ve kıpırdamadan durunca yanınıza gelen sokak kedileri.
 - Polis ekipleriyle aranma seviyesi.
 - Gece ve gündüz; açık, bulutlu ve yağmurlu hava.
 - Yol işareti konabilen harita, küçük harita, fotoğraf modu ve sinematik şehir turu.
@@ -63,7 +65,7 @@ Ayrıntılar (İngilizce): [docs/GAMEPLAY.md](docs/GAMEPLAY.md).
 
 | Bölge | Semtler |
 |---|---|
-| Anadolu Yakası | Pendik (başlangıç), Kartal, Maltepe, Bostancı, Kadıköy ve Moda, Üsküdar, Beylerbeyi |
+| Anadolu Yakası | Pendik (başlangıç), Kartal, Maltepe, Bostancı, Kadıköy ve Moda, Üsküdar, Beylerbeyi, Kandilli ve Anadoluhisarı, Kavacık |
 | Avrupa Yakası | Ortaköy, Beşiktaş, Dolmabahçe ve Kabataş, Karaköy, Galata, İstiklal Caddesi (yalnız yaya), Taksim, Şişli, Levent, Maslak |
 | Tarihî Yarımada | Eminönü, Sirkeci, Gülhane, Sultanahmet, Sarayburnu |
 
@@ -176,7 +178,7 @@ docs/          belgeler
 ## Testler
 
 ```bash
-npm test                  # 159 birim testi
+npm test                  # 191 birim testi
 npm run assets:validate   # yayımlanan model ve dokuları denetler
 npm run check:dist        # derlemeden sonra: dist/ içinde geliştirme aracı ya da istenmeyen dosya yok
 npm run test:e2e          # tarayıcı testleri: kurulu Chrome, gerçek GPU, Windows
@@ -184,7 +186,7 @@ npx playwright install chromium   # ilk smoke testinden önce bir kez: test tara
 npm run test:smoke        # derlemeden sonra: yayın derlemesini yazılım WebGL ile açar
 ```
 
-Son yerel koşu (27.12.2026): 48 tarayıcı testinin 48’i ve 158 birim testinin 158’i geçti.
+Son yerel koşu (28.12.2026): 56 tarayıcı testinin 56’sı ve 191 birim testinin 191’i geçti.
 
 Ayrıntılar: [docs/TESTING.md](docs/TESTING.md).
 

@@ -6,9 +6,11 @@ import { ChunkedBuilder, Frame, type RGB } from './meshBuilder';
 import { stamp } from './landmarks';
 
 /** Coastlines carried on to the horizon. */
-const inland = (p: readonly V2[]): V2[] => p.filter(([, z]) => z > -2250);
+const inland = (p: readonly V2[]): V2[] => p.filter(([, z]) => z > -2890);
+/** The outline of Anatolia from the north-west corner on: down the Bosphorus, then east along the Marmara to Pendik. */
+const ASIA = ((): V2[] => { const p = inland(ANATOLIA), east = p.findIndex(([x]) => x > 415); return [...p.slice(east + 1), ...p.slice(0, east)].filter(([x]) => x < 415); })();
 const SHORES: readonly (readonly V2[])[] = [
-  [[3400, -4600], [-1250, -4600], [-1420, -3600], [-1500, -2900], ...[...inland(ANATOLIA)].reverse().filter(([x]) => x < 415), [420, 168], [760, 196], [1200, 330], [1900, 470], [2700, 640], [3400, 700]],
+  [[3400, -4600], [-1250, -4600], [-1420, -3600], [-1500, -2900], ...ASIA, [420, 168], [760, 196], [1200, 330], [1900, 470], [2700, 640], [3400, 700]],
   [[-6400, -4600], [-1700, -4600], [-1860, -3700], [-1980, -2900], ...inland(EUROPE).filter(([x]) => x > -3490), [-3500, -540], [-4300, -760], [-5200, -1300], [-6400, -1500]],
   // Historic peninsula south of the Golden Horn
   [[-6400, -1150], [-5200, -980], [-4350, -470], [-3700, -350], ...PENINSULA, [-3700, 380], [-4500, 640], [-6400, 1100]],
@@ -70,8 +72,8 @@ export function buildBackdrop(b: ChunkedBuilder): void {
   // Old quarters right behind Beyoğlu: small houses, close together. Last, so that the dice of everything above stay as they were
   for (let i = 0; i < 850; i++) { const x = r.range(-3640, -3080), z = r.range(-2100, -880); if ([[-13, -13], [13, -13], [13, 13], [-13, 13]].some(([a, c]) => inChunk(x + a!, z + c!)) || shoreAt(x, z) > -30) continue; block(x, z, r.range(10, 18), r.range(9, 13), r.range(9, 22), rows(x, z)); }
 }
-function mound(b: ChunkedBuilder, x: number, y: number, z: number, r0: number, h: number, r: Rng): void {
-  const o = b.soup(x, z, 'farLand'), n = 7, k = r.range(0.6, 1), c: RGB = [0.075 * k, 0.115 * k, 0.05 * k], ph = r.range(0, 6);
+export function mound(b: ChunkedBuilder, x: number, y: number, z: number, r0: number, h: number, r: Rng, n = 7): void {
+  const o = b.soup(x, z, 'farLand'), k = r.range(0.6, 1), c: RGB = [0.075 * k, 0.115 * k, 0.05 * k], ph = r.range(0, 6);
   for (let i = 0; i < n; i++) for (const [t0, t1, y0, y1] of [[1, 0.8, 0, 0.62], [0.8, 0, 0.62, 1]] as const) { const p = (q: number, t: number, yy: number): readonly [number, number, number] => { const a = (q / n) * 6.2832 + ph, k2 = 1 + 0.2 * Math.sin(a * 3 + ph); return [x + Math.cos(a) * r0 * t * k2, y + h * yy, z + Math.sin(a) * r0 * t * k2]; }; const V = [p(i, t0, y0), p(i, t1, y1), p(i + 1, t1, y1), p(i + 1, t0, y0)]; for (const j of [0, 1, 2, 0, 2, 3]) { const v = V[j]!; o.vert(v[0], v[1], v[2], (v[0] - x) / r0 * 0.8, 0.5, (v[2] - z) / r0 * 0.8, v[0], v[2], ...c); } }
 }
 const lathe = (p: [number, number][], n: number): THREE.BufferGeometry => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n);

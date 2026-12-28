@@ -152,11 +152,11 @@ export function roadSignAtlas(): THREE.CanvasTexture {
 /** Every lit sign, shop window and flat window of the city on one 4096² canvas; regions as in layers.ts. */
 /** Boards of the new districts: place names on buildings and direction signs. The order is the position in the atlas. */
 export const NAMES = ['KARTAL İSKELESİ', 'BOSTANCI İSKELESİ', 'KADIKÖY İSKELESİ', 'ÜSKÜDAR İSKELESİ', 'BEYLERBEYİ İSKELESİ', 'BEŞİKTAŞ İSKELESİ', 'KABATAŞ İSKELESİ', 'KARAKÖY İSKELESİ', 'HAYDARPAŞA', 'KARTAL ÇARŞI', 'KARAKÖY LİMANI', 'KABATAŞ FÜNİKÜLER', 'BOĞAZ STADYUMU', 'MEYDAN CAMİİ', 'ORTAKÖY CAMİİ', 'PENDİK ANADOLU LİSESİ', 'KIZ KULESİ', 'GALATA KULESİ', 'MODA ÇAY BAHÇESİ', 'KUMPİR', 'WAFFLE', 'KARTAL KULELERİ', 'EMİNÖNÜ İSKELESİ', 'MISIR ÇARŞISI', 'SİRKECİ GARI', 'TOPKAPI SARAYI', 'GÜLHANE PARKI', 'BALIK EKMEK', 'GALATA BALIKÇISI', 'HALİÇ LOKANTASI', 'MARTI KAHVE', 'TAKSİM CAMİİ', 'ATATÜRK KÜLTÜR MERKEZİ', 'GEZİ PARKI', 'TAKSİM METRO', 'TAKSİM FÜNİKÜLER', 'TÜNEL', 'GALATASARAY LİSESİ', 'ÇİÇEK PASAJI', 'OTEL',
-  'LEVENT METRO', 'MASLAK METRO', 'ERGUVAN AVM', 'OTOPARK', 'LODOS KULESİ', 'KARAYEL PLAZA', 'POYRAZ KULESİ', 'KEŞİŞLEME PLAZA', 'YILDIZ KULESİ', 'SAMYELİ PLAZA', 'İMBAT KULELERİ', 'GÜNBATISI KULESİ', 'BORA KULESİ'] as const;
-const TARGETS = [...new Set(Object.values(DESTINATIONS).flatMap((n) => Object.values(n).flat()))], BOARDS: readonly string[] = [...NAMES, '15 TEMMUZ ŞEHİTLER KÖPRÜSÜ', 'AVRUPA', 'ASYA', '↑', '←', '→', ...TARGETS], BC = 13, BR = 12;
+  'LEVENT METRO', 'MASLAK METRO', 'ERGUVAN AVM', 'OTOPARK', 'LODOS KULESİ', 'KARAYEL PLAZA', 'POYRAZ KULESİ', 'KEŞİŞLEME PLAZA', 'YILDIZ KULESİ', 'SAMYELİ PLAZA', 'İMBAT KULELERİ', 'GÜNBATISI KULESİ', 'BORA KULESİ', 'KUZEY KÖPRÜSÜ'] as const;
+const TARGETS = [...new Set(Object.values(DESTINATIONS).flatMap((n) => Object.values(n).flat()))], BOARDS: readonly string[] = [...NAMES, '15 TEMMUZ ŞEHİTLER KÖPRÜSÜ', 'AVRUPA', 'ASYA', '↑', '←', '→', ...TARGETS], BC = 14, BR = 12;
 export const boardUV = (n: string): UV => { const i = BOARDS.indexOf(n); if (i < 0) throw new Error(`no board "${n}"`); return cell(i, BC, BR, 0.006); };
-/** Enamel plates below the boards, 19 × 7 small cells: street names, then house numbers, four to a cell. */
-const STREETS = [...new Set(ROADS.map((r) => r.name))], SC = 19, SR = 7, S0 = 0.75; export const HOUSES = 48;
+/** Enamel plates below the boards, 20 × 7 small cells: street names, then house numbers, four to a cell. */
+const STREETS = [...new Set(ROADS.map((r) => r.name))], SC = 20, SR = 7, S0 = 0.75; export const HOUSES = 48;
 const small = (i: number, part: number, parts: number): UV => { const c = i % SC, r = Math.floor(i / SC), h = (1 - S0) / SR, v1 = 1 - S0 - r * h; return [(c + part / parts + 0.004) / SC, v1 - h * 0.97, (c + (part + 1) / parts - 0.004) / SC, v1 - h * 0.03]; };
 const STREET_OF = new Map(ROADS.map((r) => [r.id, STREETS.indexOf(r.name)]));
 export const streetUV = (road: string): UV => small(STREET_OF.get(road) ?? 0, 0, 1);

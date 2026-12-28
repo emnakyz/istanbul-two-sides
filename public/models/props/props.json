@@ -134,24 +134,6 @@
   "tris": 4026,
   "collider": "box"
  },
- "cat": {
-  "size": [
-   0.19,
-   0.34,
-   0.22
-  ],
-  "tris": 1120,
-  "collider": "none"
- },
- "cat_2": {
-  "size": [
-   0.19,
-   0.34,
-   0.22
-  ],
-  "tris": 1120,
-  "collider": "none"
- },
  "chestnut_cart": {
   "size": [
    1.96,

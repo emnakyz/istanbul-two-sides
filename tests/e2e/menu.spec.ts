@@ -9,7 +9,7 @@ test('menu, new game, pause, map and controls work with real clicks and keys', a
   await expect(page.locator('.goal b')).toHaveText('Sahilde Kemal’in yanına git'); await expect(page.locator('.money')).toContainText('250 ₺');
   await page.keyboard.press('m'); await expect(page.getByRole('heading', { name: 'Harita' })).toBeVisible(); await page.mouse.click(900, 200); expect(await page.evaluate(() => window.dbg.director.waypoint)).not.toBeNull(); await page.keyboard.press('m');
   await page.keyboard.press('Escape'); await expect(page.getByRole('heading', { name: 'Duraklatıldı' })).toBeVisible(); const t = await page.evaluate(() => window.dbg.game.hour); await page.waitForTimeout(500); expect(await page.evaluate(() => window.dbg.game.hour)).toBe(t);
-  await page.getByRole('button', { name: 'Görevler' }).click(); await expect(page.getByText('Sürüyor')).toBeVisible(); await expect(page.getByText('Kilitli')).toHaveCount(13); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Görevler' }).click(); await expect(page.getByText('Sürüyor')).toBeVisible(); await expect(page.getByText('Kilitli')).toHaveCount(14); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Duraklatıldı' })).toHaveCount(0); expect(await page.evaluate(() => window.dbg.game.state)).toBe('playing');
   await page.keyboard.press('F3'); await expect(page.locator('.stats')).toContainText('Çizim çağrısı'); await page.keyboard.press('F4'); expect(await page.evaluate(() => window.dbg.game.physics.debugOn)).toBe(true);
 });

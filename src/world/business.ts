@@ -59,7 +59,7 @@ export function buildBusiness(net: RoadNetwork, lots: readonly Lot[], b: Chunked
   }
 
   // ---- Garden quarter: low walls with hedges between pavement and houses, open in front of the doors
-  for (const e of net.edges) if (e.road.garden) for (const sd of [1, -1]) for (let s = e.trimA + 3; s + 3 < e.len - e.trimB - 1; s += 3) {
+  for (const e of net.edges) if ((e.road.garden ?? 0) > 2) for (const sd of [1, -1]) for (let s = e.trimA + 3; s + 3 < e.len - e.trimB - 1; s += 3) {
     const p = along(e, s + 1.5), c = offsetPose(p, sd * (e.hw + e.road.walk + 0.25)); if (net.fields(c[0], c[1])[1] < 0.1 || !lots.some((l) => rectDist(l, c[0], c[1]) < 6)) continue; const door = lots.some((l) => { const d = [l.x + Math.sin(l.yaw) * (l.d / 2 + 4), l.z + Math.cos(l.yaw) * (l.d / 2 + 4)] as const; return Math.hypot(d[0] - c[0], d[1] - c[1]) < 2; });
     const f = frame(c[0], c[1], Math.atan2(p.tx, p.tz)); if (door) { f.box(S(f, 'paving'), -1.5, 0, -1.6, 0, 0.01, 1.6, [1, 1, 1], 't'); continue; } f.box(S(f, 'stone'), -0.12, -0.4, -1.52, 0.12, 0.42, 1.52, [0.86, 0.84, 0.8], 'fblrt'); const h = 0.95 + 0.12 * Math.sin(s * 1.7); f.box(S(f, 'hedge'), sd > 0 ? -0.75 : 0.14, 0.1, -1.55, sd > 0 ? -0.14 : 0.75, h, 1.55, [0.7, 0.85, 0.55], 'fblrt'); solid(f, 0, 0, -0.3, 0.9, 0.16, 1.5, 'hedge');
   }

@@ -1,4 +1,4 @@
-/** Missions 04–14: the search for Selim leaves Pendik and crosses the Bosphorus; afterwards his pictures become a book. */
+/** Missions 04–15: the search for Selim leaves Pendik and crosses the Bosphorus; afterwards his pictures become a book. */
 import { gate } from '../world/ferryLines';
 import type { Mission, Spot } from './missions';
 
@@ -162,6 +162,21 @@ export const MISSIONS_V2: readonly Mission[] = [
       { kind: 'reach', at: { road: 'levent-viyaduk', at: -2200, side: -1, off: 'lane' }, r: 14, text: 'Cadde tıkandı: Levent Viyadüğü’nden geri dön', hint: 'Maslak kavşağından TEM bağlantısına çık' },
       { kind: 'park', at: { road: 'buyukdere', at: -2342, side: 1, off: 'lane' }, w: 5.4, l: 11, text: 'Yıldız Kulesi’nin önünde dur', hint: 'Köprü çıkışından Zincirlikuyu’ya in' },
       { kind: 'talk', npc: 'asli2', text: 'Sözleşmeyi Aslı Hanım’a ver', lines: [['Aslı Hanım', 'İmzalar hazır, bir tek bu eksikti. Kurul oy birliğiyle evet dedi.'], ['Sen', 'Selim’e ben söyleyebilir miyim?'], ['Aslı Hanım', 'Sen söyle. Bir de şunu ekle: ikinci kitap için karşı kıyıyı istiyoruz.']] },
+    ],
+  },
+  {
+    id: 'm15', no: '15', title: 'İkinci Köprü', reward: 4600, needs: ['m14'], start: { road: 'buyukdere', at: -2634, side: 1, off: 'walk' }, hour: 16.3, weather: 0,
+    brief: 'İkinci kitabın ilk karesi karşı kıyıdan çekilecek: gün batımında köprü. Selim Maslak’ta, makinesi hazır.', done: 'Kare tamam: iki kule, bir güneş. İkinci kitabın adı da belli oldu: “Karşı”.',
+    actors: { selim: { model: 'ped_02', name: 'Selim', at: { road: 'buyukdere', at: -2639, side: 1, off: 'walk' }, from: 0, to: 4 }, selim2: { model: 'ped_02', name: 'Selim', at: { p: [-1515.2, -2802.6], yaw: -1.2 }, from: 5, to: 99 } },
+    car: { model: 'suv', color: 0x3a4a3c, at: { road: 'buyukdere', at: -2616, side: 1, off: 'lane' }, from: 0 },
+    steps: [
+      { kind: 'talk', npc: 'selim', text: 'Maslak’ta Selim ile konuş', lines: [['Selim', 'Yayınevi karşı kıyıyı istiyor ya… O kıyıya yıllardır hep bu taraftan bakmışım.'], ['Sen', 'Vapurla mı geçiyoruz?'], ['Selim', 'Vapur oraya uğramaz. Kuzey Köprüsü’nden geçeceğiz, güneş kulelerin arkasına inmeden.'], ['Selim', 'Yeşil araba benim. Tripoda dikkat!']] },
+      { kind: 'enter', text: 'Selim’in yeşil arabasına bin' },
+      { kind: 'pickup', npc: 'selim', r: 9, text: 'Selim’i al', lines: [['Selim', 'TEM’e çık, doğuya. Işık bizi beklemez.']] },
+      { kind: 'reach', at: { road: 'kuzey-kopru', at: -1800, side: 1, off: 'lane' }, r: 16, limit: 150, text: 'Kuzey Köprüsü’nden Anadolu Yakası’na geç', hint: 'Yol haritada çizili: M ile bak' },
+      { kind: 'dropoff', npc: 'selim', at: { road: 'goksu', at: -2796, side: -1, off: 'lane' }, w: 5.4, l: 11, limit: 270, text: 'Güneş batmadan Göksu Rıhtımı’na in', hint: 'Kavacık kavşağından yokuş aşağı, kalenin yanına', lines: [['Selim', 'Burası! Bak, köprü tam karşıda.'], ['Sen', 'Güneş de tam vaktinde.'], ['Selim', 'Ben tripodu kuruyorum, sen de gel.']] },
+      { kind: 'use', at: { p: [-1513.4, -2807.2], yaw: -1.2 }, prompt: 'Deklanşöre bas', give: 'Fotoğraf çekildi', text: 'Bankların yanındaki tripoda yürü ve fotoğrafı çek', lines: [['Selim', 'Bu kareyi sen çek. Kitapta senin de bir sayfan olsun.'], ['Sen', 'Üç, iki, bir…']] },
+      { kind: 'talk', npc: 'selim2', text: 'Selim ile konuş', lines: [['Selim', 'Dedemin fotoğraflarında bu köprü yok. Onun zamanında buradan karşıya yalnızca sandal geçermiş.'], ['Sen', 'Şimdi üç yol var.'], ['Selim', 'Yakında dördüncüsü: denizin altından. Elif anlattı, inanmadım.']] },
     ],
   },
 ];
