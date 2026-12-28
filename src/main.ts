@@ -26,7 +26,7 @@ const keepSettings = (): void => { try { localStorage.setItem(SETTINGS_KEY, JSON
 /** A browser that blocks storage throws on the mere access; the game then keeps its save in memory only. */
 const storage = (): Store => { try { return localStorage; } catch { const m = new Map<string, string>(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }; } };
 
-const game = new Game(document.getElementById('view') as HTMLCanvasElement), sound = new Sound(); game.settings = readSettings(); asset.halfTextures = game.settings.graphics.textures === 1;
+const game = new Game(document.getElementById('view') as HTMLCanvasElement), sound = new Sound(); game.settings = readSettings(); asset.halfTextures = game.settings.graphics.textures === 1; asset.halfModels = kind !== 'desktop';
 let director!: Director, map!: CityMap, showStats = false, statsT = 0, near: ReturnType<Game['nearCar']> = null, nearT = 0, leaveUnsaved = false;
 
 const play = (): void => { game.state = 'playing'; game.input.enabled = true; ui.setHud(true); ui.show(null); game.input.lock(); sound.unlock(); game.view.canvas.focus(); upright(); };
@@ -129,7 +129,7 @@ function hud(): void {
   ui.update({ money: d.money, clock, health: game.player.health, street: game.ferries.aboard ? 'İstanbul Boğazı' : onRoad || under ? n.edge.road.name : poi.d < 60 ? poi.q.name : p.z > 118 && p.x > -384 ? 'Pendik Sahili' : regionAt(p.x, p.z).name, area: game.ferries.aboard ? `${game.ferries.aboard.line.stops[game.ferries.aboard.stop].name} vapuru` : game.tram.aboard ? game.tram.sign : onRoad && poi.d < 45 && !under ? poi.q.name : '', mission: run.active ? `${run.active.no} — ${run.active.title}` : null, objective: step ? step.text : d.nearStart || goal ? 'Kırmızı işarete git ve yeni görevi başlat' : 'Şehri keşfet', hint: step?.hint ?? '', left: run.left, car: v ? { kmh: v.kmh, lights: v.lights, hand: v.input.hand, health: v.health, reverse: v.reversing } : null, prompt, needClick: playing && !game.input.locked && !game.input.touch, fps: game.settings.showFps ? game.fps : null });
   pads.state(prompt, !!v?.lights);
   // Objective pin: projected position, clamped to the screen edges
-  if (goal && playing && !d.talking && gd > 3) { const cam = game.view.camera; pinV.set(goal.x, d.goalY + 2.7, goal.z).project(cam); const behind = pinV.z > 1, w = innerWidth, h = innerHeight; let x = (pinV.x * 0.5 + 0.5) * w, y = (-pinV.y * 0.5 + 0.5) * h; if (behind) { x = w - x; y = h - 90; } x = clamp(x, 60, w - 60); y = clamp(y, 90, h - 60); if (behind && x > 60 && x < w - 60) x = x < w / 2 ? 60 : w - 60; ui.pin(x, y, `${Math.round(gd)} m`, !run.active); } else ui.pin(0, 0, null, false);
+  if (goal && playing && !d.talking && gd > 3) { const cam = game.view.camera; pinV.set(goal.x, d.goalY + 2.7, goal.z).project(cam); const behind = pinV.z > 1, w = innerWidth, h = innerHeight; let x = (pinV.x * 0.5 + 0.5) * w, y = (-pinV.y * 0.5 + 0.5) * h; const low = game.input.touch ? Math.min(190, h * 0.52) : 60; /* above the thumbs */ if (behind) { x = w - x; y = h - low - 30; } x = clamp(x, 60, w - 60); y = clamp(y, 90, h - low); if (behind && x > 60 && x < w - 60) x = x < w / 2 ? 60 : w - 60; ui.pin(x, y, `${Math.round(gd)} m`, !run.active); } else ui.pin(0, 0, null, false);
   map.route = d.route; map.minimap(ui.radar, p.x, p.z, v ? v.yaw : game.player.yaw, game.cam.yaw, d.blips(), !!v, under);
 }
 function stats(): void {

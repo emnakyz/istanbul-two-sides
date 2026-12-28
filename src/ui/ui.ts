@@ -20,7 +20,7 @@ const KEYS_CAR: [string, string][] = [['W', 'Gaz'], ['S', 'Fren, geri vites'], [
 if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') KEYS_CAR.push(['F4', 'Çarpışma görünümü']);
 
 /** The same for fingers. */
-const PADS_FOOT: [Icon, string][] = [['stick', 'Sol başparmak: yürü; sonuna kadar itince koş'], ['turn', 'Sağ tarafta kaydır: etrafa bak; iki parmakla kamera uzaklığı'], ['jump', 'Zıpla'], ['run', 'Koşuyu aç, kapat'], ['talk', 'Konuş, etkileş'], ['enter', 'Araca, vapura, tramvaya bin'], ['camera', 'Kamera modu'], ['map', 'Harita'], ['pause', 'Duraklat; fotoğraf modu da orada']];
+const PADS_FOOT: [Icon, string][] = [['stick', 'Çubuk: yürü; sonuna kadar itince koş'], ['turn', 'Boş yerde kaydır: etrafa bak; iki parmakla kamera uzaklığı'], ['jump', 'Zıpla'], ['run', 'Koşuyu aç, kapat'], ['talk', 'Konuş, etkileş'], ['enter', 'Araca, vapura, tramvaya bin'], ['camera', 'Kamera modu'], ['map', 'Harita'], ['pause', 'Duraklat; fotoğraf modu da orada']];
 const PADS_CAR: [Icon, string][] = [['gas', 'Gaz: yukarı kaydıkça artar'], ['brake', 'Fren, geri vites'], ['wheel', 'Direksiyon: ok, simit ya da çubuk (Ayarlar)'], ['hand', 'El freni'], ['leave', 'Araçtan in'], ['lights', 'Farlar'], ['horn', 'Korna'], ['reset', 'Aracı yola al']];
 
 export class UI {

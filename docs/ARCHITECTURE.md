@@ -6,7 +6,7 @@ A static single-page application: TypeScript, Three.js, Rapier (WebAssembly, `@d
 
 | File | Role |
 |---|---|
-| `src/boot.ts` | checks WebGL2 and a mouse before anything large is downloaded, then imports `main.ts` |
+| `src/boot.ts` | asks the device what it can do (`core/device.ts`) before anything large is downloaded, then imports `main.ts` |
 | `src/main.ts` | wires the game, the mission director and the interface; global keys; HUD data |
 | `src/core/Game.ts` | owns every system, the fixed-step loop and the high-level state |
 
@@ -14,7 +14,7 @@ A static single-page application: TypeScript, Three.js, Rapier (WebAssembly, `@d
 
 | Directory | Contents |
 |---|---|
-| `core/` | game loop, input, camera rig, settings, synthesised sound, photo mode, cinematic tour |
+| `core/` | game loop, input, device capabilities and quality profiles, touch maths, camera rig, settings, synthesised sound, photo mode, cinematic tour |
 | `world/` | city plan (`plan.ts`, `plan/`), chunk generator and worker, streaming, roads, bridges, buildings, landmarks, street furniture |
 | `rendering/` | renderer and post-processing, cascaded shadows, sky, water, weather, materials |
 | `physics/` | Rapier world, collision groups, queries |
@@ -22,7 +22,7 @@ A static single-page application: TypeScript, Three.js, Rapier (WebAssembly, `@d
 | `characters/` | player controller, animation blending, leg IK, faces |
 | `ai/` | lane graph, signals, traffic, pedestrians, police, birds, pigeons, street cats, cargo ships |
 | `gameplay/` | missions as data, mission director, saves, ferries, the tram of İstiklal (`streetTram.ts`) |
-| `ui/` | menus, HUD, map and minimap (all text in Turkish) |
+| `ui/` | menus, HUD, map and minimap, touch controls (all text in Turkish); see [MOBILE_SUPPORT.md](MOBILE_SUPPORT.md) |
 | `assets/` | central loader for models, textures and skies |
 
 Mission rules (`gameplay/missions.ts`), wanted-level rules (`ai/wanted.ts`) and traffic rules (`ai/rules.ts`) are kept free of rendering code so they can be unit-tested.
