@@ -32,7 +32,7 @@ let director!: Director, map!: CityMap, showStats = false, statsT = 0, near: Ret
 const play = (): void => { game.state = 'playing'; game.input.enabled = true; ui.setHud(true); ui.show(null); game.input.lock(); sound.unlock(); game.view.canvas.focus(); upright(); };
 const halt = (state: 'paused' | 'map' | 'menu'): void => { game.state = state; game.input.enabled = false; game.input.unlock(); };
 /** Quiet save before the browser may throw the page away; not in the middle of a jump, a talk or a car door. */
-const rescue = (): boolean => { const r = game.ride.phase; return game.state === 'playing' && !director.talking && !game.waiting && !game.fainted && (r === 'driving' || (r === 'foot' && game.player.grounded)) ? director.save(true) : director.store.load() !== null; };
+const rescue = (): boolean => { const r = game.ride.phase; return ['playing', 'paused', 'map'].includes(game.state) && ui.screen !== 'failed' && !director.talking && !game.waiting && !game.fainted && (r === 'driving' || (r === 'foot' && game.player.grounded)) ? director.save(true) : director.store.load() !== null; };
 /** A phone shows its bars until the page fills the screen, and only a tap may ask for that. Where it is not possible (Safari on the iPhone) the game goes on without. */
 let wantFull = true; const fullscreen = (): void => {
   if (kind === 'desktop' || !game.input.touch || !wantFull || !document.fullscreenEnabled || document.fullscreenElement) return;
@@ -117,7 +117,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'F3') { showStats = !showStats; ui.stats.hidden = !showStats; }
   else if (DEBUG && e.code === 'F4' && game.physics) game.physics.debugOn = !game.physics.debugOn;
 });
-game.input.onLockLost = () => { if (game.state === 'photo') closePhoto(); pause(); }; document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (game.input.touch && game.state === 'playing') rescue(); pause(); sound.sleep(); });
+game.input.onLockLost = () => { if (game.state === 'photo') closePhoto(); pause(); }; document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (game.input.touch) rescue(); pause(); sound.sleep(); });
 
 const pinV = new THREE.Vector3();
 function hud(): void {
