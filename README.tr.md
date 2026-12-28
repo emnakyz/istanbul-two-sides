@@ -176,7 +176,7 @@ docs/          belgeler
 ## Testler
 
 ```bash
-npm test                  # 158 birim testi
+npm test                  # 159 birim testi
 npm run assets:validate   # yayımlanan model ve dokuları denetler
 npm run check:dist        # derlemeden sonra: dist/ içinde geliştirme aracı ya da istenmeyen dosya yok
 npm run test:e2e          # tarayıcı testleri: kurulu Chrome, gerçek GPU, Windows
