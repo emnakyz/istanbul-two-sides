@@ -30,6 +30,8 @@ export interface Area {
   poly?: readonly V2[]; path?: readonly V2[]; width?: number; circle?: readonly [number, number, number];
   /** Keeps generated buildings out. */
   keepOut?: boolean;
+  /** Square metres of its box per tree or bush of a park, 75 without it. */
+  per?: number;
 }
 export interface Landmark {
   id: string; kind: string; name: string; region: string; x: number; z: number;

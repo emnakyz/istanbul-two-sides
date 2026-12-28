@@ -51,7 +51,7 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
   /** One street runs into another round a sharp corner without a junction. A car that cuts it was wedged between hydrant, lamp and tree, so no hydrant stands there. */
   const turns = (id: string): boolean => { const n = net.nodes.get(id)!.edges; if (n.length !== 2) return false; const [a, b] = n.map((o) => { const p = along(o, o.a === id ? 6 : o.len - 6), sg = o.a === id ? 1 : -1; return [p.tx * sg, p.tz * sg] as const; }) as [readonly [number, number], readonly [number, number]]; return a[0] * b[0] + a[1] * b[1] > -0.7; };
   /** Taksim comes last with dice of its own: the streets of the older districts keep every lamp, tree and parked car. */
-  const taksim = (e: Edge): boolean => /^(istiklal|taksim)$/.test(e.road.region), newest = (e: Edge): boolean => /^(sisli|levent|maslak)$/.test(e.road.region), young = (e: Edge): boolean => taksim(e) || newest(e), bend = (e: Edge, s: number): boolean => [-13, 0, 13].some((d) => { const a = along(e, s + d - 7), b = along(e, s + d + 7); return a.tx * b.tx + a.tz * b.tz < 0.985; }), furnish = (e: Edge): void => { // no parking in tight bends and just before or after them
+  const taksim = (e: Edge): boolean => /^(istiklal|taksim)$/.test(e.road.region), north = (e: Edge): boolean => /^(kuzey-kopru|anadoluhisari|kavacik)$/.test(e.road.region), newest = (e: Edge): boolean => /^(sisli|levent|maslak)$/.test(e.road.region) || north(e), young = (e: Edge): boolean => taksim(e) || newest(e), bend = (e: Edge, s: number): boolean => [-13, 0, 13].some((d) => { const a = along(e, s + d - 7), b = along(e, s + d + 7); return a.tx * b.tx + a.tz * b.tz < 0.985; }), furnish = (e: Edge): void => { // no parking in tight bends and just before or after them
     if (e.y) return; // the bridge brings its own furniture
     if (!e.road.lanes) { avenue(e); return; } if (e.road.walk < 1.5) { motorway(e); return; }
     const R = e.road, cA = hasCrossing(net, e.a), cB = hasCrossing(net, e.b), fork = (id: string): number => (net.nodes.get(id)!.edges.length > 2 ? 14 : 1) /* a slip road leaves the motorway: cars cut that corner */, s0 = e.trimA + (cA ? 7 : fork(e.a)), s1 = e.len - (/^X[TILEG]$/.test(e.b) ? 0 : e.trimB) - (cB ? 7 : fork(e.b));
@@ -119,7 +119,7 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
   const lot = (x0: number, z0: number, n: number, step: number, yaw: number, fill: number): void => { for (let i = 0; i < n; i++) if (r.chance(fill)) d.bays.push({ x: x0 + i * step, z: z0, yaw }); };
   lot(78, 67.5, 24, 2.75, 0, 0.62); lot(78, 92, 24, 2.75, Math.PI, 0.55); lot(78, 79.5, 24, 2.75, 0, 0.3); lot(150, 131, 22, 2.75, 0, 0.5); lot(150, 145.5, 22, 2.75, Math.PI, 0.4);
   for (let i = 0; i < 3; i++) d.bays.push({ x: 24 + i * 5.6, z: 127.5 + i * 0.2, yaw: Math.PI / 2 - 0.036, id: 'taxi' }); // rank on the plaza beside the pavement: Sahil Yolu has no parking lane
-  districts(); r = new Rng(1928); for (const e of net.edges) if (taksim(e)) furnish(e); square(); r = new Rng(2200); for (const e of net.edges) if (newest(e)) furnish(e); for (const b of d.bays) if (isRank(b.x, b.z)) b.id = 'taxi';
+  districts(); r = new Rng(1928); for (const e of net.edges) if (taksim(e)) furnish(e); square(); r = new Rng(2200); for (const e of net.edges) if (newest(e) && !north(e)) furnish(e); r = new Rng(2300); for (const e of net.edges) if (north(e)) furnish(e); for (const b of d.bays) if (isRank(b.x, b.z)) b.id = 'taxi';
   // A container or sign that came later than the parking place wins
   const bulky = d.colliders.filter((c) => c.tag === 'prop').map((c) => ({ x: c.x, z: c.z, yaw: c.yaw, w: c.hx * 2, d: c.hz * 2 }));
   d.bays = d.bays.filter((b) => !bulky.some((c) => Math.abs(c.x - b.x) < 5 && Math.abs(c.z - b.z) < 5 && [-1.5, 0, 1.5].some((k) => rectDist(c, b.x + Math.sin(b.yaw) * k, b.z + Math.cos(b.yaw) * k) < 0.9)));
@@ -135,7 +135,7 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
 
   /** Motorway on the ground: tall lamps behind the hard shoulder, nothing else. */
   function motorway(e: Edge): void {
-    for (const sd of [1, -1]) for (let s = e.trimA + (sd > 0 ? 15 : 28); s < e.len - e.trimB - 13; s += 27) { /* none in the corners where a road forks off */ const p = along(e, s), q = offsetPose(p, sd * (e.hw + 0.9)), h = offsetPose(p, sd * (e.hw - 1.2)); if (net.fields(...q)[0] > 0.5 && put('street_lamp', q[0], q[1], Math.atan2(p.tz * sd, -p.tx * sd), 0.6, { col: 0.12, h: 5 })) d.lamps.push({ x: h[0], y: heightAt(...q) + 7.6, z: h[1] }); }
+    for (const sd of [1, -1]) for (let s = e.trimA + (sd > 0 ? 15 : 28); s < e.len - e.trimB - 13; s += 27) { /* none in the corners where a road forks off */ const p = along(e, s), q = offsetPose(p, sd * (e.hw + 0.9)), h = offsetPose(p, sd * (e.hw - 1.2)); if (north(e) && busy.some((c) => c.tag === 'pole' && Math.hypot(c.x - q[0], c.z - q[1]) < 12)) continue; /* no lamp before a direction board */ if (net.fields(...q)[0] > 0.5 && put('street_lamp', q[0], q[1], Math.atan2(p.tz * sd, -p.tx * sd), 0.6, { col: 0.12, h: 5 })) d.lamps.push({ x: h[0], y: heightAt(...q) + 7.6, z: h[1] }); }
   }
   /** Street without cars: lanterns on cables, benches and planters beside the track, bins and carts along the walls, tables in the side lanes, bollards where a car road begins. */
   function avenue(e: Edge): void {
@@ -209,7 +209,7 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
           const t = at(-0.6, 9); if (r.chance(0.7) && inside(t[0], t[1], 1)) put('palm', t[0], t[1], s, 1, { col: 0.2, h: 3 }); if (r.chance(0.06)) { const k = at(-0.2, 12); if (inside(k[0], k[1], 1.5)) put('cart', k[0], k[1], yaw, 1.4, { box: [0.7, 0.8, 0.5] }); }
         }
       } else if (a.mat === 'grass' && !a.path) { // park: loose groups of trees
-        for (let i = 0, n = ((b[2] - b[0]) * (b[3] - b[1])) / 75; i < n; i++) { const x = r.range(b[0], b[2]), z = r.range(b[1], b[3]); if (inside(x, z, 1.2)) tree(r.pick(['tree_plane', 'tree_plane', 'tree_pine', 'tree_pine', 'tree_small', 'bush_1', 'bush_2', 'bush_1', 'tree_cypress']), x, z); }
+        for (let i = 0, n = ((b[2] - b[0]) * (b[3] - b[1])) / (a.per ?? 75); i < n; i++) { const x = r.range(b[0], b[2]), z = r.range(b[1], b[3]); if (inside(x, z, 1.2)) tree(r.pick(['tree_plane', 'tree_plane', 'tree_pine', 'tree_pine', 'tree_small', 'bush_1', 'bush_2', 'bush_1', 'tree_cypress']), x, z); }
       } else if (a.mat === 'grass') { for (let i = 0, n = ((b[2] - b[0]) * (b[3] - b[1])) / 160; i < n; i++) { const x = r.range(b[0], b[2]), z = r.range(b[1], b[3]); if (inside(x, z, 1)) tree(r.pick(['bush_1', 'bush_2', 'tree_small']), x, z); } }
       else if (a.mat === 'asphalt2' && a.poly && !/otobus|dolmus|otogar/.test(a.id)) { // rows of bays along the longest side
         const P = a.poly; let k = 0, best = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > best) { best = l; k = i; } });
@@ -238,7 +238,7 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
     // Gardens and lawns between the buildings
     for (let cx = Math.floor(TERRAIN.x0 / CHUNK); cx < -3; cx++) for (let cz = Math.floor(TERRAIN.z0 / CHUNK); cz * CHUNK < TERRAIN.z1; cz++) {
       if (!hasChunk(cx, cz)) continue; r = new Rng(80 + cx * 4096 + cz); // dice per chunk: a new district does not replant the gardens of the others
-      for (let i = 0; i < 80; i++) { const x = (cx + r.next()) * CHUNK, z = (cz + r.next()) * CHUNK, w = net.fields(x, z)[1]; if (w < 2.5 || coastField(x, z) > -3 || playDist(x, z) > 60 || inHard(x, z, 1.3) || AREAS.some((a) => a.mat === 'grass' && a.keepOut && areaField(a, x, z) < 0)) continue; tree(r.pick(['tree_plane', 'tree_small', 'tree_small', 'tree_pine', 'bush_1', 'bush_2', 'bush_1', 'tree_cypress']), x, z); }
+      const wood = cx > -20 && cz < -16; /* the slopes beside the northern bridge */ for (let i = 0; i < (wood ? 170 : 80); i++) { const x = (cx + r.next()) * CHUNK, z = (cz + r.next()) * CHUNK, w = net.fields(x, z)[1]; if (w < 2.5 || coastField(x, z) > -3 || playDist(x, z) > (wood ? 150 : 60) || inHard(x, z, 1.3) || AREAS.some((a) => a.mat === 'grass' && a.keepOut && areaField(a, x, z) < 0)) continue; tree(r.pick(['tree_plane', 'tree_small', 'tree_small', 'tree_pine', 'bush_1', 'bush_2', 'bush_1', 'tree_cypress']), x, z); }
     }
   }
 }

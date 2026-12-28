@@ -34,7 +34,7 @@ export class LampGlow {
   }
   /** Lies on the slope of the ground. */
   private matrix(l: Lamp): THREE.Matrix4 {
-    let m = this.at.get(l); if (m) return m; const f = (x: number, z: number): number => this.floor(l.x + x, l.z + z, l.y - 5), d = 5, y = f(0, 0), n = new THREE.Vector3(f(-d, 0) - f(d, 0), 2 * d, f(0, -d) - f(0, d)).normalize();
+    let m = this.at.get(l); if (m) return m; const y = this.floor(l.x, l.z, l.y - 5), d = 5, f = (x: number, z: number): number => { const h = this.floor(l.x + x, l.z + z, l.y - 5); return Math.abs(h - y) > 3 ? y : h; /* past the edge of a bridge lies the sea */ }, n = new THREE.Vector3(f(-d, 0) - f(d, 0), 2 * d, f(0, -d) - f(0, d)).normalize();
     m = new THREE.Matrix4().compose(new THREE.Vector3(l.x, y + 0.07, l.z), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n), new THREE.Vector3(SIZE * (l.pool ?? 1), 1, SIZE * (l.pool ?? 1))); this.at.set(l, m); return m;
   }
 }

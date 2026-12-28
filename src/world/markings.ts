@@ -28,11 +28,12 @@ function decal(o: Soup, x: number, z: number, yaw: number, w: number, l: number,
   for (const k of [0, 1, 2, 0, 2, 3]) { const [vx, vz] = q[k]!; o.vert(vx, heightAt(vx, vz) + lift, vz, 0, 1, 0, t[k]![0]!, t[k]![1]!, ...col); }
 }
 
-export function buildMarkings(net: RoadNetwork, b: ChunkedBuilder): BoxCollider[] {
+/** `late` takes what belongs to the roads of the northern bridge. */
+export function buildMarkings(net: RoadNetwork, first: ChunkedBuilder, late = first): BoxCollider[] {
   const r = new Rng(88), colliders: BoxCollider[] = [];
   for (const e of net.edges) {
     if (!e.road.lanes) continue;
-    const P = b, road = e.road, D = (q: V2): Soup => b.soup(q[0], q[1], 'roadDecal');
+    const b = /^(kuzey-kopru|anadoluhisari|kavacik)$/.test(e.road.region) ? late : first, P = b, road = e.road, D = (q: V2): Soup => b.soup(q[0], q[1], 'roadDecal');
     const cA = hasCrossing(net, e.a), cB = hasCrossing(net, e.b), run = e.hw - road.park;
     const s0 = cA ? e.trimA + STOP_AT + 0.4 : 0, s1 = e.len - (cB ? e.trimB + STOP_AT + 0.4 : 0);
     // Centre / lane lines
@@ -43,7 +44,7 @@ export function buildMarkings(net: RoadNetwork, b: ChunkedBuilder): BoxCollider[
       if (road.median === 0) { strip(P, e, s0, s1, 0.13, 0.12); strip(P, e, s0, s1, -0.13, 0.12); }
       for (let l = 1; l < road.lanes / 2; l++) { const o = road.median / 2 + road.laneW * l; dash(o, 0.12, 3, 5); dash(-o, 0.12, 3, 5); }
       if (road.median) { strip(P, e, s0, s1, road.median / 2 + 0.25, 0.12); strip(P, e, s0, s1, -road.median / 2 - 0.25, 0.12); } strip(P, e, s0, s1, run - 0.22, 0.12); strip(P, e, s0, s1, -run + 0.22, 0.12); }
-    if (road.park > 1) for (const sd of [1, -1]) for (let s = s0 + 5; s < s1 - 5; s += 5.8) strip(P, e, s, s + 0.1, sd * (run + road.park / 2), road.park - 0.2);
+    if (road.park > 1 && road.walk >= 1.5) for (const sd of [1, -1]) for (let s = s0 + 5; s < s1 - 5; s += 5.8) strip(P, e, s, s + 0.1, sd * (run + road.park / 2), road.park - 0.2);
     // Crossings and stop lines
     for (const [has, sg] of [[cA, 1], [cB, -1]] as const) if (has) {
       const j = sg > 0 ? e.trimA : e.len - e.trimB, c = j + sg * CROSS_AT, a = Math.min(c - CROSS_W / 2, c + CROSS_W / 2);

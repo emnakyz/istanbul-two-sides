@@ -37,6 +37,8 @@ export const SURFACES = {
   sign: { atlas: [0, 0.5, 1, 0.5], rough: 0.45, flags: X, glow: 1.25 }, shopGlass: { atlas: [0, 0.25, 0.5, 0.25], rough: 0.06, env: 1.35, flags: X, glow: 0.8 }, glassWin: { atlas: [0.5, 0.25, 0.25, 0.25], rough: 0.08, env: 1.5, flags: X, glow: 1.15 }, blade: { atlas: [0.75, 0.25, 0.25, 0.25], rough: 0.45, flags: X, glow: 1.5 }, board: { atlas: [0, 0, 1, 0.25], rough: 0.5, flags: X, glow: 1.1 },
   /** Screens and advertising columns: the part of the canvas that belonged to the shop windows before they became rooms. */
   advert: { atlas: [0, 0.25, 0.5, 0.25], rough: 0.2, flags: X | V, glow: 0.75 },
+  /** Painted steel under floodlights: the towers of the northern bridge. */
+  steelLit: { rough: 0.55, metal: 0.1, amp: 0.06, glow: 0.42 },
 } as const satisfies Record<string, Surface>;
 export type SurfaceName = keyof typeof SURFACES;
 export const SURFACE_NAMES = Object.keys(SURFACES) as SurfaceName[];

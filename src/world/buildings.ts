@@ -23,6 +23,9 @@ const WALLS: Record<string, number[]> = {
   renovated: [0xe8e4da, 0xd8d3c6, 0xc4c7c8, 0xe5dcc6, 0xb8a78f, 0xd3c4b0], modern: [0xe9e8e4, 0xcfd0cf, 0xd9d4ca, 0xb7b2a8], commercial: [0xd5d2c9, 0xbfc3c4, 0xe1dccf, 0xa9a6a0], seaside: [0xf0ede4, 0xe4eaea, 0xe8d9bb], workshop: [0xb9b4a8, 0xa7aaa6],
   pera: [0xe6dcc6, 0xcfc6b4, 0xd9c49e, 0xc9b49a, 0xdfe0da, 0xc7a28a, 0xb9bdb6, 0xe2cfae, 0xa9b3b0, 0xd6b7a4, 0xece6d8, 0xb8a890],
 };
+/** Painted timber houses along the water below the northern bridge. */
+const YALI = [0xf4f0e6, 0xf1e6cf, 0xd8bd92, 0xa06454, 0xcfdcdc, 0xe9d7c6, 0xb98474, 0xf3efe9];
+const isYali = (l: Lot): boolean => l.style === 'seaside' && /^(anadoluhisari|kuzey-kopru)$/.test(l.region);
 const ACCENT = [0x8c4a35, 0x5f6b66, 0x9a7a4e, 0x4d5a68, 0x7b3f3a, 0x6d6a5e, 0xa88f67];
 const FRAMES = [0xf2f1ec, 0xf2f1ec, 0x4a3524, 0x2c2e31, 0xe9e6dc];
 
@@ -51,8 +54,9 @@ function building(L: Lot, base: ChunkedBuilder, mid: ChunkedBuilder, det: Chunke
   const r = new Rng(L.seed), st = L.style; turn = 0;
   const floorH = st === 'pera' ? 3.4 : st === 'modern' ? 3.1 : st === 'commercial' ? 3.3 : 2.95, groundH = st === 'pera' ? 4.9 : L.shop || st === 'commercial' ? 3.9 : 3.2;
   const top = groundH + (L.floors - 1) * floorH;
+  const yali = isYali(L);
   const wall = st === 'modern' ? r.pick(['tiles', 'plaster', 'plaster']) : st === 'old' && r.chance(0.16) ? 'brick' : st === 'old' && r.chance(0.25) ? 'plasterDirty' : 'plaster';
-  const c: Ctx = { L, r, base, mid, det, wall, col: wall === 'brick' ? [0.9, 0.82, 0.78] : lin(r.pick(WALLS[st]!)), acc: lin(r.pick(ACCENT)), frame: lin(r.pick(st === 'modern' || st === 'commercial' ? [0x2c2e31, 0x3a3d40, 0xd9d9d6] : FRAMES)), props, floorH, groundH, top };
+  const c: Ctx = { L, r, base, mid, det, wall, col: wall === 'brick' ? [0.9, 0.82, 0.78] : lin(r.pick(yali ? YALI : WALLS[st]!)), acc: lin(r.pick(ACCENT)), frame: lin(r.pick(st === 'modern' || st === 'commercial' ? [0x2c2e31, 0x3a3d40, 0xd9d9d6] : FRAMES)), props, floorH, groundH, top };
   if (st === 'pera') {
     const n = L.id; c.pera = { arch: [0.5, 0, 0.16][n % 3]!, bay: ([1, 0, 2, 0, 1] as const)[n % 5]!, crown: ([0, 1, 2, 0, 3, 1, 2] as const)[n % 7]!, balcony: n % 4, order: (n >> 1) % 2 === 0, hood: n % 3 !== 1, trim: lin([0xf1ebdc, 0xd9cfbb, 0xe8e6df][n % 3]!) };
     c.wall = n % 9 === 4 ? 'brick' : n % 4 === 1 ? 'stone' : 'plaster'; c.col = c.wall === 'brick' ? [0.95, 0.7, 0.58] : lin(WALLS.pera![(n * 5) % WALLS.pera!.length]!); c.frame = lin([0xf0ede2, 0x33261b, 0x24352f, 0x5a1f1a][n % 4]!);
@@ -62,7 +66,7 @@ function building(L: Lot, base: ChunkedBuilder, mid: ChunkedBuilder, det: Chunke
 
   // Plinth down to the lowest terrain point
   F.box(S('concreteB'), -hw - 0.04, L.yMin - L.y0, -hd - 0.04, hw + 0.04, 0.0, hd + 0.04, [0.62, 0.6, 0.57], 'fblrt', 1);
-  const proj = (st === 'old' && r.chance(0.72)) || (st === 'renovated' && r.chance(0.55)) || (st === 'commercial' && r.chance(0.4)) ? r.pick([0.8, 1.0, 1.15]) : 0;
+  const proj = (st === 'old' && r.chance(0.72)) || (st === 'renovated' && r.chance(0.55)) || (st === 'commercial' && r.chance(0.4)) || (yali && r.chance(0.75)) ? r.pick([0.8, 1.0, 1.15]) : 0;
   const sides: [number, number, number, boolean, boolean][] = [[0, L.w, hd, true, false], [Math.PI, L.w, hd, false, L.blindB ?? false], [Math.PI / 2, L.d, hw, false, L.blindR], [-Math.PI / 2, L.d, hw, false, L.blindL]];
   for (const [a, len, off, front, blind] of sides) {
     const sf = new Frame(...F.p(Math.sin(a) * off, 0, Math.cos(a) * off), L.yaw + a);
@@ -309,7 +313,7 @@ function shop(c: Ctx, f: Frame, a: number, b: number, wallC: RGB, proj: number):
 
 function roof(c: Ctx, F: Frame, hw: number, hd: number, proj: number): void {
   const { L, r, top } = c, S = (m: string): Soup => c.base.soup(L.x, L.z, m), z1 = hd + proj;
-  const tile = L.style === 'old' ? r.chance(0.8) : L.style === 'renovated' || L.style === 'seaside' ? r.chance(0.5) : false;
+  const tile = L.style === 'old' ? r.chance(0.8) : isYali(L) ? true : L.style === 'renovated' || L.style === 'seaside' ? r.chance(0.5) : false;
   if (tile) {
     const e = 0.5, y = top + 0.12, x0 = -hw - (L.blindL ? 0 : e), x1 = hw + (L.blindR ? 0 : e), zb = -hd - e, zf = z1 + e, W = x1 - x0, D = zf - zb, rise = Math.min(W, D) * 0.2, o = S('roof'), cr: RGB = mul([1, 0.96, 0.92], r.range(0.8, 1.05));
     const mx = (x0 + x1) / 2, mz = (zb + zf) / 2, inset = Math.min(W, D) / 2, a: [number, number, number] = W > D ? [x0 + inset, y + rise, mz] : [mx, y + rise, zb + inset], b: [number, number, number] = W > D ? [x1 - inset, y + rise, mz] : [mx, y + rise, zf - inset];

@@ -4,7 +4,7 @@ import { asset } from '../assets/loader';
 import { damp } from '../core/rng';
 
 /** Middle of the fairway from the Sea of Marmara to the north; ships keep to the right of it. */
-const FAIRWAY = [[-2150, 1500], [-2520, 600], [-2560, 0], [-2430, -520], [-2330, -900], [-2200, -1250], [-2045, -1640], [-1900, -2050], [-1800, -2500]] as const, LANE = 62, CRUISE = 5.5;
+const FAIRWAY = [[-2150, 1500], [-2520, 600], [-2560, 0], [-2430, -520], [-2330, -900], [-2200, -1250], [-2045, -1640], [-1900, -2050], [-1800, -2500], [-1742, -2760], [-1690, -3060], [-1640, -3420]] as const, LANE = 62, CRUISE = 5.5;
 export const lane = (north: boolean): THREE.CatmullRomCurve3 => { const p = FAIRWAY.map(([x, z], i) => { const a = FAIRWAY[Math.max(0, i - 1)]!, b = FAIRWAY[Math.min(FAIRWAY.length - 1, i + 1)]!, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), k = north ? LANE : -LANE; return new THREE.Vector3(x - (dz / l) * k, 0, z + (dx / l) * k); }); return new THREE.CatmullRomCurve3(north ? p : p.reverse(), false, 'centripetal'); };
 
 /** A ferry on its closed course: samples of x, z, heading at equal distances, and how far along it is. */

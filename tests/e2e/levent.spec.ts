@@ -1,22 +1,6 @@
-import { expect, roam, test } from './helpers';
-import type { Page } from '@playwright/test';
+import { drive, expect, good, roam, test } from './helpers';
 
 // Levent and Maslak: by car from Beşiktaş and Taksim, over the elevated road, on foot across a plaza, with the real keys.
-type Leg = readonly [name: string, x: number, z: number];
-interface Ride { left: number; jam?: number[]; err?: string; waits: number; kmh: number; jump: number; air: number; under: number; health: number; rec: number }
-/** Drives a list of legs with one car; `jump` is the largest change of height in one step of 1/60 s, `air` counts steps without a wheel on the ground, `under` steps below a road deck the car should be on (its ends lie on the road before it). */
-const drive = (page: Page, from: readonly [number, number, number], legs: readonly Leg[], o: { speed: number; fast?: boolean; quiet?: boolean }): Promise<Record<string, Ride>> => page.evaluate(async ({ from, legs, o }) => {
-  const g = window.dbg.game, P = window.pilot, net = g.world.net, out: Record<string, Ride> = {}; if (o.quiet) g.traffic.max = 0;
-  const e = net.nearest(from[0], from[1]).edge, y = e.y ? net.deckAt(from[0], from[1]) : undefined, [x, z] = e.y ? [from[0], from[1]] : P.kerb(from[0], from[1]); await g.placePlayer(from[0], from[1], 0, y); g.clearSpot(x, z, 9); if (o.quiet) for (const c of [...g.traffic.cars]) g.traffic.remove(c);
-  const v = g.garage.spawn('hatchback', g.lib.color('hatchback', 0.7), x, z, from[2], y); g.ride.instant(v); g.simulate(0.3);
-  for (const [name, tx, tz] of legs) {
-    let last = v.pos.y, jump = 0, air = 0, under = 0; const old = g.onFixed, r0 = v.recoveries; g.onFixed = () => { old(); jump = Math.max(jump, Math.abs(v.pos.y - last)); last = v.pos.y; if (!v.contacts) air++; const d = net.deckAt(v.pos.x, v.pos.z); if (d !== null && Math.abs(d - v.pos.y) < 2.5 && v.pos.y < d - 0.5 && net.fields(v.pos.x, v.pos.z)[0] > 0) under++; };
-    const r = await P.tour(tx, tz, { stop: false, r: 14, max: 420, ...o }); g.onFixed = old; out[name] = { left: r.left, jam: r.jam, err: r.err, waits: r.waits, kmh: r.kmh, jump: +jump.toFixed(2), air, under, health: Math.round(v.health), rec: v.recoveries - r0 };
-  }
-  return out;
-}, { from, legs, o });
-const good = (r: Record<string, Ride>): void => { for (const [n, q] of Object.entries(r)) { const s = `${n} ${JSON.stringify(q)}`; expect(q.jam ?? null, s).toBeNull(); expect(q.err ?? null, s).toBeNull(); expect(q.left, s).toBeLessThan(15); expect(q.jump, s).toBeLessThan(0.3); expect(q.air, s).toBeLessThan(40); expect(q.under, s).toBe(0); } };
-
 test('by car from Beşiktaş over Levent and Maslak to Taksim and back', async ({ game: page }) => {
   test.setTimeout(400_000); await roam(page);
   good(await drive(page, [-2553, -1575, Math.PI], [['Barbaros', -2424, -2080], ['Levent', -2656, -2310], ['Maslak', -2692, -2850], ['Şişli', -2900, -1880], ['Taksim', -2892, -1640]], { speed: 13 }));

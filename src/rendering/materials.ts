@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LANDMARKS } from '../world/plan';
+import { BRIDGE2, LANDMARKS, ROADS } from '../world/plan';
 
 /** Uniforms shared by every patched material. */
 export const G = {
@@ -17,6 +17,12 @@ export const G = {
 export const BRIDGE_LINE = ((): { x: number; z: number; dx: number; dz: number; span: number } => {
   const at = (id: string): { x: number; z: number } => LANDMARKS.find((l) => l.id === id)!, a = at('kule-asya'), b = at('kule-avrupa'), l = Math.hypot(b.x - a.x, b.z - a.z);
   return { x: a.x, z: a.z, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, span: l };
+})();
+
+/** The same for the northern bridge, from its Asian tower, and the height of the light on it above the water. */
+export const BRIDGE_LINE2 = ((): { x: number; z: number; dx: number; dz: number; span: number } => {
+  const p = ROADS.find((r) => r.id === BRIDGE2.road)!.pts, [t0, t1] = BRIDGE2.towers, a = p[0]!, b = p.at(-1)!, l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (a[0] - b[0]) / l, dz = (a[1] - b[1]) / l;
+  return { x: a[0] - dx * t1, z: a[1] - dz * t1, dx, dz, span: t1 - t0 };
 })();
 
 type Shader = THREE.WebGLProgramParametersWithUniforms;

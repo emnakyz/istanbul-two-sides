@@ -11,10 +11,10 @@ const BRIDGE_LIGHTS = `if (l == ${STEEL}) { vec2 q = position.xz - vec2(${f(B.x)
         if (s > -190.0 && s < ${f(B.span + 192)} && o < 17.0) { bool tower = min(abs(s), abs(s - ${f(B.span)})) < 4.6; if (tower || (o > 13.9 && position.y > 35.5 - 29.0 * m * m)) { vGlow = 2.6; vLA.z += ${FLAG.glowFlat}.0; vLC.z = tower ? 0.16 : 0.55; } } }`;
 
 /** Monuments that are floodlit at night: their ground plan, turned box by box. */
-const LIT = LANDMARKS.filter((l) => /^(mosque|mosque-small|galata|maiden|palace|palace-front|clocktower|clock|barracks|fountain|lighthouse|imperial|topkapi|obelisk|bazaar|orient-station|republic|mosque-modern|maksem|church|opera|park-steps|tunel|arcade|lycee)$/.test(l.kind) || l.id === 'haydarpasa');
+const LIT = LANDMARKS.filter((l) => /^(mosque|mosque-small|galata|maiden|palace|palace-front|clocktower|clock|barracks|fountain|lighthouse|imperial|topkapi|obelisk|bazaar|orient-station|republic|mosque-modern|maksem|church|opera|park-steps|tunel|arcade|lycee|fortress)$/.test(l.kind) || l.id === 'haydarpasa');
 
 /** Which monument may stand in a cell (0: none). The city has millions of vertices, a loop over all monuments in each of them costs more than a millisecond. The outermost cells stay empty. */
-const FX = -3500, FZ = -2400, FC = 8, FW = 532, FH = 394;
+const FX = -3500, FZ = -2960, FC = 8, FW = 532, FH = 464;
 const floodMap = (): THREE.DataTexture => {
   const d = new Uint8Array(FW * FH); if (LIT.length > 254) throw new Error('floodMap: too many monuments for one byte');
   LIT.forEach((l, n) => { const r = Math.hypot(l.foot[0] / 2 + 3, l.foot[1] / 2 + 3) + FC, c = Math.cos(l.yaw), s = Math.sin(l.yaw);

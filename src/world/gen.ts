@@ -1,6 +1,6 @@
 /** City generator: everything that can be computed from the plan, one chunk at a time. Deterministic and worker-safe. */
-import { smoothstep } from '../core/rng';
-import { AREAS, BED, CHUNK, areaField, CURB, DESTINATIONS, ISLANDS, TERRAIN, coastField, hasChunk, heightAt } from './plan';
+import { Rng, smoothstep } from '../core/rng';
+import { AREAS, BED, CHUNK, areaBox, areaField, CURB, DESTINATIONS, ISLANDS, TERRAIN, coastField, hasChunk, heightAt } from './plan';
 import { RoadNetwork } from './roads';
 import { buildGround } from './ground';
 import { buildMarkings } from './markings';
@@ -12,11 +12,12 @@ import { ChunkedBuilder, Frame, type RGB, type Soup } from './meshBuilder';
 import { familyOf, packSoups, weld, type GeoData } from './pack';
 import { boardUV, roadSignUV } from './signs';
 import { buildAvenue } from './avenue';
-import { buildBridge } from './bridge';
+import { NORTHERN, buildBridge, farBridge } from './bridge';
 import { buildGalata } from './galataBridge';
 import { buildViaducts } from './viaduct';
 import { buildBusiness } from './business';
 import { buildFarLandmarks, buildLandmarks2 } from './landmarks2';
+import { mound } from './backdrop';
 import { along, offsetPose } from './roads';
 
 export const chunkOf = (v: number): number => Math.floor(v / CHUNK);
@@ -36,6 +37,8 @@ export class CityGen {
   private readonly lotsBy = new Map<string, Lot[]>();
   private readonly shadeGrid = new Map<number, Lot[]>();
   private readonly fixed = new ChunkedBuilder(CHUNK); private readonly fixedNear = new ChunkedBuilder(CHUNK);
+  /** Structures that the far city shows in a simpler form of its own. */
+  private readonly heavy = new ChunkedBuilder(CHUNK); private readonly byChunkHeavy = new Map<string, [string, Soup][]>();
   private readonly byChunk = new Map<string, [string, Soup][]>(); private readonly byChunkNear = new Map<string, [string, Soup][]>();
   private readonly deck: Map<string, number[]>; private readonly land: LandmarkOut; private readonly medians: BoxCollider[]; private dress: Dressing | null = null;
 
@@ -46,9 +49,9 @@ export class CityGen {
       for (let i = Math.floor((l.x - 26) / 32); i <= Math.floor((l.x + 26) / 32); i++) for (let j = Math.floor((l.z - 26) / 32); j <= Math.floor((l.z + 26) / 32); j++) { const q = i * 4096 + j, c = this.shadeGrid.get(q); if (c) c.push(l); else this.shadeGrid.set(q, [l]); }
     }
     // Hand-made structures and road paint are cheap to build once and are then handed out per chunk
-    this.medians = buildMarkings(this.net, this.fixed); this.land = buildLandmarks(this.fixed, this.fixedNear); buildLandmarks2(null, null, this.land); // their geometry is made with the chunk that needs it
-    const br = buildBridge(this.net, this.fixed), low = buildGalata(this.net, this.fixed, this.fixedNear), via = buildViaducts(this.net, this.fixed, this.fixedNear), biz = buildBusiness(this.net, this.lots, this.fixed, this.fixedNear); this.deck = new Map([...br.deck, ...low.deck, ...via.deck]); /* bridges and viaducts share no chunk */ for (const [c, t] of biz.deck) this.deck.set(c, [...(this.deck.get(c) ?? []), ...t]); this.land.colliders.push(...br.colliders, ...low.colliders, ...via.colliders, ...biz.colliders); this.land.props.push(...br.props, ...low.props, ...via.props, ...biz.props); this.bridgeLamps = [...br.lamps, ...low.lamps, ...via.lamps, ...biz.lamps]; this.land.colliders.push(...buildAvenue(this.net, this.lots, this.fixed, this.fixedNear)); this.beds(); this.directions(); this.signPosts();
-    for (const [b, m] of [[this.fixed, this.byChunk], [this.fixedNear, this.byChunkNear]] as const) for (const [k, s] of b.soups) { const i = k.indexOf('|'), c = k.slice(0, i), a = m.get(c), e: [string, Soup] = [k.slice(i + 1), s]; if (a) a.push(e); else m.set(c, [e]); }
+    this.medians = buildMarkings(this.net, this.fixed, this.heavy); this.land = buildLandmarks(this.fixed, this.fixedNear); buildLandmarks2(null, null, this.land); // their geometry is made with the chunk that needs it
+    const br = buildBridge(this.net, this.fixed), nb = buildBridge(this.net, this.heavy, NORTHERN), low = buildGalata(this.net, this.fixed, this.fixedNear), via = buildViaducts(this.net, this.fixed, this.fixedNear), biz = buildBusiness(this.net, this.lots, this.fixed, this.fixedNear); this.deck = new Map([...br.deck, ...nb.deck, ...low.deck, ...via.deck]); /* bridges and viaducts share no chunk */ for (const [c, t] of biz.deck) this.deck.set(c, [...(this.deck.get(c) ?? []), ...t]); this.land.colliders.push(...br.colliders, ...low.colliders, ...via.colliders, ...biz.colliders, ...nb.colliders); this.land.props.push(...br.props, ...low.props, ...via.props, ...biz.props, ...nb.props); this.bridgeLamps = [...br.lamps, ...low.lamps, ...via.lamps, ...biz.lamps, ...nb.lamps]; this.land.colliders.push(...buildAvenue(this.net, this.lots, this.fixed, this.fixedNear)); this.beds(); this.directions(); this.signPosts();
+    for (const [b, m] of [[this.fixed, this.byChunk], [this.heavy, this.byChunkHeavy], [this.fixedNear, this.byChunkNear]] as const) for (const [k, s] of b.soups) { const i = k.indexOf('|'), c = k.slice(0, i), a = m.get(c), e: [string, Soup] = [k.slice(i + 1), s]; if (a) a.push(e); else m.set(c, [e]); }
   }
   private readonly bridgeLamps: Dressing['lamps'];
   statics(): Statics { if (!this.dress) { this.dress = dressStreets(this.net, this.lots, [...this.medians, ...this.land.colliders]); this.dress.lamps.push(...this.bridgeLamps); } return { lots: this.lots, land: this.land, dress: this.dress, medians: this.medians }; }
@@ -62,7 +65,7 @@ export class CityGen {
     const x0 = cx * CHUNK, z0 = cz * CHUNK, k = chunkKey(cx, cz), g = buildGround(this.net, this.shade, { x0, z0, x1: x0 + CHUNK, z1: z0 + CHUNK });
     const strip = (o: ChunkedBuilder): [string, Soup][] => [...o.soups].map(([n, s]) => [n.slice(n.indexOf('|') + 1), s]);
     const walls = new ChunkedBuilder(1e6), none = new ChunkedBuilder(1e6), marks = new ChunkedBuilder(1e6); buildLandmarks2(marks, null, blank(), [cx, cz]); const b = buildBuildings(this.lotsBy.get(k) ?? [], walls, none, none);
-    this.underlay(x0, z0, g.builder); const flat = new Set(['paint', 'roadDecal', 'asphaltPatch', 'trackbed', 'rail', 'grass', 'curb']), fixed = [...(this.byChunk.get(k) ?? []), ...strip(marks)];
+    this.underlay(x0, z0, g.builder); const flat = new Set(['paint', 'roadDecal', 'asphaltPatch', 'trackbed', 'rail', 'grass', 'curb']), fixed = [...(this.byChunk.get(k) ?? []), ...(this.byChunkHeavy.get(k) ?? []), ...strip(marks)];
     return { cx, cz, ground: packSoups([...strip(g.builder), ...fixed.filter(([m]) => flat.has(m))]), walls: packSoups([...strip(walls), ...fixed.filter(([m]) => !flat.has(m))]), collision: [...[...g.collision.values()].map((c) => c.v), ...(this.deck.has(k) ? [this.deck.get(k)!] : [])].map(weld).filter((c) => c.i.length > 0), boxes: b.colliders, props: b.props };
   }
   near(cx: number, cz: number): NearChunk {
@@ -76,7 +79,7 @@ export class CityGen {
     // Streets as ribbons, lifted a little: the ground grid is too coarse to show them
     const ribbon = new ChunkedBuilder(CHUNK), roads = new Map<string, [string, Soup][]>(); for (const e of this.net.edges) { if (e.y) continue; for (const [w, up, c] of [[e.hw + e.road.walk, 0.45, 0.42], [e.hw, 0.75, 0.8]] as const) { if (!w) continue; const n = Math.max(1, Math.round(e.len / 16)); for (let i = 0; i < n; i++) { const p = along(e, (i * e.len) / n), q = along(e, ((i + 1) * e.len) / n), o = ribbon.soup((p.x + q.x) / 2, (p.z + q.z) / 2, c > 0.5 ? 'asphalt' : 'farLand'), V = [offsetPose(p, w), offsetPose(q, w), offsetPose(q, -w), offsetPose(p, -w)] as const; for (const j of [0, 1, 2, 0, 2, 3]) { const [x, z] = V[j]!; o.vert(x, heightAt(x, z) + up, z, 0, 1, 0, x, z, c, c * 0.98, c * 0.94); } } } }
     for (const [k, s] of ribbon.soups) { const i = k.indexOf('|'), c = k.slice(0, i), a = roads.get(c); if (a) a.push([k.slice(i + 1), s]); else roads.set(c, [[k.slice(i + 1), s]]); }
-    const marks = new ChunkedBuilder(CHUNK); buildFarLandmarks(marks); for (const [k, s] of marks.soups) { const i = k.indexOf('|'), c = k.slice(0, i), a = roads.get(c); if (a) a.push([k.slice(i + 1), s]); else roads.set(c, [[k.slice(i + 1), s]]); }
+    const marks = new ChunkedBuilder(CHUNK); buildFarLandmarks(marks); farBridge(this.net, marks); this.groves(marks); for (const [k, s] of marks.soups) { const i = k.indexOf('|'), c = k.slice(0, i), a = roads.get(c); if (a) a.push([k.slice(i + 1), s]); else roads.set(c, [[k.slice(i + 1), s]]); }
     for (const k of keys) {
       const [cx, cz] = k.split(',').map(Number) as [number, number], b = new ChunkedBuilder(1e6), g = b.soup(0, 0, 'farLand'), x0 = cx * CHUNK, z0 = cz * CHUNK;
       const tone = (x: number, z: number): RGB => { const [f, w] = this.net.fields(x, z); return f < 0 ? [0.075, 0.077, 0.08] : w < 0 ? [0.2, 0.19, 0.18] : coastField(x, z) > -30 ? [0.13, 0.17, 0.08] : [0.16, 0.165, 0.12]; };
@@ -85,11 +88,15 @@ export class CityGen {
         for (const j of [0, 1, 2, 0, 2, 3]) { const [a, c] = P[j]!, h = coastField(a, c) > 1 ? -2.5 : heightAt(a, c) - 0.1, nx = heightAt(a - 6, c) - heightAt(a + 6, c), nz = heightAt(a, c - 6) - heightAt(a, c + 6), l = Math.hypot(nx, 12, nz); g.vert(a, h, c, nx / l, 12 / l, nz / l, a, c, ...tone(a, c)); }
       }
       for (const l of this.lotsBy.get(k) ?? []) plainHouse(l, (m) => b.soup(0, 0, m));
-      let n = 0; for (const [m, q] of [...[...b.soups].map(([m, q]) => [m.slice(m.indexOf('|') + 1), q] as [string, Soup]), ...(roads.get(k) ?? []), ...(this.byChunk.get(k) ?? []).filter(([m]) => familyOf(m) === 'city')]) { list.push([m, q]); n += q.pos.length / 3; } sizes.push([k, n]);
+      let n = 0; for (const [m, q] of [...[...b.soups].map(([m, q]) => [m.slice(m.indexOf('|') + 1), q] as [string, Soup]), ...(roads.get(k) ?? []), ...(this.byChunk.get(k) ?? []).filter(([m]) => familyOf(m) === 'city' && m !== 'curb' && m !== 'grass' /* medians: flat strips nobody sees from here */)]) { list.push([m, q]); n += q.pos.length / 3; } sizes.push([k, n]);
     }
     const geo = packSoups(list)[0]!, ranges: Record<string, [number, number]> = {}; let at = 0; for (const [k, n] of sizes) { ranges[k] = [at, n]; at += n; } return { geo, ranges };
   }
 
+  /** Groves beside the northern bridge seen from afar: dark mounds where near by there are trees. */
+  private groves(b: ChunkedBuilder): void {
+    const r = new Rng(2323); for (const a of AREAS) if (a.per && a.poly) { const q = areaBox(a); for (let i = 0, n = ((q[2] - q[0]) * (q[3] - q[1])) / 620; i < n; i++) { const x = r.range(q[0], q[2]), z = r.range(q[1], q[3]), w = r.range(6, 11); if (areaField(a, x, z) < -w * 0.6 && this.net.deckAt(x, z) === null && !(this.lotsBy.get(chunkKey(chunkOf(x), chunkOf(z))) ?? []).some((l) => rectDist(l, x, z) < w * 0.7)) mound(b, x, heightAt(x, z) - 1, z, w, r.range(6, 9), r, 5); } }
+  }
   /** Dark skirt just below the ground: hides hairline cracks between the two ground resolutions. */
   private underlay(x0: number, z0: number, b: ChunkedBuilder): void {
     const s = b.soup(x0, z0, 'farLand'), k = 16, open = AREAS.filter((a) => a.mat === 'void'), low = new Map<number, number>();
