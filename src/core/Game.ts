@@ -30,6 +30,7 @@ import { stops } from '../gameplay/missions';
 import { Birds } from '../ai/birds';
 import { Cargo } from '../ai/cargo';
 import { Pigeons, type Threat } from '../ai/pigeons';
+import { Cats } from '../ai/catModel';
 import { buildTramTrack } from '../world/tram';
 import type { Vehicle } from '../vehicles/vehicle';
 import { LaneGraph, Signals } from '../ai/lanes';
@@ -45,7 +46,7 @@ const MOVE: MoveInput = { x: 0, z: 0, run: false, jump: false, walk: false };
 
 export class Game {
   state: State = 'loading'; settings: Settings = structuredClone(DEFAULTS); hour = START.hour; time = 0; frames = 0; fps = 0; frameMs = 0;
-  readonly view: View; readonly input: Input; sky!: Sky; weather!: Weather; world!: World; physics!: Physics; cam!: CameraRig; photo!: PhotoCamera; cinema!: CinematicCamera; player!: Player; lib!: VehicleLibrary; garage!: Garage; ride!: Occupancy; ferries!: Ferries; /** The red tram of İstiklal. */ tram!: StreetTram; birds!: Birds; cargo!: Cargo; pigeons!: Pigeons; private track!: THREE.Group; traffic!: Traffic; signals!: Signals; peds!: Pedestrians;
+  readonly view: View; readonly input: Input; sky!: Sky; weather!: Weather; world!: World; physics!: Physics; cam!: CameraRig; photo!: PhotoCamera; cinema!: CinematicCamera; player!: Player; lib!: VehicleLibrary; garage!: Garage; ride!: Occupancy; ferries!: Ferries; /** The red tram of İstiklal. */ tram!: StreetTram; birds!: Birds; cargo!: Cargo; pigeons!: Pigeons; cats!: Cats; private track!: THREE.Group; traffic!: Traffic; signals!: Signals; peds!: Pedestrians;
   /** Set while two people talk: who is in the picture. */
   talk: { speaker: THREE.Vector3; listener: THREE.Vector3; flip: boolean } | null = null;
   police!: Police; /** Takes the fine out of the wallet; wired by the director. */ onFine: (lira: number) => number = () => 0;
@@ -75,8 +76,9 @@ export class Game {
     const solid = new Map<number, { x: number; z: number; yaw: number; w: number; d: number }[]>(), cell = (x: number, z: number): number => Math.floor(x / 32) * 4096 + Math.floor(z / 32);
     for (const c of [...this.world.lots, ...this.world.colliders.filter((q) => (q.hx > 1.6 || q.hz > 1.6) && (q.tag === 'platform' ? q.y + q.hy - heightAt(q.x, q.z) > 0.45 : q.tag !== 'median' && q.tag !== 'invisible')).map((q) => ({ x: q.x, z: q.z, yaw: q.yaw, w: q.hx * 2, d: q.hz * 2 }))]) { const r = Math.hypot(c.w, c.d) / 2 + 1; for (let i = Math.floor((c.x - r) / 32); i <= Math.floor((c.x + r) / 32); i++) for (let j = Math.floor((c.z - r) / 32); j <= Math.floor((c.z + r) / 32); j++) { const k = i * 4096 + j, a = solid.get(k); if (a) a.push(c); else solid.set(k, [c]); } }
     const walled = (x: number, z: number): boolean => (solid.get(cell(x, z)) ?? []).some((c) => inside(c, x, z, 0.15));
-    this.peds = new Pedestrians(physics, new PedGraph(this.world.net, walled), this.world.net, this.signals, this.world.colliders); this.peds.max = this.settings.graphics.peds;
+    this.peds = new Pedestrians(physics, new PedGraph(this.world.net, walled), this.world.net, this.signals, this.world.colliders, this.world.lots); this.peds.max = this.settings.graphics.peds;
     await this.peds.load(people, 36, (v) => this.addCharacter(v));
+    this.cats = new Cats(this.world.net, this.world.dress.cats, physics, this.peds.graph.blocked); await this.cats.load(add);
     this.police = new Police(physics, this.lib, this.traffic, this.peds, this.signals, this.garage, this.world.net, this.view.scene); this.police.onMessage = (s) => this.onMessage(s); this.police.onSiren = (g) => Sound.current?.siren(this.state === 'playing' ? g : 0); this.police.onArrest = (f) => void this.arrested(f);
     // The driven car has a real headlight
     this.world.carLights = () => [...this.traffic.cars.map((c) => c.car), ...this.garage.active.filter((v) => v.lights && v !== this.driving).map((v) => ({ pos: v.rPos, quat: v.rQuat, info: v.info }))];
@@ -203,7 +205,7 @@ export class Game {
 
   private present(dt: number): void {
     const a = clamp(this.acc / STEP, 0, 1), p = this.player, s = this.settings, cam = this.view.camera, night = this.sky.state.night;
-    for (const c of this.garage.active) c.frame(a, night); this.traffic.frame(); this.peds.frame(dt, cam.position, this.visible); this.ride.update(dt); p.frame(a, dt); this.ferries.frame(this.time, cam.position); this.tram.frame(dt, night, cam.position); this.birds.frame(dt, this.time, cam.position, this.ferries.fleet); this.cargo.frame(dt, this.time, cam.position, this.visible); this.pigeons.frame(dt, this.time, cam.position, this.scares(), this.visible); this.track.visible = Math.hypot(cam.position.x + 1800, cam.position.z + 350) < 420;
+    for (const c of this.garage.active) c.frame(a, night); this.traffic.frame(); this.peds.frame(dt, cam.position, this.visible); this.ride.update(dt); p.frame(a, dt); this.ferries.frame(this.time, cam.position); this.tram.frame(dt, night, cam.position); this.birds.frame(dt, this.time, cam.position, this.ferries.fleet); this.cargo.frame(dt, this.time, cam.position, this.visible); this.pigeons.frame(dt, this.time, cam.position, this.scares(), this.visible); this.cats.frame(dt, this.time, cam.position, this.ride.phase === 'foot' && !this.tram.aboard && !this.ferries.aboard ? p : null, this.garage.active, this.visible); this.track.visible = Math.hypot(cam.position.x + 1800, cam.position.z + 350) < 420;
     const v = this.ride.vehicle, ph = this.ride.phase;
     if (!this.freeCam && this.state !== 'photo' && this.state !== 'cinema') { if (this.state === 'menu') this.cam.menu(this.time); else if (v && ph !== 'approach') this.cam.driving(v.rPos, v.rQuat, v.yaw, v.speed, v.info.length, v.info.height, dt, s, v.body); else if (this.tram.inside) this.cam.eyes(p.render, dt); else if (this.talk && ph === 'foot') this.cam.talk(this.talk.speaker, this.talk.listener, this.talk.flip, p.body); else this.cam.onFoot(ph === 'approach' ? p.view.root.position : p.render, p.speed, dt, s, this.ferries.aboard?.body ?? (this.tram.aboard ? this.tram.body : p.body)); }
     const d = this.driving; if (d) { d.toWorld([0, 0.75, d.info.length / 2 - 0.1], this.headlamp.position); d.toWorld([0, -0.6, d.info.length / 2 + 14], this.headlamp.target.position); } this.headlamp.intensity = d?.lights ? 260 * (0.25 + night) : 0; this.headlamp.target.updateMatrixWorld();

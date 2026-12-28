@@ -13,7 +13,7 @@ import type { BoxCollider, Placement } from './buildings';
 
 export interface ParkingBay { x: number; z: number; yaw: number; /** Always this model. */ id?: string }
 export interface Lamp { x: number; y: number; z: number; /** Width of the pool of light, 1 = street lamp. */ pool?: number }
-export interface Dressing { props: Placement[]; colliders: BoxCollider[]; bays: ParkingBay[]; lamps: Lamp[]; signs: { x: number; y: number; z: number; yaw: number; kind: 'ped' | 'noPark' | 'limit50' | 'yield' | 'park' | 'stop' }[]; signals: SignalPole[]; }
+export interface Dressing { props: Placement[]; colliders: BoxCollider[]; bays: ParkingBay[]; lamps: Lamp[]; signs: { x: number; y: number; z: number; yaw: number; kind: 'ped' | 'noPark' | 'limit50' | 'yield' | 'park' | 'stop' }[]; signals: SignalPole[]; /** Homes of the live cats (src/ai/cats.ts). */ cats: { x: number; z: number; yaw: number }[]; }
 /** One traffic light head, facing the arriving traffic of `edge` at `node`. */
 export interface SignalPole { x: number; y: number; z: number; yaw: number; node: string; edge: number }
 
@@ -25,7 +25,7 @@ class Spots {
 }
 
 export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[]): Dressing {
-  let r = new Rng(1923); const d: Dressing = { props: [], colliders: [], bays: [], lamps: [], signs: [], signals: [] };
+  let r = new Rng(1923); const d: Dressing = { props: [], colliders: [], bays: [], lamps: [], signs: [], signals: [], cats: [] };
   const taken = new Spots(); for (const c of busy) if (c.tag !== 'platform' && c.tag !== 'invisible' && c.tag !== 'hedge') { // long boxes are several spots; hedges stand behind the pavement
     const long = Math.max(c.hx, c.hz), n = Math.ceil(long / 8), ax = c.hx >= c.hz, sx = ax ? Math.cos(c.yaw) : Math.sin(c.yaw), sz = ax ? -Math.sin(c.yaw) : Math.cos(c.yaw); if (long > 60) continue;
     for (let i = 0; i < n; i++) { const t = -long + ((i + 0.5) * 2 * long) / n; taken.add(c.x + sx * t, c.z + sz * t, Math.max(Math.min(8, Math.min(c.hx, c.hz)), long / n)); }
@@ -128,7 +128,7 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
   d.props = d.props.filter((q) => !/boat|yacht/.test(q.id) || Math.hypot(q.x - quay.x, q.z - quay.z) > 20);
   for (const q of [...d.props]) {
     if (q.id === 'cart' && carts++ % 3 === 1) q.id = 'chestnut_cart'; if (q.id === 'yacht' && Math.hypot(q.x + 1991, q.z + 966) < 12) q.id = 'fish_boat';
-    if ((q.id === 'bench' || q.id === 'trash_bin') && few.chance(0.06)) { const k = q.id === 'bench' ? 1.25 : 0.6; d.props.push({ id: few.chance(0.5) ? 'cat' : 'cat_2', x: q.x + Math.cos(q.yaw) * k, y: q.y, z: q.z - Math.sin(q.yaw) * k, yaw: few.range(0, 6.28) }); }
+    if ((q.id === 'bench' || q.id === 'trash_bin') && few.chance(0.06)) { const k = q.id === 'bench' ? 1.25 : 0.6; d.cats.push({ x: q.x + Math.cos(q.yaw) * k, z: q.z - Math.sin(q.yaw) * k, yaw: q.yaw }); }
   }
   d.props.push({ id: 'fish_boat', x: quay.x, y: 0, z: quay.z, yaw: Math.PI / 2 });
   return d;
