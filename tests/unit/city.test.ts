@@ -4,11 +4,17 @@ import { BRIDGE, CHUNK, coastField, hasChunk, heightAt, playable, type V2 } from
 import { CityGen, chunkOf } from '../../src/world/gen';
 import { weld } from '../../src/world/pack';
 import { rectDist } from '../../src/world/lots';
+import { LaneGraph } from '../../src/ai/lanes';
 
 const net = new RoadNetwork(), gen = new CityGen();
 const lengthOf = (r: readonly V2[]): number => r.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - r[i]![0], p[1] - r[i]![1]), 0);
 
 describe('two-sided city', () => {
+  it('no way through a junction runs over the raised strip in the middle of a road', () => {
+    const strips = gen.statics().medians, bad = new Set<string>();
+    for (const c of new LaneGraph(net).connectors) { const n = net.nodes.get(c.node)!, near = strips.filter((m) => Math.hypot(m.x - n.x, m.z - n.z) < 45); for (const [x, z] of c.pts) for (const m of near) { const dx = x - m.x, dz = z - m.z, s = Math.sin(m.yaw), k = Math.cos(m.yaw); if (Math.abs(dx * k - dz * s) < m.hx + 0.3 && Math.abs(dx * s + dz * k) < m.hz + 0.3) bad.add(`${c.node} ${c.turn} ${c.a.edge.road.id} > ${c.b.edge.road.id}`); } }
+    expect([...bad]).toEqual([]);
+  });
   it('drives from Pendik over the bridge to Galata and back without a gap', () => {
     const a: V2 = [-20, 118], b: V2 = [-2860, -830];
     for (const r of [net.route(a, b), net.route(b, a)]) { expect(lengthOf(r)).toBeGreaterThan(4500); expect(lengthOf(r)).toBeLessThan(8000); for (let i = 2; i < r.length - 1; i++) expect(Math.hypot(r[i]![0] - r[i - 1]![0], r[i]![1] - r[i - 1]![1])).toBeLessThan(26); expect(r.some(([x, z]) => net.deckAt(x, z) !== null)).toBe(true); }

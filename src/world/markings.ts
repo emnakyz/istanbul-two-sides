@@ -60,7 +60,9 @@ export function buildMarkings(net: RoadNetwork, first: ChunkedBuilder, late = fi
       if (r.chance(0.42)) decal(D(q), q[0], q[1], yaw, 0.72, 0.72, roadSignUV('manhole'), 0.01);
       else { const w = r.range(0.9, 2.2), l = r.range(1.6, 6), k = r.range(0.84, 1), o = b.soup(q[0], q[1], 'asphaltPatch'); decal(o, q[0], q[1], yaw, w, l, [0, 0, w, l], 0.007, [k, k, k]); }
     }
-    if (road.median > 1 && !e.y) median(e, s0 + 1, s1 - 1, b, colliders, road.median / 2 - 0.25);
+    // The strip leaves room for every turn: behind a stop line, where a slip road leaves without a crossing, and for the loop at a dead end
+    const clear = (id: string, crossing: boolean, trim: number): number => (crossing ? trim + STOP_AT + 3.4 : net.nodes.get(id)!.edges.length < 2 ? 12 : Math.max(1, trim));
+    if (road.median > 1 && !e.y) median(e, clear(e.a, cA, e.trimA), e.len - clear(e.b, cB, e.trimB), b, colliders, road.median / 2 - 0.25);
   }
   return colliders;
 }
