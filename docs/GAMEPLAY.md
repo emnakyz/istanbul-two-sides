@@ -4,7 +4,7 @@ All in-game text and dialogue is in Turkish. The game starts on the Pendik shore
 
 ## Missions
 
-The story follows the search for Selim, a friend who has disappeared. There are fifteen missions; each unlocks the next. The last four tell what becomes of his pictures. A mission begins when you stand on its marker and press E.
+The story follows the search for Selim, a friend who has disappeared. There are sixteen missions; each unlocks the next. The last five tell what becomes of his pictures. A mission begins when you stand on its marker and press E.
 
 | No. | Title | In English | Reward |
 |---|---|---|---|
@@ -23,6 +23,7 @@ The story follows the search for Selim, a friend who has disappeared. There are 
 | 13 | Kırmızı Tramvay | The Red Tram | 3200 ₺ |
 | 14 | Levent’e Yetiş | Make It to Levent | 4200 ₺ |
 | 15 | İkinci Köprü | The Second Bridge | 4600 ₺ |
+| 16 | Denizin Altında | Under the Sea | 5000 ₺ |
 
 Some steps have a time limit. A mission fails when time runs out, the mission car is wrecked, or you leave the car far behind. You can retry it from the start or quit it.
 
@@ -31,6 +32,7 @@ Some steps have a time limit. A mission fails when time runs out, the mission ca
 - **On foot.** Walk, run, jump. Kerbs and slopes are walkable.
 - **Cars.** Stand beside a car and press F. Stop before getting out. R puts a car back on the road.
 - **Bridges.** The Bosphorus bridge, the northern bridge between Maslak and Kavacık and the Galata bridge can be driven across. The two Bosphorus bridges and their motorways form a ring.
+- **Tunnel.** Boğaz Tüneli leads from the shore road below Sultanahmet under the sea to Kadıköy. Headlights go on by themselves. On foot the route on the map avoids it.
 - **Ferries.** Two lines: Beşiktaş - Üsküdar and Karaköy - Kadıköy. Wait at the pier, press F when the ship has berthed, and walk on the stern deck during the crossing.
 - **Red tram.** It runs along İstiklal Avenue between Tünel, Galatasaray and Taksim. At a stop, go to an open door and press F; press F again at a stop to get off. The prompt at a stop tells how long it takes until the tram comes.
 - **İstiklal Avenue.** Pedestrians only; cars reach the edge of Taksim Square over İnönü Caddesi and Sıraselviler Caddesi.
