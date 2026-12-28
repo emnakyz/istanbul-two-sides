@@ -37,7 +37,7 @@ export class Occupancy {
   }
   private leave(): void { const v = this.vehicle; if (!v) return; v.driver = false; v.input = { throttle: 0, brake: 0, steer: 0, hand: true }; this.door(v, 0); this.vehicle = null; this.way = null; const pl = this.player; pl.frozen = false; pl.setCollision(true); }
   /** Out of the car immediately, without a clip (loading, restarting). */
-  eject(): void { if (!this.vehicle) return; this.leave(); this.player.view.setState(null); this.go('foot'); }
+  eject(): void { if (!this.vehicle) return; this.vehicle.body.setLinvel({ x: 0, y: 0, z: 0 }, true); /* it would run over whoever was just set down */ this.leave(); this.player.view.setState(null); this.go('foot'); }
   /** Straight into the driver's seat (restored save). */
   instant(v: Vehicle): void { this.eject(); this.vehicle = v; v.driver = true; this.player.frozen = true; this.player.setCollision(false); this.player.view.setState('drive', { fade: 0.01 }); this.go('driving'); }
 
