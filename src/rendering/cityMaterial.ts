@@ -31,7 +31,7 @@ const FLOOD = { uFloodA: { value: LIT.map((l) => new THREE.Vector4(l.x, l.z, Mat
  */
 const RM = ROOM, C0 = [0.5 / ROOM_GRID[0], 0.25 / ROOM_GRID[1]] as const, DAY = 0.3;
 const SHOP_WINDOW = `
-        vec3 P = -vViewPosition, X = dFdx(P), Y = dFdy(P), n0 = normalize(cross(X, Y)); float V = max(abs(dot(P, n0)), 0.05), xx = dot(X, X), xy = dot(X, Y), yy = dot(Y, Y);
+        vec3 P = -vViewPosition, X = -viewX, Y = -viewY, n0 = normalize(cross(X, Y)); float V = max(abs(dot(P, n0)), 0.05), xx = dot(X, X), xy = dot(X, Y), yy = dot(Y, Y);
         vec3 S = (P - n0 * dot(P, n0)) / max(V, 0.1 * length(P)); float sx = dot(S, X), sy = dot(S, Y), g = 1.0 / max(xx * yy - xy * xy, 1e-12);
         const vec2 cell = vec2(${f(C0[0])}, ${f(C0[1])}); vec2 c = floor(vCUv / cell), q = vCUv / cell - c, gx = dx / cell, gy = dy / cell, s = (gx * (sx * yy - sy * xy) + gy * (sy * xx - sx * xy)) * g;
         float room = (c.x + ${f(ROOM_GRID[0])} * (${f(ROOM_GRID[1] * 2 - 1)} - c.y)) * 3.0, k = ${f(RM.from)} / ${f(RM.from + RM.front)}, z = 1.0 + ${f(RM.front)} / V;
@@ -56,7 +56,7 @@ const CURTAIN = `
         float busy = step(h2, lamp * 0.55), lit = mix(lamp * 0.62, max(busy * step(0.08, h3), step(h3, lamp * 0.5)) * (0.55 + 0.45 * mix(0.5, h4, fine)), wide); gLit = lit * smoothstep(0.12, 0.45, uNight + 0.1 * h2);
         vec3 room = vec3(0.17, 0.165, 0.155), warm = mix(vec3(1.0, 0.8, 0.56), vec3(0.86, 0.95, 1.0), smoothstep(0.35, 0.65, h2)); float glare = mix(1.7, 0.75, fine); /* from afar the lamps are all that is left of a lit room */
         if (max(w.x, w.y) < 0.4) { // the view into the room: how far the line of sight moves on the wall per metre of depth, as in the shop windows
-          vec3 P = -vViewPosition, X = dFdx(P), Y = dFdy(P), n0 = cross(X, Y); n0 /= max(length(n0), 1e-12); float V = max(abs(dot(P, n0)), 0.05), xx = dot(X, X), xy = dot(X, Y), yy = dot(Y, Y); // on the rim of a triangle both may point the same way: one NaN would blacken the whole picture
+          vec3 P = -vViewPosition, X = -viewX, Y = -viewY, n0 = cross(X, Y); n0 /= max(length(n0), 1e-12); float V = max(abs(dot(P, n0)), 0.05), xx = dot(X, X), xy = dot(X, Y), yy = dot(Y, Y); // on the rim of a triangle both may point the same way: one NaN would blacken the whole picture
           vec3 S = (P - n0 * dot(P, n0)) / max(V, 0.1 * length(P)); float sx = dot(S, X), sy = dot(S, Y), g = 1.0 / max(xx * yy - xy * xy, 1e-12); vec2 s = clamp((dx * (sx * yy - sy * xy) + dy * (sy * xx - sx * xy)) * g, -40.0, 40.0);
           float D = 5.0 + 5.0 * h2, up = s.y > 0.0 ? 1.0 : 0.0, t = min(D, (up - q.y) / (abs(s.y) < 1e-4 ? 1e-4 : s.y)), k = smoothstep(0.4, 0.2, max(w.x, w.y)); vec2 e = vCUv + s * t; vec3 seen; float shine = 0.0;
           if (t >= D) { float a = fract(sin(floor(e.x / 3.0) * 17.3 + c.y * 5.1) * 9631.7); seen = mix(vec3(0.34, 0.32, 0.29), vec3(0.2, 0.25, 0.3), a) * (0.8 + 0.4 * step(0.5, fract(e.x / 3.0 + a))) * mix(0.55, 1.0, smoothstep(0.28, 0.42, e.y - c.y)); }
@@ -145,7 +145,8 @@ export function cityMaterial(o: { decal?: boolean } = {}): THREE.MeshStandardMat
       }`)
       .replace('#include <map_fragment>', `
       int fl = int(vLA.z + 0.5); gGround = (fl & ${FLAG.ground}) != 0; gNR = vec4(0.5, 0.5, 1.0, 0.0); gPuddle = 0.0;
-      vec2 dx = dFdx(vCUv), dy = dFdy(vCUv), nUv = gGround ? vWPos.xz : vec2(vWPos.x + vWPos.z, vWPos.y * 1.7);
+      // All derivatives are taken here: inside a branch they make Direct3D work out both of its sides for every pixel
+      vec3 viewX = dFdx(vViewPosition), viewY = dFdy(vViewPosition); vec2 dx = dFdx(vCUv), dy = dFdy(vCUv), wP = fwidth(vWPos.xz), nUv = gGround ? vWPos.xz : vec2(vWPos.x + vWPos.z, vWPos.y * 1.7);
       gMacro = texture2D(uNoise, nUv * 0.011).r * 0.6 + texture2D(uNoise, nUv * 0.057).g * 0.4; float nB = texture2D(uNoise, nUv * 0.03).g, nC = texture2D(uNoise, nUv * 0.035).r + (texture2D(uNoise, nUv * 0.21).b - 0.5) * 0.08;
       gShop = (fl & ${FLAG.atlas}) != 0 && (fl & ${FLAG.advert}) == 0 && vCUv.x < 0.5 && vCUv.y > 0.25 && vCUv.y < 0.5; if (gShop) { ${SHOP_WINDOW} } gCurtain = (fl & ${FLAG.curtain}) != 0; gPane = gLit = 0.0;
       if (gCurtain) { ${CURTAIN} }
@@ -162,15 +163,15 @@ export function cityMaterial(o: { decal?: boolean } = {}): THREE.MeshStandardMat
         float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), dry = smoothstep(0.47, 0.72, nB * 0.6 + nC * 0.4), worn = smoothstep(0.6, 0.78, texture2D(uNoise, nUv * 0.13).r);
         diffuseColor.rgb = mix(mix(vec3(l), diffuseColor.rgb, 0.8), l * vec3(1.42, 1.02, 0.42), 0.12 + 0.42 * dry + 0.25 * worn) * (0.9 + 0.22 * dry); }
       if ((fl & ${FLAG.bands}) != 0) { // darker granite courses every 7.2 m, fields in slightly different tones, worn and stained
-        vec2 q = vWPos.xz / 7.2, c = floor(q), e = abs(fract(q) - 0.5), w = fwidth(q); float j = max(smoothstep(0.481 - w.x, 0.481 + w.x, e.x), smoothstep(0.481 - w.y, 0.481 + w.y, e.y));
+        vec2 q = vWPos.xz / 7.2, c = floor(q), e = abs(fract(q) - 0.5), w = wP / 7.2; float j = max(smoothstep(0.481 - w.x, 0.481 + w.x, e.x), smoothstep(0.481 - w.y, 0.481 + w.y, e.y));
         diffuseColor.rgb *= mix(vec3(0.94 + 0.1 * fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453)), vec3(0.72, 0.73, 0.75), j * clamp(1.0 - max(w.x, w.y) * 1.5, 0.0, 1.0)); }
-      if ((fl & ${FLAG.slabs}) != 0) { vec2 q = vWPos.xz / 0.9, c = floor(q), e = abs(fract(q) - 0.5), w = fwidth(q); float j = max(smoothstep(0.494 - w.x, 0.494 + w.x, e.x), smoothstep(0.494 - w.y, 0.494 + w.y, e.y));
+      if ((fl & ${FLAG.slabs}) != 0) { vec2 q = vWPos.xz / 0.9, c = floor(q), e = abs(fract(q) - 0.5), w = wP / 0.9; float j = max(smoothstep(0.494 - w.x, 0.494 + w.x, e.x), smoothstep(0.494 - w.y, 0.494 + w.y, e.y));
         diffuseColor.rgb *= (0.88 + 0.16 * fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453)) * (1.0 - 0.45 * j * clamp(1.0 - max(w.x, w.y) * 2.0, 0.0, 1.0)); }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(min(1.0, gNR.b * vLB.w) * mix(0.9, 1.08, gMacro), 0.05, 1.0);
         roughnessFactor = gGround ? mix(roughnessFactor, mix(0.17 + 0.2 * gMacro, 0.04, gPuddle), uWet * 0.94) : mix(roughnessFactor, roughnessFactor * 0.6, uWet);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLC.x * (1.0 - gPane);')
       .replace('#include <normal_fragment_maps>', `if (gNR.w > 0.5) {
-        vec3 q0 = dFdx(vViewPosition), q1 = dFdy(vViewPosition), q1p = cross(q1, normal), q0p = cross(normal, q0), T = q1p * dx.x + q0p * dy.x, B = q1p * dx.y + q0p * dy.y; float dt = max(dot(T, T), dot(B, B));
+        vec3 q0 = viewX, q1 = viewY, q1p = cross(q1, normal), q0p = cross(normal, q0), T = q1p * dx.x + q0p * dy.x, B = q1p * dx.y + q0p * dy.y; float dt = max(dot(T, T), dot(B, B));
         vec2 nn = (gNR.rg * 2.0 - 1.0) * vLA.w; vec3 geoN = normal; if (dt > 0.0) normal = normalize(-(T * nn.x + B * nn.y) * inversesqrt(dt) + normal * sqrt(max(0.05, 1.0 - dot(nn, nn))));
         normal = normalize(mix(normal, geoN, max(gPuddle * 0.92, gGround ? uWet * 0.45 : 0.0))); // a film of water fills the grain
         if (gGround && uRain > 0.01 && dx.x * dx.x + dy.y * dy.y < 0.01) { vec2 r = rings(vWPos.xz) * uRain * (0.06 + 0.2 * gPuddle) * smoothstep(26.0, 6.0, length(vViewPosition)); normal = normalize(normal + (viewMatrix * vec4(r.x, 0.0, r.y, 0.0)).xyz); } }`)
