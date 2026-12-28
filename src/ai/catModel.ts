@@ -2,7 +2,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { patch } from '../rendering/materials';
-import { COATS, MAX_CATS, type Cat } from './cats';
+import type { Physics } from '../physics/physics';
+import { coastField } from '../world/plan';
+import type { RoadNetwork } from '../world/roads';
+import { World } from '../world/world';
+import { COATS, Colony, MAX_CATS, catHomes, type Cat, type Scare, type Walker } from './cats';
 
 // ---- coats ------------------------------------------------------------------------------------------------------
 type Zone = 'back' | 'side' | 'belly' | 'chest' | 'face' | 'muzzle' | 'ear' | 'leg' | 'paw' | 'tail' | 'tip' | 'eye' | 'pupil' | 'nose';
@@ -49,27 +53,27 @@ const flat = (zone: Zone) => (): Zone => zone;
 export const UPPER = 0.11, LOWER = 0.115, TAIL = 0.1;
 export function catGeometry(): { body: THREE.BufferGeometry; head: THREE.BufferGeometry; upper: THREE.BufferGeometry; lower: THREE.BufferGeometry; tail: THREE.BufferGeometry } {
   // Body: rump, haunches, waist, deep chest; origin in the middle
-  const body = loft([[0, 0.01, -0.2, 0.025, 0.03], [0, 0.008, -0.175, 0.062, 0.066], [0, 0.004, -0.13, 0.078, 0.084], [0, 0, -0.075, 0.072, 0.078], [0, 0.002, -0.02, 0.066, 0.072], [0, 0, 0.035, 0.07, 0.078], [0, -0.004, 0.09, 0.074, 0.086], [0, 0.004, 0.135, 0.064, 0.074], [0, 0.015, 0.17, 0.03, 0.038]], 12,
+  const body = loft([[0, 0.01, -0.2, 0.025, 0.03], [0, 0.008, -0.175, 0.062, 0.066], [0, 0.004, -0.13, 0.078, 0.084], [0, 0, -0.075, 0.072, 0.078], [0, 0.002, -0.02, 0.066, 0.072], [0, 0, 0.035, 0.07, 0.078], [0, -0.004, 0.09, 0.074, 0.086], [0, 0.004, 0.135, 0.064, 0.074], [0, 0.015, 0.17, 0.03, 0.038]], 10,
     (i, _s, sn) => (sn < -0.6 ? (i > 5 ? 'chest' : 'belly') : sn > 0.45 ? 'back' : i > 6 && sn < 0 ? 'chest' : 'side'));
   // Head and neck, origin at the root of the neck
   const eye = (side: number): THREE.BufferGeometry[] => [
-    loft([[side * 0.026, 0.092, 0.098, 0.004, 0.004], [side * 0.027, 0.092, 0.106, 0.013, 0.012], [side * 0.028, 0.092, 0.112, 0.006, 0.006]], 6, flat('eye')),
+    loft([[side * 0.027, 0.092, 0.104, 0.013, 0.012], [side * 0.028, 0.092, 0.112, 0.006, 0.006]], 6, flat('eye')),
     loft([[side * 0.028, 0.092, 0.111, 0.0035, 0.01], [side * 0.028, 0.092, 0.1145, 0.0015, 0.005]], 4, flat('pupil')),
   ];
-  const ear = (side: number): THREE.BufferGeometry => loft([[side * 0.038, 0.11, 0.055, 0.027, 0.014], [side * 0.047, 0.142, 0.052, 0.015, 0.008], [side * 0.054, 0.17, 0.05, 0.002, 0.002]], 6, (i) => (i === 2 ? 'back' : 'ear'));
+  const ear = (side: number): THREE.BufferGeometry => loft([[side * 0.038, 0.11, 0.055, 0.027, 0.014], [side * 0.047, 0.142, 0.052, 0.015, 0.008], [side * 0.054, 0.17, 0.05, 0.002, 0.002]], 4, (i) => (i === 2 ? 'back' : 'ear'));
   const head = joined([
-    loft([[0, -0.015, -0.045, 0.048, 0.05], [0, 0.025, 0.005, 0.042, 0.044], [0, 0.065, 0.035, 0.04, 0.04]], 8, (_i, _s, sn) => (sn < -0.4 ? 'chest' : 'side')),
-    loft([[0, 0.08, 0.0, 0.026, 0.024], [0, 0.082, 0.022, 0.056, 0.05], [0, 0.08, 0.055, 0.067, 0.056], [0, 0.076, 0.085, 0.058, 0.048], [0, 0.07, 0.108, 0.03, 0.028]], 10, (i, s, sn) => (i >= 3 && sn < -0.15 ? 'muzzle' : s === 0 || s === 2 || s === 8 ? 'back' : 'face')),
-    loft([[0, 0.063, 0.095, 0.034, 0.026], [0, 0.06, 0.116, 0.025, 0.019], [0, 0.061, 0.127, 0.009, 0.007]], 8, flat('muzzle')),
+    loft([[0, -0.05, -0.012, 0.03, 0.032], [0, 0.012, 0.008, 0.044, 0.047], [0, 0.065, 0.035, 0.04, 0.04]], 7, (_i, _s, sn) => (sn < -0.4 ? 'chest' : 'side')),
+    loft([[0, 0.08, 0.0, 0.026, 0.024], [0, 0.082, 0.022, 0.056, 0.05], [0, 0.08, 0.055, 0.067, 0.056], [0, 0.076, 0.085, 0.058, 0.048], [0, 0.07, 0.108, 0.03, 0.028]], 9, (i, s, sn) => (i >= 3 && sn < -0.15 ? 'muzzle' : s === 0 || s === 2 || s === 7 ? 'back' : 'face')),
+    loft([[0, 0.063, 0.095, 0.034, 0.026], [0, 0.06, 0.116, 0.025, 0.019], [0, 0.061, 0.127, 0.009, 0.007]], 6, flat('muzzle')),
     loft([[0, 0.07, 0.123, 0.009, 0.006], [0, 0.069, 0.131, 0.004, 0.003]], 4, flat('nose')),
     ...eye(1), ...eye(-1), ear(1), ear(-1),
   ]);
-  const upper = loft([[0, 0.016, 0, 0.014, 0.018], [0, -0.008, 0, 0.028, 0.036], [0, -0.06, 0, 0.022, 0.026], [0, -UPPER, 0, 0.017, 0.019], [0, -UPPER - 0.012, 0, 0.006, 0.007]], 6, (i) => (i === 2 ? 'leg' : 'side'));
+  const upper = loft([[0, 0.016, 0, 0.014, 0.018], [0, -0.008, 0, 0.028, 0.036], [0, -0.06, 0, 0.022, 0.026], [0, -UPPER - 0.008, 0, 0.015, 0.017]], 5, (i) => (i === 2 ? 'leg' : 'side'));
   const lower = joined([
-    loft([[0, 0.012, 0, 0.01, 0.011], [0, -0.008, 0, 0.018, 0.02], [0, -0.06, 0, 0.0135, 0.015], [0, -LOWER + 0.012, 0, 0.0135, 0.015]], 6, (i) => (i === 3 ? 'paw' : 'leg')),
-    loft([[0, -LOWER + 0.008, -0.022, 0.01, 0.008], [0, -LOWER + 0.006, 0, 0.022, 0.017], [0, -LOWER + 0.003, 0.022, 0.022, 0.014], [0, -LOWER, 0.036, 0.011, 0.007]], 6, flat('paw')),
+    loft([[0, 0.012, 0, 0.01, 0.011], [0, -0.045, 0, 0.0145, 0.016], [0, -LOWER + 0.012, 0, 0.0135, 0.015]], 5, (i) => (i === 2 ? 'paw' : 'leg')),
+    loft([[0, -LOWER + 0.008, -0.022, 0.01, 0.008], [0, -LOWER + 0.005, 0.014, 0.022, 0.016], [0, -LOWER, 0.036, 0.011, 0.007]], 5, flat('paw')),
   ]);
-  const tail = loft([[0, 0, 0.018, 0.012, 0.012], [0, 0, -0.005, 0.023, 0.023], [0, 0, -0.05, 0.021, 0.021], [0, 0, -TAIL + 0.004, 0.019, 0.019], [0, 0, -TAIL - 0.016, 0.008, 0.008]], 7, (i) => (i > 3 ? 'tip' : 'tail'));
+  const tail = loft([[0, 0, 0.018, 0.012, 0.012], [0, 0, -0.008, 0.023, 0.023], [0, 0, -TAIL + 0.004, 0.019, 0.019], [0, 0, -TAIL - 0.016, 0.008, 0.008]], 6, (i) => (i > 2 ? 'tip' : 'tail'));
   return { body, head, upper, lower, tail };
 }
 
@@ -156,4 +160,24 @@ export class CatMeshes {
   }
 
   dispose(): void { this.root.removeFromParent(); for (const p of this.parts) { p.mesh.geometry.dispose(); p.mesh.dispose(); } this.material.dispose(); }
+}
+
+// ---- in the world -----------------------------------------------------------------------------------------------
+export class Cats {
+  readonly colony: Colony; readonly ground: (x: number, z: number, y?: number) => number; readonly sea: (x: number, z: number) => boolean; private readonly meshes = new CatMeshes(); private readonly walker: Walker = { x: 0, z: 0, speed: 0 }; private readonly scares: Scare[] = []; private readonly pool: Scare[] = [];
+  constructor(net: RoadNetwork, homes: readonly { x: number; z: number; yaw: number }[], physics: Physics, blocked: (x: number, z: number) => boolean, add: (o: THREE.Object3D) => void) {
+    this.ground = (x, z, y) => World.surface(x, z, net, y); this.sea = (x, z) => coastField(x, z) > -0.5;
+    // Dry land, off the carriageway, outside houses, and no wall, furniture or car in the way
+    this.colony = new Colony(catHomes(net, homes), { height: this.ground, free: (x, y, z) => !this.sea(x, z) && net.fields(x, z)[0] > 0.2 && !blocked(x, z) && physics.capsuleFree(x, y, z, 0.2, 0.05) });
+    add(this.meshes.root);
+  }
+  /** Drawn frames move the cats, as they do the birds. */
+  frame(dt: number, time: number, cam: THREE.Vector3, player: { pos: THREE.Vector3; speed: number } | null, cars: Iterable<{ pos: THREE.Vector3; speed: number }>, seen: (x: number, z: number) => boolean): void {
+    if (dt <= 0) return;
+    this.scares.length = 0; let n = 0;
+    for (const c of cars) if (Math.abs(c.speed) > 1) { const s = (this.pool[n++] ??= { x: 0, z: 0, r: 0 }); s.x = c.pos.x; s.z = c.pos.z; s.r = 4 + Math.abs(c.speed) * 0.8; /* a fast car is noticed earlier */ this.scares.push(s); }
+    if (player) { this.walker.x = player.pos.x; this.walker.z = player.pos.z; this.walker.speed = Math.abs(player.speed); }
+    this.colony.step(dt, cam.x, cam.z, player ? this.walker : null, this.scares, seen);
+    this.meshes.update(this.colony.cats, time);
+  }
 }

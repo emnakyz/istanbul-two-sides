@@ -15,9 +15,15 @@ import type { Signals } from './lanes';
 import type { Obstacle } from './traffic';
 
 export interface Mover { x: number; z: number; vx: number; vz: number; r: number; half: number; /** Heading of a tram: people walk round it and step off its track without a fright. */ yaw?: number }
-interface Ped { view: CharacterView; body: RAPIER.RigidBody; x: number; z: number; y: number; vx: number; vz: number; yaw: number; at: PedNode; link: PedLink | null; pref: number; side: number; wait: number; stuck: number; pause: number; dodge: number; dx: number; dz: number; live: boolean; anim: number; idle: string | null; old: boolean; /** In a suit: met most often among the office towers. */ office: boolean; mate: Ped | null; seat: boolean; avoid: number; avoidT: number; tick: number }
+interface Ped { view: CharacterView; body: RAPIER.RigidBody; x: number; z: number; y: number; vx: number; vz: number; yaw: number; at: PedNode; link: PedLink | null; pref: number; side: number; wait: number; stuck: number; pause: number; dodge: number; dx: number; dz: number; live: boolean; anim: number; idle: string | null; old: boolean; /** In a suit: met most often among the office towers. */ office: boolean; mate: Ped | null; seat: boolean; avoid: number; avoidT: number; tick: number; /** Way to face while stopped at a shop window. */ face: number | null }
 interface Spot { x: number; z: number; yaw: number; seat: boolean }
 const RAD = 0.27;
+
+/** Heading towards a house front within 3 m to one side of somebody walking along (ux, uz), or null: there is a window to look into. */
+export function windowYaw(blocked: (x: number, z: number) => boolean, x: number, z: number, ux: number, uz: number): number | null {
+  for (const d of [1.2, 2, 2.8]) for (const s of [1, -1]) if (blocked(x - uz * s * d, z + ux * s * d)) return Math.atan2(-uz * s, ux * s);
+  return null;
+}
 
 export class Pedestrians {
   readonly peds: Ped[] = []; max = 0; private readonly rng = new Rng(4141); private spawnT = 0; private readonly grid = new Map<number, { x: number; z: number; r: number }[]>(); dodges = 0; readonly root = new THREE.Group();
@@ -41,7 +47,7 @@ export class Pedestrians {
     for (let i = 0; i < count; i++) {
       const view = await CharacterView.create(ids[i % ids.length]!); add(view); view.root.visible = false; const id = ids[i % ids.length]!, old = id === 'ped_03' || id === 'ped_11'; view.root.scale.setScalar(old ? this.rng.range(0.93, 0.98) : this.rng.range(0.94, 1.06));
       const body = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0)); this.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.6, 0.25).setTranslation(0, 0.86, 0).setCollisionGroups(groups(GROUP.npc, GROUP.player)), body);
-      this.peds.push({ view, body, x: 0, z: 0, y: -50, vx: 0, vz: 0, yaw: 0, at: this.graph.nodes[0]!, link: null, pref: 1.3, side: 0, wait: 0, stuck: 0, pause: 0, dodge: 0, dx: 0, dz: 0, live: false, anim: 0, idle: null, old, office: id === 'ped_04' || id === 'ped_11', mate: null, seat: false, avoid: 0, avoidT: 0, tick: i });
+      this.peds.push({ view, body, x: 0, z: 0, y: -50, vx: 0, vz: 0, yaw: 0, at: this.graph.nodes[0]!, link: null, pref: 1.3, side: 0, wait: 0, stuck: 0, pause: 0, dodge: 0, dx: 0, dz: 0, live: false, anim: 0, idle: null, old, office: id === 'ped_04' || id === 'ped_11', mate: null, seat: false, avoid: 0, avoidT: 0, tick: i, face: null });
     }
   }
   get active(): number { return this.peds.reduce((n, p) => n + (p.live ? 1 : 0), 0); }
@@ -81,11 +87,14 @@ export class Pedestrians {
       const q = free.find((o) => o !== p && !o.live);
       if (q && live < max && p.pause <= 0 && this.rate(p.x, p.z, focus, visible) > 0 && this.rng.chance(t ? 0.5 : 0.28)) { // two walking together
         this.place(q, p.at, p.x, p.z); q.link = p.link; q.mate = p; q.pref = p.pref; p.side = -0.3; q.side = 0.32; const l = p.link; if (l) { const L = l.len || 1; q.x -= ((l.to.z - p.at.z) / L) * 0.62; q.z += ((l.to.x - p.at.x) / L) * 0.62; } if (this.graph.blocked(q.x, q.z)) { q.x = p.x; q.z = p.z; } q.yaw = p.yaw; q.body.setTranslation({ x: q.x, y: q.y, z: q.z }, true); live++;
+        // Where the street is for walking, now and then three: the third on the other side of the first
+        const u = t && l && live < max && this.rng.chance(0.3) ? free.find((o) => !o.live) : undefined;
+        if (u && l) { const L = l.len || 1; this.place(u, p.at, p.x + ((l.to.z - p.at.z) / L) * 0.62, p.z - ((l.to.x - p.at.x) / L) * 0.62); u.link = l; u.mate = p; u.pref = p.pref; u.side = -0.95; u.yaw = p.yaw; if (this.graph.blocked(u.x, u.z)) { u.x = p.x; u.z = p.z; } u.body.setTranslation({ x: u.x, y: u.y, z: u.z }, true); live++; }
       }
     }
   }
   private place(p: Ped, n: PedNode, x: number, z: number): void {
-    p.live = true; p.at = n; p.x = x; p.z = z; p.y = World.surface(x, z, this.net, n.y); p.vx = p.vz = 0; p.wait = p.stuck = p.dodge = p.pause = p.avoidT = 0; p.idle = null; p.seat = false; p.mate = null; p.view.setState(null); p.view.root.visible = true;
+    p.live = true; p.at = n; p.x = x; p.z = z; p.y = World.surface(x, z, this.net, n.y); p.vx = p.vz = 0; p.wait = p.stuck = p.dodge = p.pause = p.avoidT = 0; p.idle = null; p.face = null; p.seat = false; p.mate = null; p.view.setState(null); p.view.root.visible = true;
   }
   private spawn(p: Ped, focus: THREE.Vector3, visible: (x: number, z: number) => boolean): boolean {
     const taken = (x: number, z: number, r: number): boolean => this.peds.some((o) => o.live && Math.hypot(o.x - x, o.z - z) < r);
@@ -138,12 +147,14 @@ export class Pedestrians {
       if (p.mate && (!p.mate.live || Math.hypot(p.mate.x - p.x, p.mate.z - p.z) > 6)) p.mate = null;
       if (p.pause > 0) {
         p.pause -= STEP; if (!p.idle) { const m = p.mate ?? this.peds.find((o) => o.mate === p); p.idle = m ? 'talk' : this.rng.pick(['phone', 'phone', 'listen']); if (!p.view.has(p.idle)) p.idle = 'idle'; p.view.setState(p.idle, { fade: 0.35 }); if (m) p.yaw = Math.atan2(m.x - p.x, m.z - p.z); }
-        if (p.pause <= 0) { p.idle = null; p.view.setState(null, { fade: 0.35 }); if (p.seat) { p.seat = false; p.x += Math.sin(p.yaw) * 0.55; p.z += Math.cos(p.yaw) * 0.55; } if (!p.link) this.choose(p, null); }
+        if (p.pause <= 0) { p.idle = null; p.face = null; p.view.setState(null, { fade: 0.35 }); if (p.seat) { p.seat = false; p.x += Math.sin(p.yaw) * 0.55; p.z += Math.cos(p.yaw) * 0.55; } if (!p.link) this.choose(p, null); }
         else if (p.seat) { p.body.setNextKinematicTranslation({ x: p.x, y: p.y, z: p.z }); continue; }
       } else if (l) {
         // Keep to the right of the link so that opposite flows pass each other
         const L = l.len || 1, ux = (l.to.x - p.at.x) / L, uz = (l.to.z - p.at.z) / L, tx = l.to.x - uz * p.side, tz = l.to.z + ux * p.side, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), done = (p.x - p.at.x) * ux + (p.z - p.at.z) * uz;
         if (d < 0.7 || done > l.len - 0.2) { const from = p.at; p.at = l.to; this.choose(p, from); if ((!p.mate || this.throng) && !p.link?.cross && this.rng.chance(this.throng ? 0.05 : 0.015)) p.pause = this.rng.range(5, 16); continue; }
+        // Somebody alone stops at a shop window now and then
+        if (p.tick % 60 === 0 && !p.mate && !l.cross && this.rng.chance(0.025) && !this.peds.some((o) => o.mate === p)) { const yaw = windowYaw(this.graph.blocked, p.x, p.z, ux, uz); if (yaw !== null) { p.face = yaw; p.pause = this.rng.range(4, 11); p.idle = p.view.has('idle_look') ? 'idle_look' : 'idle'; p.view.setState(p.idle, { fade: 0.35 }); continue; } }
         speed = p.pref; const m = p.mate; if (m && m.link === l) speed = m.pause > 0 ? 0 : p.pref * clamp(1 + ((m.x - p.x) * ux + (m.z - p.z) * uz) * 0.5, 0.6, 1.35);
         if (l.cross && done < 1) {
           if (!this.mayCross(p, l, cars)) { speed = 0; p.wait += STEP; if (p.wait > 40) { this.choose(p, null); continue; } if (p.view.has('idle_look')) p.view.setState('idle_look', { fade: 0.4 }); } // looks at the lights and the traffic
@@ -175,7 +186,7 @@ export class Pedestrians {
       for (const o of this.peds) if (o !== p && o.live && !o.seat) { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz); if (d < 0.5) { const k = (0.5 - d) * 0.5; this.move(p, (d > 0.01 ? dx / d : 1) * k, (d > 0.01 ? dz / d : 0) * k); } }
       // The player is solid: a walker gives way instead of shoving him along, and turns back if he stays in the way
       if (player) { const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz); if (d < 0.62 && d > 0.01) { this.move(p, (dx / d) * (0.62 - d), (dz / d) * (0.62 - d)); p.stuck += STEP * 3; } }
-      const v = Math.hypot(p.vx, p.vz); if (v > 0.15) p.yaw = dampAngle(p.yaw, Math.atan2(p.vx, p.vz), 7, STEP); else if (l?.cross && speed === 0) p.yaw = dampAngle(p.yaw, Math.atan2(gx, gz), 4, STEP);
+      const v = Math.hypot(p.vx, p.vz); if (v > 0.15) p.yaw = dampAngle(p.yaw, Math.atan2(p.vx, p.vz), 7, STEP); else if (p.face !== null) p.yaw = dampAngle(p.yaw, p.face, 4, STEP); else if (l?.cross && speed === 0) p.yaw = dampAngle(p.yaw, Math.atan2(gx, gz), 4, STEP);
       p.y = damp(p.y, World.surface(p.x, p.z, this.net, p.y), 14, STEP); p.stuck = speed > 0 && v < 0.25 ? p.stuck + STEP : Math.max(0, p.stuck - STEP * 2);
       if (p.stuck > 2.5) { p.stuck = 0; p.mate = null; const a = p.at; p.at = p.link?.to ?? a; p.link = p.at.links.find((q) => q.to === a) ?? null; if (!p.link) this.choose(p, null); p.side = this.rng.range(-0.2, 0.55); }
       p.body.setNextKinematicTranslation({ x: p.x, y: p.y, z: p.z });

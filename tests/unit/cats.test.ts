@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catGeometry } from '../../src/ai/catModel';
 import { Colony, MAX_CATS, REACH, catHomes, type CatWorld, type Walker } from '../../src/ai/cats';
+import { windowYaw } from '../../src/ai/pedestrians';
 import { RoadNetwork } from '../../src/world/roads';
 
 /** Flat ground with a wall at x = 3. */
@@ -35,6 +36,13 @@ describe('cats', () => {
   it('stays within the triangle budget', () => {
     const g = catGeometry(), per = { body: 1, head: 1, upper: 4, lower: 4, tail: 3 };
     let n = 0; for (const [k, v] of Object.entries(per)) n += (g[k as keyof typeof per].index!.count / 3) * v;
-    expect(n).toBeLessThan(1600);
+    expect(n).toBeLessThan(960);
+  });
+});
+
+describe('window shopping', () => {
+  it('faces the house front beside the walker, and nothing where there is none', () => {
+    // walking north (+z) with a house to the east (x > 2)
+    const yaw = windowYaw((x) => x > 2, 0, 0, 0, 1)!; expect(Math.sin(yaw)).toBeCloseTo(1); expect(windowYaw(() => false, 0, 0, 0, 1)).toBeNull();
   });
 });

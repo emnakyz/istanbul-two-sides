@@ -110,7 +110,7 @@ export class Colony {
     if (c.state === 'wash') { hy = 0.35; hp = 0.55 + 0.18 * Math.sin(c.t * 7); }
     else {
       const pd = player ? Math.hypot(player.x - c.x, player.z - c.z) : Infinity;
-      if (player && pd < 9 && c.state !== 'flee') { const a = Math.atan2(player.x - c.x, player.z - c.z) - c.yaw; hy = Math.max(-1.7, Math.min(1.7, Math.atan2(Math.sin(a), Math.cos(a)))); hp = -Math.min(0.9, Math.atan2(1.1, pd)); }
+      if (player && pd < 9 && c.state !== 'flee') { const a = Math.atan2(player.x - c.x, player.z - c.z) - c.yaw; hy = Math.max(-1.7, Math.min(1.7, Math.atan2(Math.sin(a), Math.cos(a)))); hp = -Math.min(0.5, Math.atan2(1.1, pd)); }
       else if (c.state === 'look') hy = 1.3 * Math.sin(c.t * 1.3 + c.home);
       else if (c.state === 'sit') hy = 0.5 * Math.sin(Math.floor((c.t + c.home) / 2.7) * 2.4);
     }
