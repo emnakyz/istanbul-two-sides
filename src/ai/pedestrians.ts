@@ -8,7 +8,9 @@ import { BUS_STOPS, regionAt } from '../world/plan';
 import { along, offsetPose } from '../world/roads';
 import { crowdShare, eyes } from './rules';
 import { World } from '../world/world';
-import type { BoxCollider } from '../world/buildings';
+import { buildBuildings, type BoxCollider } from '../world/buildings';
+import { ChunkedBuilder } from '../world/meshBuilder';
+import type { Lot } from '../world/lots';
 import type { RoadNetwork } from '../world/roads';
 import type { PedGraph, PedLink, PedNode } from './pedgraph';
 import type { Signals } from './lanes';
@@ -19,7 +21,30 @@ interface Ped { view: CharacterView; body: RAPIER.RigidBody; x: number; z: numbe
 interface Spot { x: number; z: number; yaw: number; seat: boolean }
 const RAD = 0.27;
 
-/** Heading towards a house front within 3 m to one side of somebody walking along (ux, uz), or null: there is a window to look into. */
+export interface ShopWindow { x: number; z: number; /** Out of the glass, towards the street. */ nx: number; nz: number }
+/** The glass of the shop fronts of one house, taken from the generator that draws them: no shop or a lowered shutter, no window. */
+export function shopWindows(lot: Lot): ShopWindow[] {
+  if (!lot.shop || lot.back) return [];
+  const b = new ChunkedBuilder(1e9), out: ShopWindow[] = [], nx = Math.sin(lot.yaw), nz = Math.cos(lot.yaw); buildBuildings([lot], b, b, b);
+  for (const [k, s] of b.soups) if (k.endsWith('|shopGlass')) for (let i = 0; i < s.pos.length; i += 18) out.push({ x: (s.pos[i]! + s.pos[i + 6]!) / 2, z: (s.pos[i + 2]! + s.pos[i + 8]!) / 2, nx, nz }); // two triangles a pane: first and third corner are opposite
+  return out;
+}
+export class ShopFronts {
+  private readonly cells = new Map<number, Lot[]>(); private readonly panes = new Map<Lot, ShopWindow[]>();
+  constructor(lots: readonly Lot[]) { for (const l of lots) if (l.shop && !l.back) { const k = Math.floor(l.x / 32) * 4096 + Math.floor(l.z / 32), a = this.cells.get(k); if (a) a.push(l); else this.cells.set(k, [l]); } }
+  /** Heading to the middle of a window that lies straight ahead of whoever turns to it (within 20 degrees), at most 5 m away, or null. */
+  gaze(x: number, z: number): number | null {
+    const i = Math.floor(x / 32), j = Math.floor(z / 32); let best: number | null = null, near = 5, built = false;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const l of this.cells.get((i + a) * 4096 + j + b) ?? []) {
+      if (Math.hypot(l.x - x, l.z - z) > Math.hypot(l.w, l.d) / 2 + 5) continue;
+      let panes = this.panes.get(l); if (!panes) { if (built) continue; built = true; this.panes.set(l, (panes = shopWindows(l))); } // up to 9 ms for a house: one at a time, the others wait for the next stop
+      for (const w of panes) { const dx = w.x - x, dz = w.z - z, d = Math.hypot(dx, dz); if (d < near && d > 0.6 && -(dx * w.nx + dz * w.nz) > d * Math.cos(Math.PI / 9)) { near = d; best = Math.atan2(dx, dz); } }
+    }
+    return best;
+  }
+}
+
+/** Not used by the game any more (ShopFronts took over); tests/unit/cats.test.ts still imports it: delete both together. */
 export function windowYaw(blocked: (x: number, z: number) => boolean, x: number, z: number, ux: number, uz: number): number | null {
   for (const d of [1.2, 2, 2.8]) for (const s of [1, -1]) if (blocked(x - uz * s * d, z + ux * s * d)) return Math.atan2(-uz * s, ux * s);
   return null;
@@ -29,7 +54,9 @@ export class Pedestrians {
   readonly peds: Ped[] = []; max = 0; private readonly rng = new Rng(4141); private spawnT = 0; private readonly grid = new Map<number, { x: number; z: number; r: number }[]>(); dodges = 0; readonly root = new THREE.Group();
   /** Benches to sit on and bus stops to wait at. */
   private readonly spots: Spot[] = [];
-  constructor(private readonly physics: Physics, readonly graph: PedGraph, private readonly net: RoadNetwork, private readonly signals: Signals, colliders: readonly BoxCollider[]) {
+  private readonly fronts: ShopFronts;
+  constructor(private readonly physics: Physics, readonly graph: PedGraph, private readonly net: RoadNetwork, private readonly signals: Signals, colliders: readonly BoxCollider[], lots: readonly Lot[] = []) {
+    this.fronts = new ShopFronts(lots);
     for (const c of colliders) { const r = Math.max(c.hx, c.hz); if (r > 1.6 || c.tag === 'median' || c.tag === 'platform' || c.tag === 'invisible') continue; const k = cell(c.x, c.z), a = this.grid.get(k), o = { x: c.x, z: c.z, r }; if (a) a.push(o); else this.grid.set(k, [o]); }
     for (const c of colliders) if (c.hx === 0.85 && c.hz === 0.3 && Math.abs(c.y - c.hy - World.surface(c.x, c.z, net)) < 0.3) this.spots.push({ x: c.x, z: c.z, yaw: c.yaw, seat: true });
     for (const b of BUS_STOPS) {
@@ -154,7 +181,7 @@ export class Pedestrians {
         const L = l.len || 1, ux = (l.to.x - p.at.x) / L, uz = (l.to.z - p.at.z) / L, tx = l.to.x - uz * p.side, tz = l.to.z + ux * p.side, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), done = (p.x - p.at.x) * ux + (p.z - p.at.z) * uz;
         if (d < 0.7 || done > l.len - 0.2) { const from = p.at; p.at = l.to; this.choose(p, from); if ((!p.mate || this.throng) && !p.link?.cross && this.rng.chance(this.throng ? 0.05 : 0.015)) p.pause = this.rng.range(5, 16); continue; }
         // Somebody alone stops at a shop window now and then
-        if (p.tick % 60 === 0 && !p.mate && !l.cross && this.rng.chance(0.025) && !this.peds.some((o) => o.mate === p)) { const yaw = windowYaw(this.graph.blocked, p.x, p.z, ux, uz); if (yaw !== null) { p.face = yaw; p.pause = this.rng.range(4, 11); p.idle = p.view.has('idle_look') ? 'idle_look' : 'idle'; p.view.setState(p.idle, { fade: 0.35 }); continue; } }
+        if (p.tick % 15 === 0 && !p.mate && !l.cross && this.rng.chance(0.02) && !this.peds.some((o) => o.mate === p)) { const yaw = this.fronts.gaze(p.x + p.vx / 5, p.z + p.vz / 5); /* where the last step ends */ if (yaw !== null) { p.face = yaw; p.pause = this.rng.range(4, 11); p.idle = p.view.has('idle_look') ? 'idle_look' : 'idle'; p.view.setState(p.idle, { fade: 0.35 }); continue; } }
         speed = p.pref; const m = p.mate; if (m && m.link === l) speed = m.pause > 0 ? 0 : p.pref * clamp(1 + ((m.x - p.x) * ux + (m.z - p.z) * uz) * 0.5, 0.6, 1.35);
         if (l.cross && done < 1) {
           if (!this.mayCross(p, l, cars)) { speed = 0; p.wait += STEP; if (p.wait > 40) { this.choose(p, null); continue; } if (p.view.has('idle_look')) p.view.setState('idle_look', { fade: 0.4 }); } // looks at the lights and the traffic
