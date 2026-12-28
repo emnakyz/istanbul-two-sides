@@ -71,7 +71,7 @@ window.pilot = {
     return { t: +t.toFixed(1), left: +Math.hypot(x - v.pos.x, z - v.pos.z).toFixed(1), kmh: Math.round(maxv * 3.6), damage: +(h0 - v.health).toFixed(1), rec: v.recoveries - r0, step: dbg.director.run.step, ...(holds.length ? { holds } : {}), ...(o.trace ? { log } : {}), ...(jam ? { jam: [+v.pos.x.toFixed(1), +v.pos.z.toFixed(1)] } : {}) };
   },
   /** Kerb-lane point next to a place on the pavement. */
-  kerb(x, z) { const net = dbg.world.net, e = net.nearest(x, z).edge, c = net.route([x, z], [x, z])[1], dx = c[0] - x, dz = c[1] - z, d = Math.hypot(dx, dz) || 1, k = d - e.road.laneW * 0.5 - e.road.median / 2; return [x + (dx / d) * k, z + (dz / d) * k]; },
+  kerb(x, z) { const net = dbg.world.net, e = net.nearest(x, z).edge, c = net.route([x, z], [x, z])[1], dx = c[0] - x, dz = c[1] - z, d = Math.hypot(dx, dz) || 1, k = d - e.road.laneW * (e.road.lanes / 2 - 0.5) - e.road.median / 2; return [x + (dx / d) * k, z + (dz / d) * k]; },
   /** Follows the dialogue to its end. */
   talk() { let n = 0; while (dbg.director.talking && n++ < 20) this.tap('KeyE'); return n; },
   enter() { const g = dbg.game; this.tap('KeyF'); g.simulate(0.5); this.settled(); return g.ride.phase; },

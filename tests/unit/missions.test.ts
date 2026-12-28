@@ -16,7 +16,7 @@ describe('missions', () => {
   it('can all be completed in order and pay their reward once', () => {
     const r = new MissionRunner(net); let paid = 0; r.onComplete = (m) => { paid += m.reward; };
     for (const m of MISSIONS) { expect(r.available().map((q) => q.id)).toEqual([m.id]); expect(r.start(m.id)).toBe(true); play(r); }
-    expect(r.completed).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'm13', 'm14']); expect(paid).toBe(750 + 1200 + 2000 + 2600 + 1800 + 2200 + 3000 + 2400 + 2800 + 6000 + 3500 + 3800 + 3200 + 4200); expect(r.available()).toEqual([]);
+    expect(r.completed).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15']); expect(paid).toBe(750 + 1200 + 2000 + 2600 + 1800 + 2200 + 3000 + 2400 + 2800 + 6000 + 3500 + 3800 + 3200 + 4200 + 4600); expect(r.available()).toEqual([]);
   });
   it('locks later missions until the earlier one is done', () => { const r = new MissionRunner(net); expect(r.start('m2')).toBe(false); r.completed = ['m1']; expect(r.start('m2')).toBe(true); });
   it('fails when the ferry leaves, and restarts from the beginning with the full time', () => {
@@ -56,6 +56,7 @@ describe('missions', () => {
   it('never shows the way back over the elevated road the player has just come along', () => {
     const m = MISSIONS.find((q) => q.id === 'm14')!, i = m.steps.findIndex((s) => 'at' in s && 'road' in s.at && s.at.road === 'levent-viyaduk'), [a, b] = [i, i + 1].map((k) => resolveSpot(net, (m.steps[k] as { at: Parameters<typeof resolveSpot>[1] }).at)), way = net.route([a!.x, a!.z], [b!.x, b!.z]);
     expect(way[Math.min(6, way.length - 1)]![1]).toBeGreaterThan(a!.z); // goes on to the south
+    const n = MISSIONS.find((q) => q.id === 'm15')!, from = resolveSpot(net, n.car.at), over = net.route([from.x, from.z], [-1800, -2745]); expect(over[Math.min(6, over.length - 1)]![1]).toBeLessThan(from.z); // the car already looks the right way
   });
   it('gives enough time for every timed drive, but not endless time', () => {
     const way = (a: Pose, b: Pose): number => net.route([a.x, a.z], [b.x, b.z]).reduce((d, q, i, r) => d + (i ? Math.hypot(q[0] - r[i - 1]![0], q[1] - r[i - 1]![1]) : 0), 0);
