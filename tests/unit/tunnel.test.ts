@@ -100,6 +100,9 @@ describe('walls of the tunnel', () => {
     for (const [off, h] of [[12, 2], [0, 3], [5, 9], [-11, 1], [-5, -1]] as const) { const [x, y, z] = at(MID, off, h), c = { x, y, z }; keepInside(net, c); const q = net.tunnelAt(c.x, c.z, c.y)!; expect(Math.abs(Math.abs(q.off) - TUBE.mid), `${off},${h}`).toBeLessThan(widthAt(q.h) - 0.3); expect(q.h).toBeLessThan(vaultAt(Math.abs(q.off) - TUBE.mid) - 0.1); expect(q.h).toBeGreaterThan(0.2); }
     const [x, , z] = at(P0 + 200), up = { x, y: heightAt(x, z) + 2, z }; keepInside(net, up); expect(up).toEqual({ x, y: heightAt(x, z) + 2, z });
   });
+  it('leave only the road to stand on in the open cuts, however high a car comes in', () => {
+    let n = 0; for (const s of [15, 25, 40, 60, 80, tube.len - 80, tube.len - 50, tube.len - 25]) for (const off of [0, 3.2, 6.3, 8.4]) { const [x, y, z] = at(s, off); if (!inCut(x, z)) continue; n++; for (const h of [0, 1, 3, 6]) expect(Math.abs(World.surface(x, z, net, y + h) - y), `${s} ${off} ${h}`).toBeLessThan(0.3); } expect(n).toBeGreaterThan(20);
+  });
   it('keep the ground above them closed and the ramps open', () => {
     for (const s of [P0 - 30, P1 + 30]) { const [x, , z] = at(s, 3); expect(inCut(x, z)).toBe(true); } for (const s of [P0 + 5, P1 - 5]) { const [x, , z] = at(s, 3); expect(inCut(x, z)).toBe(false); }
     const c = gen.base(chunkOf(at(P0 - 40)[0]), chunkOf(at(P0 - 40)[2])).collision, [x, y, z] = at(P0 - 40, 4); let over = 0; for (const m of c) for (let i = 0; i + 2 < m.i.length; i += 3) { const P = [0, 1, 2].map((k) => m.i[i + k]! * 3), sg = P.map((a, k) => { const b = P[(k + 1) % 3]!; return (m.v[b]! - m.v[a]!) * (z - m.v[a + 2]!) - (m.v[b + 2]! - m.v[a + 2]!) * (x - m.v[a]!); }); if ((sg.every((t) => t <= 0) || sg.every((t) => t >= 0)) && Math.max(...P.map((a) => m.v[a + 1]!)) > y + 1) over++; } expect(over).toBe(0);
