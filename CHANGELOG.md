@@ -10,6 +10,8 @@ A second bridge over the Bosphorus.
 - **Motorways on both shores** that join it with the first bridge to a ring.
 - **The Asian shore north of Beylerbeyi**: a shore road past painted waterside houses to the quay of Göksu with a small harbour and a fortress ruin, and up to Kavacık.
 - Mission 15 "İkinci Köprü".
+- **Street cats** in five coats. They sit, wash, stroll along walls, come to a player who stands still and rub along his legs, and run from cars.
+- Pedestrians stop to look into shop windows, and some walk in groups of three.
 
 ### Fixed
 
