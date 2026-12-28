@@ -22,7 +22,7 @@ const height = (e: Edge, s: number): number => { const p = along(e, s); return r
 describe('the older districts', () => {
   it('keep their ground, edge numbers and house plots', () => {
     for (const [x, z, h] of OLD) expect(heightAt(x, z), `${x},${z}`).toBeCloseTo(h, 2);
-    expect(new Set(ROADS.map((r) => r.id)).size).toBe(ROADS.length); expect(own[0]!.id).toBe(359); expect(net.edges.slice(359)).toEqual(own);
+    expect(new Set(ROADS.map((r) => r.id)).size).toBe(ROADS.length); expect(own[0]!.id).toBe(359); expect(net.edges.slice(359, 359 + own.length)).toEqual(own); /* the tunnel comes after them */
     for (const [i, x, z, region] of PLOTS) { const l = gen.lots[i]!; expect(l.id).toBe(i); expect(l.region).toBe(region); expect(l.x).toBeCloseTo(x, 2); expect(l.z).toBeCloseTo(z, 2); } expect(Math.min(...mine.map((l) => l.id))).toBeGreaterThan(4300);
   });
   it('keep the first bridge as it was, to the last corner', () => { const b = new ChunkedBuilder(CHUNK); buildBridge(net, b, FIRST); let n = 0, h = 0; for (const s of b.soups.values()) { n += s.pos.length / 3; for (const v of [...s.pos, ...s.nor]) h = (Math.imul(h, 31) + Math.round(v * 1000)) | 0; } expect(n).toBe(138_288); expect(h).toBe(-1_632_005_478); });

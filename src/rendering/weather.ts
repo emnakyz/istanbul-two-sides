@@ -22,6 +22,8 @@ export class Weather {
     });
     this.streaks = new THREE.LineSegments(g, this.mat); this.streaks.frustumCulled = false; this.streaks.renderOrder = 1500; this.streaks.visible = false; this.streaks.name = 'rain'; scene.add(this.streaks);
   }
+  /** No drops where the camera has a roof over it. */
+  shelter(on: boolean): void { if (on) this.streaks.visible = false; }
   /** Jump to the target without a transition (loading, mission start behind a fade). */
   snap(): void { this.value = this.target; this.wet = smoothstep(0.6, 1, this.value); }
   update(dt: number, sky: Sky, cam: THREE.Vector3): void {

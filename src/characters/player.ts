@@ -84,9 +84,9 @@ export class Player {
 
     // Recovery: below the terrain, in the sea, embedded in a solid, or falling forever
     const floor = World.surface(this.pos.x, this.pos.z, this.net, this.pos.y);
-    if (this.pos.y < -1.1 || this.pos.y > 400) this.recover('water'); else if (this.pos.y < floor - 1.2 && coastField(this.pos.x, this.pos.z) < -1) this.recover('terrain'); else if (this.air > 6) this.recover('fall');
+    if (this.pos.y < Math.min(-1.1, floor - 1.2) || this.pos.y > 400) this.recover('water'); else if (this.pos.y < floor - 1.2 && coastField(this.pos.x, this.pos.z) < -1) this.recover('terrain'); else if (this.air > 6) this.recover('fall');
     this.inWalls++;
-    if (this.inWalls >= 20) { this.inWalls = 0; const free = this.physics.capsuleFree(this.pos.x, this.pos.y, this.pos.z, R * 0.7, HALF * 0.8, this.body); this.stuck = free ? 0 : this.stuck + 1; if (free && this.grounded && this.pos.y > 0.4 && this.firm()) this.safe.copy(this.pos); if (this.stuck > 6) { this.stuck = 0; this.recover('stuck'); } }
+    if (this.inWalls >= 20) { this.inWalls = 0; const free = this.physics.capsuleFree(this.pos.x, this.pos.y, this.pos.z, R * 0.7, HALF * 0.8, this.body); this.stuck = free ? 0 : this.stuck + 1; if (free && this.grounded && this.pos.y > Math.min(0.4, floor - 0.3) && this.firm()) this.safe.copy(this.pos); if (this.stuck > 6) { this.stuck = 0; this.recover('stuck'); } }
   }
   /** Ground under the feet and 0.7 m around: the capsule also rests on an edge that the next step falls off. */
   private firm(): boolean { return [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].every(([a, b]) => this.physics.ray(PROBE.set(this.pos.x + a!, this.pos.y + 0.5, this.pos.z + b!), DOWN, 1.1, GROUP.ground | GROUP.solid) < 1.05); }

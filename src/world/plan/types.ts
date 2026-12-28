@@ -12,6 +12,8 @@ export interface RoadDef {
   rank: number;
   /** Surface height per control point: elevated structure, not part of the ground distance field. */
   deck?: readonly number[];
+  /** Tunnel: the road is covered between these two distances from its first point. Its deck lies below the ground. */
+  tube?: readonly [number, number];
   surface?: 'asphalt' | 'cobble';
   /** Sides, seen in point order, that get generated building lots. Default: both. */
   fronts?: 'both' | 'left' | 'right' | 'none';

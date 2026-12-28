@@ -37,7 +37,7 @@ describe('street plates', () => {
 
 describe('boats at the promenades', () => {
   it('lie in the water and leave the ferries their course', () => {
-    const boats = new CityGen().statics().dress.props.filter((p) => /boat|yacht/.test(p.id) && p.x < -400), way = LINES.map((l) => course(l).p); expect(boats.length).toBeGreaterThan(40); expect(boats.filter((b) => b.id === 'fish_boat').length).toBe(2); for (const b of boats) expect(net.deckAt(b.x, b.z), 'not in a bridge').toBeNull();
+    const boats = new CityGen().statics().dress.props.filter((p) => /boat|yacht/.test(p.id) && p.x < -400), way = LINES.map((l) => course(l).p); expect(boats.length).toBeGreaterThan(40); expect(boats.filter((b) => b.id === 'fish_boat').length).toBe(2); for (const b of boats) expect(net.deckAt(b.x, b.z) ?? -1, 'not in a bridge; a tunnel far below does not count').toBeLessThan(0);
     for (const b of boats) { expect(coastField(b.x, b.z)).toBeGreaterThan(1); for (const p of way) for (let i = 0; i < p.length; i += 3) expect(Math.hypot(p[i]! - b.x, p[i + 1]! - b.z)).toBeGreaterThan(16); }
   });
 });

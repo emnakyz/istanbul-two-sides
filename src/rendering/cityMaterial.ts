@@ -93,6 +93,9 @@ const table = (): { a: THREE.Vector4[]; b: THREE.Vector4[]; c: THREE.Vector4[]; 
 };
 const U = { uColors: { value: null as THREE.Texture | null }, uNormals: { value: null as THREE.Texture | null }, uAtlas: { value: null as THREE.Texture | null }, uRooms: { value: null as THREE.Texture | null } };
 
+/** The two texture arrays for other materials; filled once the images are there. */
+export const cityTextures = (): { uColors: typeof U.uColors; uNormals: typeof U.uNormals } => ({ uColors: U.uColors, uNormals: U.uNormals });
+
 /** Uploads the layer images straight from the decoded bitmaps; nothing passes through a canvas. */
 export async function loadCityTextures(renderer: THREE.WebGLRenderer, atlas: HTMLCanvasElement, half: boolean): Promise<void> {
   const S = half ? SIZE / 2 : SIZE, n = LAYER_TEXTURES.length, gl = renderer.getContext() as WebGL2RenderingContext;

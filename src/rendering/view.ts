@@ -66,7 +66,7 @@ export class View {
   private composer!: EffectComposer; private grade!: AtmosphereGrade;
   private readonly known = new Set<THREE.Material>();
   private g!: GraphicsSettings;
-  boost = 1;
+  boost = 1; /** Neither sun nor sky here: the shadow maps rest. */ dark = false;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
@@ -156,7 +156,7 @@ export class View {
   /** Far cascades are refreshed every 2nd/4th frame, sooner when the camera moves, and not both in one frame unless it turns fast. */
   private refreshShadows(): void {
     let busy = false; this.csm!.lights.forEach((l, i) => {
-      const s = this.stale[i]!, sh = l.shadow; if (i === 0) { sh.autoUpdate = true; return; }
+      const s = this.stale[i]!, sh = l.shadow; if (this.dark) { sh.autoUpdate = sh.needsUpdate = false; s.n = 99; return; } if (i === 0) { sh.autoUpdate = true; return; }
       const turn = s.q.angleTo(this.camera.quaternion), due = ++s.n >= (i === 1 ? 2 : 4) || s.p.distanceTo(this.camera.position) > i * 0.7 || turn > 0.012 * i;
       sh.autoUpdate = false; if (due && (!busy || s.n > 5 || turn > 0.08)) { busy = true; sh.needsUpdate = true; s.n = 0; s.p.copy(this.camera.position); s.q.copy(this.camera.quaternion); }
     });

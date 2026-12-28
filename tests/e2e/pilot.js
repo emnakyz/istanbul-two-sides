@@ -54,7 +54,9 @@ window.pilot = {
   },
   *steer(x, z, o = {}) {
     const g = dbg.game, v = g.driving, net = dbg.world.net, top = o.speed ?? 11, stop = o.stop ?? true, near = o.r ?? 2; if (!v) return { err: 'not driving' };
-    const plan = () => { const raw = net.route([v.pos.x, v.pos.z], [x, z]), pts = [raw[0]]; for (let i = 1; i < raw.length - 1; i++) { const a = raw[Math.max(1, i - 1)], b = raw[Math.min(raw.length - 2, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = net.nearest(raw[i][0], raw[i][1]).edge, off = e.road.median / 2 + e.road.laneW * 0.5; pts.push([raw[i][0] - ((b[1] - a[1]) / l) * off, raw[i][1] + ((b[0] - a[0]) / l) * off]); } pts.push(raw[raw.length - 1]); return pts; }; let pts = plan();
+    // A point in the middle of the tunnel belongs to the tunnel, whatever street lies above it
+    const roadAt = (a, b) => { const d = net.deckAt(a, b), t = d === null ? null : net.tunnelAt(a, b, d); return t && Math.abs(t.off) < 0.05 ? t.edge : net.nearest(a, b).edge; };
+    const plan = () => { const raw = net.route([v.pos.x, v.pos.z], [x, z], false, net.tunnelAt(v.pos.x, v.pos.z, v.pos.y) ? v.pos.y : undefined), pts = [raw[0]]; for (let i = 1; i < raw.length - 1; i++) { const a = raw[Math.max(1, i - 1)], b = raw[Math.min(raw.length - 2, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = roadAt(raw[i][0], raw[i][1]), off = e.road.median / 2 + e.road.laneW * 0.5; pts.push([raw[i][0] - ((b[1] - a[1]) / l) * off, raw[i][1] + ((b[0] - a[0]) / l) * off]); } pts.push(raw[raw.length - 1]); return pts; }; let pts = plan();
     const h0 = v.health, r0 = v.recoveries, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); let t = 0, i = 0, stuck = 0, back = 0, maxv = 0, wait = 0, held = 0, mark = [v.pos.x, v.pos.z], markT = 0, log = [], jam = false, why = '', helped = 0; const holds = [];
     while (t < (o.max ?? 120)) {
       const px = v.pos.x, pz = v.pos.z, dl = Math.hypot(x - px, z - pz); if (dl < near && (!stop || Math.abs(v.speed) < 0.3)) break; if (o.until?.()) break;

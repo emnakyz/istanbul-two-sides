@@ -16,12 +16,16 @@ import { LampGlow, type CarLights } from './lampGlow';
 import { InstancePool, cameraFrustum, partsOf, raiseCrown, type Instance } from './instances';
 import { roadSignAtlas, roadSignUV } from './signs';
 import { cityMaterial } from '../rendering/cityMaterial';
+import { TunnelView } from '../rendering/tunnelView';
+import { TUBE, dryGaps } from './tunnel';
 import { CityStream, geometryOf } from './stream';
 import { chunkKey, chunkOf } from './gen';
 import type { Family } from './pack';
 
 export interface PropInfo { size: [number, number, number]; tris: number; collider: 'box' | 'cylinder' | 'none'; radius?: number; lamps?: { red: V3; yellow: V3; green: V3; radius: number } }
 type V3 = [number, number, number];
+/** Light of the street lamps. */
+const LANTERN = 0xffc98a;
 const TREES = /^(tree|palm|bush|flowers)/;
 /** Leaf colour per species; the photos the models came with range from yellow to nearly white. */
 const LEAF: Record<string, number> = { tree_plane: 0x768a48, tree_small: 0x7f8f56, palm: 0x7a8c4e, tree_pine: 0x5f764c, tree_cypress: 0x566f40, flowers: 0x6f9440, bush_1: 0x6e8446, bush_2: 0x688046, planter: 0x688046 };
@@ -30,6 +34,8 @@ const DIST: Record<string, number> = { street_lamp: 420, tree_plane: 420, tree_p
 export class World {
   readonly net = new RoadNetwork();
   readonly root = Object.assign(new THREE.Group(), { matrixAutoUpdate: false }); // never moves: spares its hundreds of children the multiplication
+  /** Lights and what they draw; stays when the city itself is left out in a tunnel. */
+  readonly over = Object.assign(new THREE.Group(), { matrixAutoUpdate: false }); readonly tunnel = new TunnelView(this.net); private seas: [sea: THREE.Mesh, withGaps: THREE.Mesh] | null = null;
   readonly mats = new MaterialLibrary();
   readonly pools = new Map<string, InstancePool>();
   stream!: CityStream; lots: Lot[] = []; land!: LandmarkOut; dress!: Dressing;
@@ -41,7 +47,7 @@ export class World {
   /** Cars driving with their lights on; the game fills it in. */
   carLights: () => readonly CarLights[] = () => [];
   private lights: THREE.PointLight[] = []; private flags: THREE.Mesh[] = [];
-  private readonly lampsBy = new Map<string, Lamp[]>(); private readonly glow = new LampGlow(this.root, (x, z, y) => World.surface(x, z, this.net, y));
+  private readonly lampsBy = new Map<string, Lamp[]>(); private readonly glow = new LampGlow(this.over, (x, z, y) => World.surface(x, z, this.net, y));
   propInfo: Record<string, PropInfo> = {};
 
   constructor(private readonly view: View, private readonly physics: Physics) {}
@@ -59,10 +65,12 @@ export class World {
     for (const g of await far) { const m = new THREE.Mesh(geometryOf(g), mats[g.family]); m.matrixAutoUpdate = false; m.name = 'far'; this.root.add(m); }
     { const m = new THREE.Mesh(await city, mats.city); m.matrixAutoUpdate = false; m.frustumCulled = false; m.name = 'far city'; this.root.add(m); }
     this.fountain(); this.makeFlags(mats.roadDecal as THREE.MeshStandardMaterial); this.makeClocks(); this.signalLamps(); this.physics.addLimits();
-    const sea = createWater((x, z) => coastField(x, z)); this.root.add(sea);
-    const bed = new THREE.Mesh(new THREE.PlaneGeometry(14000, 12000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0a2024, roughness: 1 })); bed.position.set(-1400, -4, -900); this.root.add(bed);
-    for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xffc98a, 0, 24, 1.7); this.lights.push(l); this.root.add(l); }
-    this.view.scene.add(this.root); this.view.register(this.root); for (const m of Object.values(mats)) this.view.registerMaterial(m);
+    const gaps = dryGaps(this.net), half = TUBE.mid + TUBE.wide + 0.1; this.seas = createWater((x, z) => coastField(x, z), gaps.map((g) => g.sea), half); this.seas[1].visible = false; this.root.add(...this.seas);
+    // The sea bed: one endless plane, open where a tube passes through its level under the land
+    const flat = new THREE.Shape([[-8400, 6900], [5600, 6900], [5600, -5100], [-8400, -5100]].map(([x, z]) => new THREE.Vector2(x, -z!))); for (const { bed: [x0, z0, x1, z1] } of gaps) { const l = Math.hypot(x1 - x0, z1 - z0), u = ((z1 - z0) / l) * half, v = ((x1 - x0) / l) * half; flat.holes.push(new THREE.Path([[x0 + u, z0 - v], [x1 + u, z1 - v], [x1 - u, z1 + v], [x0 - u, z0 + v]].map(([x, z]) => new THREE.Vector2(x, -z!)))); }
+    const bed = new THREE.Mesh(new THREE.ShapeGeometry(flat).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0a2024, roughness: 1 })); bed.position.y = -4; this.root.add(bed);
+    for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(LANTERN, 0, 24, 1.7); this.lights.push(l); this.over.add(l); }
+    this.tunnel.bake(this.view.renderer); this.view.scene.add(this.root, this.over, this.tunnel.group); this.view.register(this.root); for (const m of Object.values(mats)) this.view.registerMaterial(m);
     await step('Apartmanlar yükseliyor', 0.5); let last = 0; await this.stream.settle(start.x, start.z, (t) => { if (t - last > 0.1) { last = t; void step('Apartmanlar yükseliyor', 0.5 + t * 0.35); } });
   }
   private async materials(): Promise<Record<Family, THREE.Material>> {
@@ -129,15 +137,18 @@ export class World {
 
   /** Per-frame culling, LOD and lamp light assignment. */
   update(cam: THREE.PerspectiveCamera, drawDistance: number, night: number): void {
+    const t = this.tunnel, cars = night > 0.12 || t.group.visible ? this.carLights().filter((c) => c.on > 0.12) : []; this.root.visible = !t.dark;
+    if (t.dark) { this.lights.forEach((l, i) => { l.color.set(0xffeed6); l.position.copy(t.lamps[i]!); l.intensity = 22; }); this.glow.update([], new Map(), cars, 1); return; }
+    if (this.seas) { const [a, b] = this.seas; b.visible = t.portal(cam.position.x, cam.position.z) < 600; a.visible = !b.visible; }
     cam.updateMatrixWorld(); const fr = cameraFrustum(cam), p = cam.position, k = drawDistance / 700; this.stream.baseR = Math.min(620, Math.max(200, drawDistance * 0.6)); this.stream.nearR = 85 * Math.min(1.3, k + 0.2);
     for (const pool of this.pools.values()) pool.update(cam, fr, Math.min(1.3, Math.max(0.5, k)));
     const real = new Map<Lamp, number>(), lamps: { l: Lamp; d: number }[] = [];
-    if (night > 0.12) {
+    if (night > 0.12 && t.inside < 8) {
       const cx = chunkOf(p.x), cz = chunkOf(p.z); for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (const l of this.lampsBy.get(chunkKey(cx + a, cz + b)) ?? []) lamps.push({ l, d: (l.x - p.x) ** 2 + (l.z - p.z) ** 2 });
       lamps.sort((a, b) => a.d - b.d);
     }
-    this.lights.forEach((pl, i) => { const q = lamps[i]; if (!q) { pl.intensity = 0; return; } const on = 1 - smoothstep(48 * 48, 70 * 70, q.d); real.set(q.l, on); pl.position.set(q.l.x, q.l.y - 0.4, q.l.z); pl.intensity = 95 * night * on; });
-    this.glow.update(lamps.map((q) => q.l), real, night > 0.12 ? this.carLights() : []);
+    this.lights.forEach((pl, i) => { const q = lamps[i]; if (!q) { pl.intensity = 0; return; } const on = 1 - smoothstep(48 * 48, 70 * 70, q.d); real.set(q.l, on); pl.color.set(LANTERN); pl.position.set(q.l.x, q.l.y - 0.4, q.l.z); pl.intensity = 95 * night * on; });
+    this.glow.update(lamps.map((q) => q.l), real, cars, night);
   }
   /** Height of what one stands on; `y` picks the level where a bridge passes over the ground. */
   static surface(x: number, z: number, net: RoadNetwork, y?: number): number { const g = heightAt(x, z) + (net.fields(x, z)[0] < 0 ? 0 : CURB) - rampDrop(x, z), d = y === undefined ? null : net.deckAt(x, z); return d !== null && Math.abs(d - y!) < Math.abs(g - y!) ? d : g; }

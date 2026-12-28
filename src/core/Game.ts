@@ -13,9 +13,11 @@ import { View } from '../rendering/view';
 import { Sky } from '../rendering/sky';
 import { Weather } from '../rendering/weather';
 import { G } from '../rendering/materials';
+import type { Standing } from '../rendering/tunnelView';
 import { loadCityTextures } from '../rendering/cityMaterial';
 import { cameraFrustum } from '../world/instances';
-import { heightAt, playable } from '../world/plan';
+import { buried, heightAt, playable } from '../world/plan';
+import { keepInside } from '../world/tunnel';
 import { inside } from '../world/lots';
 import { gate } from '../world/ferryLines';
 import { cityAtlas } from '../world/signs';
@@ -42,6 +44,8 @@ import { StreetTram } from '../gameplay/streetTram';
 
 export type State = 'loading' | 'menu' | 'playing' | 'paused' | 'map' | 'photo' | 'cinema';
 export const START = { x: -30, z: 128, yaw: Math.PI / 2, hour: 16.6 };
+/** So far behind a portal nobody sees the streets outside: people there need not walk. */
+const DEEP = 30;
 const MOVE: MoveInput = { x: 0, z: 0, run: false, jump: false, walk: false };
 
 export class Game {
@@ -68,9 +72,9 @@ export class Game {
     this.garage = new Garage(physics, this.world, this.lib, this.view.scene); this.garage.fill(stops(this.world.net)); this.world.onSolid = (k) => this.garage.enter(k); this.world.offSolid = (k) => { this.garage.leave(k, this.keep); for (const v of this.traffic.crashed.keys()) if (!this.garage.active.includes(v)) this.traffic.crashed.delete(v); }; for (const k of this.world.stream.solidKeys()) this.garage.enter(k);
     await step('Şehir halkı uyanıyor', 0.86); const hero = await heroView; await crowd; this.addCharacter(hero); this.player = new Player(physics, hero, this.world.net); this.player.teleport(START.x, START.z, START.yaw); this.player.onLand = (drop) => { if (drop > 3) this.hurt((drop - 2.6) * 14); };
     this.ride = new Occupancy(this.player, physics, this.world.net); this.ride.message = (s) => this.onMessage(s); this.ride.onChange = (p) => { if (p === 'entering' || p === 'exiting') return; this.cam.snapSoft(); if (p === 'driving' && this.ride.vehicle && (this.sky.state.night > 0.3 || this.weather.rain > 0.3)) this.ride.vehicle.lights = true; };
-    this.ferries = new Ferries(physics, this.player); const add = (o: THREE.Object3D): void => { this.view.register(o); this.view.scene.add(o); }; this.birds = new Birds(); this.cargo = new Cargo(this.ferries.fleet); this.pigeons = new Pigeons(26, (x, z) => World.surface(x, z, this.world.net), (x, y, z) => physics.capsuleFree(x, y, z)); await Promise.all([this.ferries.load(add), this.birds.load(add), this.cargo.load(add), this.pigeons.load(add), (this.tram = new StreetTram(physics, this.player)).load(add, (v) => this.addCharacter(v))]); this.tram.message = (s) => this.onMessage(s); this.ferries.onArrive = (s) => { const q = gate(s.id); void this.placePlayer(q.x, q.z, q.yaw + Math.PI).then(() => this.cam.snap()); this.onMessage(`${s.name} İskelesi’ne vardın`); };
-    this.cam = new CameraRig(this.view.camera, physics); this.cam.yaw = START.yaw; this.photo = new PhotoCamera(this.view.camera, (x, z, y) => World.surface(x, z, this.world.net, y)); this.cinema = new CinematicCamera(this.view.camera);
-    const graph = new LaneGraph(this.world.net), track = buildTramTrack(graph, this.world.colliders); this.track = track.root; this.view.register(this.track); this.view.scene.add(this.track); for (const b of track.colliders) { physics.addBox(b); this.world.colliders.push(b); }
+    this.ferries = new Ferries(physics, this.player); this.surface.matrixAutoUpdate = false; this.view.scene.add(this.surface); const add = (o: THREE.Object3D): void => { this.view.register(o); this.surface.add(o); }; this.birds = new Birds(); this.cargo = new Cargo(this.ferries.fleet); this.pigeons = new Pigeons(26, (x, z) => World.surface(x, z, this.world.net), (x, y, z) => physics.capsuleFree(x, y, z)); await Promise.all([this.ferries.load(add), this.birds.load(add), this.cargo.load(add), this.pigeons.load(add), (this.tram = new StreetTram(physics, this.player)).load(add, (v) => this.addCharacter(v))]); this.tram.message = (s) => this.onMessage(s); this.ferries.onArrive = (s) => { const q = gate(s.id); void this.placePlayer(q.x, q.z, q.yaw + Math.PI).then(() => this.cam.snap()); this.onMessage(`${s.name} İskelesi’ne vardın`); };
+    this.cam = new CameraRig(this.view.camera, physics); this.cam.yaw = START.yaw; this.photo = new PhotoCamera(this.view.camera, (x, z, y) => World.surface(x, z, this.world.net, y), (p) => keepInside(this.world.net, p)); this.cinema = new CinematicCamera(this.view.camera);
+    const graph = new LaneGraph(this.world.net), track = buildTramTrack(graph, this.world.colliders); this.track = track.root; add(this.track); for (const b of track.colliders) { physics.addBox(b); this.world.colliders.push(b); }
     this.signals = new Signals(this.world.net); this.traffic = new Traffic(physics, graph, this.signals, this.lib, this.garage); this.traffic.max = this.settings.graphics.traffic; this.traffic.onHonk = (x, z) => this.onHorn(Math.hypot(x - this.focusPoint.x, z - this.focusPoint.z));
     this.garage.onSpawn = (c) => { c.onImpact = (dv) => { if (Math.hypot(c.pos.x - this.focusPoint.x, c.pos.z - this.focusPoint.z) < 40) this.onImpact(dv); if (c === this.driving) this.cam.kick(clamp(dv / 12, 0, 1)); }; };
     const solid = new Map<number, { x: number; z: number; yaw: number; w: number; d: number }[]>(), cell = (x: number, z: number): number => Math.floor(x / 32) * 4096 + Math.floor(z / 32);
@@ -81,7 +85,8 @@ export class Game {
     this.cats = new Cats(this.world.net, this.world.dress.cats, physics, this.peds.graph.blocked); await this.cats.load(add);
     this.police = new Police(physics, this.lib, this.traffic, this.peds, this.signals, this.garage, this.world.net, this.view.scene); this.police.onMessage = (s) => this.onMessage(s); this.police.onSiren = (g) => Sound.current?.siren(this.state === 'playing' ? g : 0); this.police.onArrest = (f) => void this.arrested(f);
     // The driven car has a real headlight
-    this.world.carLights = () => [...this.traffic.cars.map((c) => c.car), ...this.garage.active.filter((v) => v.lights && v !== this.driving).map((v) => ({ pos: v.rPos, quat: v.rQuat, info: v.info }))];
+    const lit = (p: THREE.Vector3): number => (buried(p.x, p.z, p.y) ? 1 : this.sky.state.night);
+    this.world.carLights = () => [...this.traffic.cars.map(({ car: { pos, quat, info } }) => ({ pos, quat, info, on: lit(pos) })), ...this.garage.active.filter((v) => v.lights && v !== this.driving).map((v) => ({ pos: v.rPos, quat: v.rQuat, info: v.info, on: lit(v.rPos) }))];
     this.headlamp.castShadow = false; this.view.scene.add(this.headlamp, this.headlamp.target);
     physics.step(); // builds the query structures used by the first camera sweep and character move
     await step('Işıklar yakılıyor', 0.94); await sky; await this.prewarm(); await step('Hazır', 1);
@@ -122,6 +127,16 @@ export class Game {
   nearCar(): ReturnType<Garage['nearest']> { return this.ride.phase === 'foot' && !this.ferries.aboard && !this.tram.aboard ? this.garage.nearest(this.player.pos, 2.4, this.keep) : null; }
   tryEnter(): boolean { if (this.fainted) return false; const n = this.nearCar(); if (!n) return false; if (n.v?.driver) return false; const v = n.v ?? this.garage.promote(n.parked!); return this.ride.enter(v); }
 
+  /** Birds, ships, cats, trams: everything that only exists above the ground, besides the city itself. */
+  private readonly surface = new THREE.Group();
+  /** How far the player is inside a tunnel, in metres from the portal; 0 in the open. Far enough in, the life of the streets above stands still. */
+  under = 0; private autoLights: Vehicle | null = null;
+  private below(): void {
+    const f = this.focusPoint, v = this.driving; this.under = Math.max(0, this.world.net.tunnelAt(f.x, f.z, f.y)?.deep ?? 0);
+    if (this.under > 0) { if (v && !v.lights) { v.lights = true; this.autoLights = v; } } else if (this.autoLights) { if (this.autoLights === v && this.sky.state.night < 0.3 && this.weather.rain < 0.3) v.lights = false; this.autoLights = null; }
+  }
+  /** Whether something takes part in what happens on the streets. */
+  private readonly above = (p: { x: number; z: number; y?: number }): boolean => p.y === undefined || !buried(p.x, p.z, p.y);
   /** The ground below the player is still being built: time stands still instead of dropping them out of the world. */
   waiting = false;
   private steps = 0;
@@ -133,7 +148,7 @@ export class Game {
     }
     for (const c of this.garage.active) c.preStep();
     this.focus.copy(this.state === 'menu' ? this.view.camera.position : this.state === 'cinema' ? this.cinema.at : v ? v.pos : p.pos);
-    this.traffic.step(this.focus, this.obstacles(), this.visible, v); this.peds.step(this.focus, this.ride.phase === 'foot' ? p.pos : null, this.movers(), this.visible, this.extra); this.ferries.step(); const look = this.tram.step(this.walkers()); if (look !== null) this.cam.yaw = look.set ?? this.cam.yaw + look.turn; this.onFixed(); this.physics.step(); for (const c of this.garage.active) c.postStep();
+    this.below(); this.traffic.step(this.focus, this.obstacles(), this.visible, v); if (this.under > DEEP) this.peds.clear(); else this.peds.step(this.focus, this.ride.phase === 'foot' && this.above(p.pos) ? p.pos : null, this.movers().filter(this.above), this.visible, this.extra); this.ferries.step(); const look = this.tram.step(this.walkers()); if (look !== null) this.cam.yaw = look.set ?? this.cam.yaw + look.turn; this.onFixed(); this.physics.step(); for (const c of this.garage.active) c.postStep();
     this.garage.update(this.focus, v, this.keep, this.traffic.crashed); if (this.steps++ % 60 === 0) this.garage.tow(1, this.focus, this.visible); if (this.state === 'playing') this.dangers();
     if (this.state === 'playing' && !this.fainted) this.police.step({ pos: this.focusPoint, yaw: v ? v.yaw : p.yaw, look: this.cam.yaw, speed: v ? v.speed : p.speed, car: v }, this.visible);
   }
@@ -143,9 +158,9 @@ export class Game {
   async revive(): Promise<void> { const p = this.player; this.fainted = false; p.health = 100; p.frozen = false; await this.placePlayer(START.x, START.z, START.yaw); }
   private dangers(): void {
     const p = this.player, foot = this.ride.phase === 'foot'; this.calm -= STEP; this.bump -= STEP; this.edge -= STEP; if (this.calm < 0 && p.health < 100 && !this.fainted) p.health = Math.min(100, p.health + 3 * STEP);
-    const f = this.focusPoint; if (this.edge < 0 && !this.ferries.aboard && !playable(f.x, f.z, 3)) { this.edge = 9; this.onMessage('Bu bölge henüz keşfe kapalı'); }
+    const f = this.focusPoint; if (this.edge < 0 && !this.ferries.aboard && !this.under && !playable(f.x, f.z, 3)) { this.edge = 9; this.onMessage('Bu bölge henüz keşfe kapalı'); }
     if (!foot || this.bump > 0) return;
-    for (const m of this.movers()) { const v = Math.hypot(m.vx, m.vz); if (v < 3.5) continue; const ux = m.vx / v, uz = m.vz / v, dx = p.pos.x - m.x, dz = p.pos.z - m.z, along = dx * ux + dz * uz, side = dx * -uz + dz * ux; if (Math.abs(along) > m.half + 0.45 || Math.abs(side) > m.r + 0.35) continue; this.bump = 1.2; this.hurt(v * 4.2); p.vel.set(ux * v * 0.7 - uz * Math.sign(side) * 2, 2.6, uz * v * 0.7 + ux * Math.sign(side) * 2); p.grounded = false; this.cam.kick(0.7); this.onImpact(v); break; }
+    for (const m of this.movers()) { const v = Math.hypot(m.vx, m.vz); if (v < 3.5 || Math.abs((m.y ?? p.pos.y) - p.pos.y) > 2.5) continue; const ux = m.vx / v, uz = m.vz / v, dx = p.pos.x - m.x, dz = p.pos.z - m.z, along = dx * ux + dz * uz, side = dx * -uz + dz * ux; if (Math.abs(along) > m.half + 0.45 || Math.abs(side) > m.r + 0.35) continue; this.bump = 1.2; this.hurt(v * 4.2); p.vel.set(ux * v * 0.7 - uz * Math.sign(side) * 2, 2.6, uz * v * 0.7 + ux * Math.sign(side) * 2); p.grounded = false; this.cam.kick(0.7); this.onImpact(v); break; }
   }
   /** Weather wanders by itself every few minutes unless a mission has set it. */
   private skyT = 170; setWeather(w: number, hold = 300): void { this.weather.target = w; this.skyT = hold; }
@@ -162,7 +177,7 @@ export class Game {
     this.police.clear();
     if (!this.world.stream.ready(x, z)) { await this.world.stream.settle(x, z); this.physics.world.step(); } // rays see new colliders only after a step
     // Saved in mid-air over the sea, or an edited save: there must be something to stand on
-    const floor = this.level(x, z, y), top = new THREE.Vector3(x, (floor ?? heightAt(x, z)) + 6, z); if (!playable(x, z) || top.y - this.physics.ray(top, new THREE.Vector3(0, -1, 0), 30, GROUP.ground) < -0.3) { ({ x, z, yaw } = START); y = undefined; if (!this.world.stream.ready(x, z)) { await this.world.stream.settle(x, z); this.physics.world.step(); } }
+    const floor = this.level(x, z, y), deep = floor !== undefined && !!this.world.net.tunnelAt(x, z, floor), top = new THREE.Vector3(x, (floor ?? heightAt(x, z)) + (deep ? 4 : 6), z); if ((!playable(x, z) && !deep) || top.y - this.physics.ray(top, new THREE.Vector3(0, -1, 0), 30, GROUP.ground) < (deep ? floor : 0) - 0.3) { ({ x, z, yaw } = START); y = undefined; if (!this.world.stream.ready(x, z)) { await this.world.stream.settle(x, z); this.physics.world.step(); } }
     this.player.frozen = false; this.player.teleport(x, z, yaw, floor === undefined || y === undefined ? undefined : floor); if (!this.physics.capsuleFree(this.player.pos.x, this.player.pos.y, this.player.pos.z, 0.25, 0.5, this.player.body)) { for (let r = 1; r < 8; r++) for (let a = 0; a < 8; a++) { const px = x + Math.cos(a * 0.785) * r, pz = z + Math.sin(a * 0.785) * r, py = World.surface(px, pz, this.world.net, this.player.pos.y); if (this.physics.capsuleFree(px, py, pz, 0.27, 0.55, this.player.body)) { this.player.teleport(px, pz, yaw, py); r = 9; break; } } } this.cam.yaw = yaw; this.cam.pitch = -0.12; this.cam.mode = 0; this.cam.snap(); }
   /** Stopped by the police: the fine is paid and the player is set down on the pavement; the car stays where it is. */
   private async arrested(fine: number): Promise<void> {
@@ -174,7 +189,7 @@ export class Game {
   /** New game: everything back to the opening scene. */
   async reset(): Promise<void> { this.hour = START.hour; this.setWeather(0); this.weather.snap(); this.player.health = 100; await this.placePlayer(START.x, START.z, START.yaw); }
   /** What pigeons fly up from: the player and moving cars. */
-  private scares(): Threat[] { const p = this.focusPoint, l: Threat[] = [{ x: p.x, z: p.z, r: this.ride.phase === 'foot' ? 2.6 : 6 }]; for (const v of this.garage.active) if (Math.abs(v.speed) > 1) l.push({ x: v.pos.x, z: v.pos.z, r: 6 }); return l; }
+  private scares(): Threat[] { if (this.under) return []; const p = this.focusPoint, l: Threat[] = [{ x: p.x, z: p.z, r: this.ride.phase === 'foot' ? 2.6 : 6 }]; for (const v of this.garage.active) if (Math.abs(v.speed) > 1 && this.above(v.pos)) l.push({ x: v.pos.x, z: v.pos.z, r: 6 }); return l; }
   /** Removes parked and AI cars standing where a mission needs room. */
   clearSpot(x: number, z: number, r: number): void {
     for (const p of [...this.garage.parked]) if (Math.hypot(p.x - x, p.z - z) < r) this.garage.unpark(p);
@@ -190,27 +205,34 @@ export class Game {
     for (const c of this.police.cars) o.push({ x: c.pos.x, y: c.pos.y, z: c.pos.z, r: 1.1, vx: Math.sin(c.yaw) * c.v, vz: Math.cos(c.yaw) * c.v });
     const car = (x: number, y: number | undefined, z: number, fx: number, fz: number, v: number, i: { length: number; width: number }): void => { const n = Math.max(2, Math.round(i.length / 1.8)); for (let k = 0; k < n; k++) { const s = ((k + 0.5) / n - 0.5) * i.length; o.push({ x: x + fx * s, y, z: z + fz * s, r: i.width / 2, vx: fx * v, vz: fz * v }); } };
     for (const c of this.garage.active) car(c.pos.x, c.pos.y, c.pos.z, c.fwd.x, c.fwd.z, c.speed, c.info);
-    for (const c of this.garage.parked) if (c.stray) car(c.x, undefined, c.z, Math.sin(c.yaw), Math.cos(c.yaw), 0, c.car.info);
+    for (const c of this.garage.parked) if (c.stray) car(c.x, c.car.pos.y, c.z, Math.sin(c.yaw), Math.cos(c.yaw), 0, c.car.info);
     return o;
   }
   /** Everybody the tram has to stop for. */
   private *walkers(): Generator<{ x: number; z: number }> { for (const p of this.peds.peds) if (p.live) yield p; if (this.ride.phase === 'foot' && !this.tram.aboard && !this.ferries.aboard) yield this.player.pos; }
   private movers(): Mover[] {
-    const o: Mover[] = this.garage.active.map((c) => ({ x: c.pos.x, z: c.pos.z, vx: c.fwd.x * c.speed, vz: c.fwd.z * c.speed, r: c.info.width / 2, half: c.info.length / 2 }));
-    for (const c of this.police.cars) o.push({ x: c.pos.x, z: c.pos.z, vx: Math.sin(c.yaw) * c.v, vz: Math.cos(c.yaw) * c.v, r: 0.85, half: 2.3 });
-    for (const c of this.traffic.cars) o.push({ x: c.car.pos.x, z: c.car.pos.z, vx: Math.sin(c.yaw) * c.v, vz: Math.cos(c.yaw) * c.v, r: c.car.info.width / 2, half: c.car.info.length / 2 }); o.push(this.tram.mover()); return o;
+    const o: Mover[] = this.garage.active.map((c) => ({ x: c.pos.x, y: c.pos.y, z: c.pos.z, vx: c.fwd.x * c.speed, vz: c.fwd.z * c.speed, r: c.info.width / 2, half: c.info.length / 2 }));
+    for (const c of this.police.cars) o.push({ x: c.pos.x, y: c.pos.y, z: c.pos.z, vx: Math.sin(c.yaw) * c.v, vz: Math.cos(c.yaw) * c.v, r: 0.85, half: 2.3 });
+    for (const c of this.traffic.cars) o.push({ x: c.car.pos.x, y: c.car.pos.y, z: c.car.pos.z, vx: Math.sin(c.yaw) * c.v, vz: Math.cos(c.yaw) * c.v, r: c.car.info.width / 2, half: c.car.info.length / 2 }); o.push(this.tram.mover()); return o;
   }
   private readonly sph = new THREE.Sphere(new THREE.Vector3(), 3.5);
-  readonly visible = (x: number, z: number): boolean => { const c = this.view.camera.position; if (Math.hypot(x - c.x, z - c.z) > 230) return false; this.sph.center.set(x, 4, z); return cameraFrustum(this.view.camera).intersectsSphere(this.sph); };
+  readonly visible = (x: number, z: number): boolean => { const c = this.view.camera.position; if (Math.hypot(x - c.x, z - c.z) > 230) return false; this.sph.center.set(x, this.under ? c.y : 4, z); return cameraFrustum(this.view.camera).intersectsSphere(this.sph); };
 
   private present(dt: number): void {
     const a = clamp(this.acc / STEP, 0, 1), p = this.player, s = this.settings, cam = this.view.camera, night = this.sky.state.night;
-    for (const c of this.garage.active) c.frame(a, night); this.traffic.frame(); this.peds.frame(dt, cam.position, this.visible); this.ride.update(dt); p.frame(a, dt); this.ferries.frame(this.time, cam.position); this.tram.frame(dt, night, cam.position); this.birds.frame(dt, this.time, cam.position, this.ferries.fleet); this.cargo.frame(dt, this.time, cam.position, this.visible); this.pigeons.frame(dt, this.time, cam.position, this.scares(), this.visible); this.cats.frame(dt, this.time, cam.position, this.ride.phase === 'foot' && !this.tram.aboard && !this.ferries.aboard ? p : null, this.garage.active, this.visible); this.track.visible = Math.hypot(cam.position.x + 1800, cam.position.z + 350) < 420;
+    for (const c of this.garage.active) c.frame(a, night); this.traffic.frame(); this.peds.frame(dt, cam.position, this.visible); this.ride.update(dt); p.frame(a, dt); this.ferries.frame(this.time, cam.position); this.tram.frame(dt, night, cam.position); if (!this.world.tunnel.dark) { this.birds.frame(dt, this.time, cam.position, this.ferries.fleet); this.cargo.frame(dt, this.time, cam.position, this.visible); this.pigeons.frame(dt, this.time, cam.position, this.scares(), this.visible); this.cats.frame(dt, this.time, cam.position, this.ride.phase === 'foot' && !this.tram.aboard && !this.ferries.aboard && !this.under ? p : null, this.garage.active.filter((c) => this.above(c.pos)), this.visible); this.track.visible = Math.hypot(cam.position.x + 1800, cam.position.z + 350) < 420; }
     const v = this.ride.vehicle, ph = this.ride.phase;
     if (!this.freeCam && this.state !== 'photo' && this.state !== 'cinema') { if (this.state === 'menu') this.cam.menu(this.time); else if (v && ph !== 'approach') this.cam.driving(v.rPos, v.rQuat, v.yaw, v.speed, v.info.length, v.info.height, dt, s, v.body); else if (this.tram.inside) this.cam.eyes(p.render, dt); else if (this.talk && ph === 'foot') this.cam.talk(this.talk.speaker, this.talk.listener, this.talk.flip, p.body); else this.cam.onFoot(ph === 'approach' ? p.view.root.position : p.render, p.speed, dt, s, this.ferries.aboard?.body ?? (this.tram.aboard ? this.tram.body : p.body)); }
-    const d = this.driving; if (d) { d.toWorld([0, 0.75, d.info.length / 2 - 0.1], this.headlamp.position); d.toWorld([0, -0.6, d.info.length / 2 + 14], this.headlamp.target.position); } this.headlamp.intensity = d?.lights ? 260 * (0.25 + night) : 0; this.headlamp.target.updateMatrixWorld();
+    const d = this.driving; if (d) { d.toWorld([0, 0.75, d.info.length / 2 - 0.1], this.headlamp.position); d.toWorld([0, -0.6, d.info.length / 2 + 14], this.headlamp.target.position); } this.headlamp.intensity = d?.lights ? 260 * (0.25 + (this.under ? Math.max(0.5, night) : night)) : 0; this.headlamp.target.updateMatrixWorld();
     G.uClear.value = this.state === 'menu' || this.state === 'photo' || this.state === 'cinema' || this.freeCam ? 0 : cam.position.distanceTo(v ? v.rPos : p.render) - 0.4;
-    cam.updateMatrixWorld(); this.weather.update(dt, this.sky, cam.position); this.sky.update(this.hour); G.uNight.value = this.sky.state.night; this.world.update(cam, s.graphics.drawDistance, night); this.lib.update(cam, cameraFrustum(cam)); this.world.setSignals(this.signalLight); this.world.setClocks(this.hour); this.physics.updateDebug(cam.position); this.view.render(this.sky, Math.max(dt, 0.001));
+    cam.updateMatrixWorld(); this.weather.update(dt, this.sky, cam.position); this.sky.update(this.hour); G.uNight.value = this.sky.state.night;
+    const tube = this.world.tunnel; tube.update(cam, dt, this.sky, this.view.scene, tube.group.visible ? this.standing() : []); tube.headlight(this.headlamp.position, this.headlamp.target.position, d?.lights ? 1 : 0); this.weather.shelter(tube.inside > 2); this.view.dark = tube.dark; this.view.boost = tube.boost; this.surface.visible = !tube.dark;
+    this.world.update(cam, s.graphics.drawDistance, night); this.lib.update(cam, cameraFrustum(cam), tube.dark ? cam.position.y + 9 : undefined); this.world.setSignals(this.signalLight); this.world.setClocks(this.hour); this.physics.updateDebug(cam.position); this.view.render(this.sky, Math.max(dt, 0.001));
+  }
+  /** Cars and people a tunnel has to draw a shadow for. */
+  private standing(): Standing[] {
+    const o: Standing[] = [...this.traffic.cars.map(({ car: c }) => ({ pos: c.pos, quat: c.quat, width: c.info.width, length: c.info.length })), ...this.garage.active.map((v) => ({ pos: v.rPos, quat: v.rQuat, width: v.info.width, length: v.info.length })), ...this.police.cars.map((c) => ({ pos: c.pos, quat: c.rig.root.quaternion, width: this.lib.info.police!.width, length: this.lib.info.police!.length }))];
+    if (this.ride.phase !== 'driving') o.push({ pos: this.player.view.root.position, quat: this.player.view.root.quaternion, width: 0.1, length: 0.1 }); return o;
   }
   private readonly signalLight = (n: string, e: number): 'red' | 'yellow' | 'green' => this.signals.state(n, e).light;
   /** Advances the simulation without waiting for real time (tests). */

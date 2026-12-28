@@ -1,6 +1,6 @@
 /** Street furniture, trees and parking bays derived from the road graph and the plan. */
 import { Rng } from '../core/rng';
-import { AREAS, BED, BUS_STOPS, CHUNK, CURB, ISLANDS, ISTIKLAL_TRAM, SIGNALS, TERRAIN, areaBox, areaField, coastField, hasChunk, heightAt, onDrive, playDist, type V2, LANDMARKS } from './plan';
+import { AREAS, BED, BUS_STOPS, CHUNK, CURB, CUTS, ISLANDS, ISTIKLAL_TRAM, SIGNALS, TERRAIN, areaBox, areaField, coastField, hasChunk, heightAt, inCut, onDrive, playDist, type V2, LANDMARKS } from './plan';
 import { MONUMENT, TAKSIM_MASTS, TAXI_RANK } from './plan/taksim';
 import { along, cumulative, isClosed, offsetPose, type Edge, type RoadNetwork } from './roads';
 
@@ -24,8 +24,9 @@ class Spots {
   hit(x: number, z: number, r: number): boolean { const i = Math.floor(x / 32), j = Math.floor(z / 32); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of this.m.get((i + a) * 4096 + j + b) ?? []) if (Math.hypot(t[0] - x, t[1] - z) < t[2] + r) return true; return false; }
 }
 
-export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[]): Dressing {
-  let r = new Rng(1923); const d: Dressing = { props: [], colliders: [], bays: [], lamps: [], signs: [], signals: [], cats: [] };
+/** The older districts are furnished without the newest one, so that every lamp, tree and parked car stays; what stands in its way goes, and its own streets come last. */
+export function dressStreets(now: RoadNetwork, lots: Lot[], busy: BoxCollider[]): Dressing {
+  let net = now.older, r = new Rng(1923); const d: Dressing = { props: [], colliders: [], bays: [], lamps: [], signs: [], signals: [], cats: [] };
   const taken = new Spots(); for (const c of busy) if (c.tag !== 'platform' && c.tag !== 'invisible' && c.tag !== 'hedge') { // long boxes are several spots; hedges stand behind the pavement
     const long = Math.max(c.hx, c.hz), n = Math.ceil(long / 8), ax = c.hx >= c.hz, sx = ax ? Math.cos(c.yaw) : Math.sin(c.yaw), sz = ax ? -Math.sin(c.yaw) : Math.cos(c.yaw); if (long > 60) continue;
     for (let i = 0; i < n; i++) { const t = -long + ((i + 0.5) * 2 * long) / n; taken.add(c.x + sx * t, c.z + sz * t, Math.max(Math.min(8, Math.min(c.hx, c.hz)), long / n)); }
@@ -44,7 +45,7 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
   };
 
   // Traffic lights first, so that lamps and trees keep clear of them
-  for (const id of SIGNALS) for (const e of net.nodes.get(id)!.edges) {
+  for (const id of SIGNALS) for (const e of now.nodes.get(id)!.edges) {
     const atA = e.a === id, sg = atA ? 1 : -1, p = along(e, atA ? e.trimA + STOP_AT - 0.9 : e.len - e.trimB - STOP_AT + 0.9), q = offsetPose(p, -sg * (e.hw + 0.42)), yaw = Math.atan2(p.tx * sg, p.tz * sg), y = heightAt(q[0], q[1]) + CURB;
     d.signals.push({ x: q[0], y, z: q[1], yaw, node: id, edge: e.id }); d.props.push({ id: 'traffic_light', x: q[0], y, z: q[1], yaw }); d.colliders.push({ x: q[0], y: y + 1.6, z: q[1], hx: 0.1, hy: 1.6, hz: 0.1, yaw, tag: 'pole' }); taken.add(q[0], q[1], 0.7);
   }
@@ -89,14 +90,14 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
   };
   for (const e of net.edges) if (!young(e)) furnish(e);
 
-  for (const e of net.edges) if (isClosed(net, e) && e.road.lanes) { // barriers where the street leaves the playable area
-    const atA = net.nodes.get(e.a)!.edges.length === 1; let s = atA ? 0 : e.len; const sg = atA ? 1 : -1; while (s > 0.5 - 1 && s < e.len + 1 && playDist(...at2(e, s)) > -2.5) s += sg; const p = along(e, s), yaw = Math.atan2(p.tx, p.tz), n = Math.round((e.hw * 2) / 2.3);
+  for (const e of now.edges) if (isClosed(now, e) && e.road.lanes) { // barriers where the street leaves the playable area
+    const atA = now.nodes.get(e.a)!.edges.length === 1; let s = atA ? 0 : e.len; const sg = atA ? 1 : -1; while (s > 0.5 - 1 && s < e.len + 1 && playDist(...at2(e, s)) > -2.5) s += sg; const p = along(e, s), yaw = Math.atan2(p.tx, p.tz), n = Math.round((e.hw * 2) / 2.3);
     for (let i = 0; i < n; i++) { const q = offsetPose(p, -e.hw + ((i + 0.5) * 2 * e.hw) / n), y = heightAt(q[0], q[1]); d.props.push({ id: i % 3 === 1 ? 'barrier_construction' : 'barrier_concrete', x: q[0], y, z: q[1], yaw }); d.colliders.push({ x: q[0], y: y + 0.6, z: q[1], hx: e.hw / n + 0.05, hy: 0.6, hz: 0.35, yaw, tag: 'prop' }); taken.add(q[0], q[1], 1.6); }
   }
 
   // Bus stops
   for (const b of BUS_STOPS) {
-    const e = net.edges.find((q) => (q.a === b.a && q.b === b.b) || (q.a === b.b && q.b === b.a)); if (!e) throw new Error(`bus stop ${b.name}: no road ${b.a}-${b.b}`);
+    const e = now.edges.find((q) => (q.a === b.a && q.b === b.b) || (q.a === b.b && q.b === b.a)); if (!e) throw new Error(`bus stop ${b.name}: no road ${b.a}-${b.b}`);
     const fwd = e.a === b.a, p = along(e, e.len * (fwd ? b.t : 1 - b.t)), sd = fwd ? b.side : -b.side, q = offsetPose(p, sd * (e.hw + Math.min(2.3, e.road.walk - 0.9))), yaw = Math.atan2(p.tz * sd, -p.tx * sd), y = heightAt(q[0], q[1]);
     d.props.push({ id: 'bus_stop', x: q[0], y: y + CURB, z: q[1], yaw }); d.colliders.push({ x: q[0] - Math.sin(yaw) * 0.6, y: y + 1.2, z: q[1] - Math.cos(yaw) * 0.6, hx: 1.9, hy: 1.2, hz: 0.08, yaw, tag: 'prop' }); taken.add(q[0], q[1], 2.6);
   }
@@ -131,8 +132,16 @@ export function dressStreets(net: RoadNetwork, lots: Lot[], busy: BoxCollider[])
     if ((q.id === 'bench' || q.id === 'trash_bin') && few.chance(0.06)) { const k = q.id === 'bench' ? 1.25 : 0.6; d.cats.push({ x: q.x + Math.cos(q.yaw) * k, z: q.z - Math.sin(q.yaw) * k, yaw: q.yaw }); }
   }
   d.props.push({ id: 'fish_boat', x: quay.x, y: 0, z: quay.z, yaw: Math.PI / 2 });
+  makeRoom(); r = new Rng(2400); net = now; for (const e of now.edges.slice(now.older.edges.length)) furnish(e);
   return d;
 
+  /** Takes away what stands on the streets, squares and ramps of the newest district. */
+  function makeRoom(): void {
+    const sites = [...CUTS.map(areaBox), ...now.edges.slice(net.edges.length).filter((e) => !e.y).map((e) => areaBox({ id: '', mat: 'void', path: e.pts, width: 2 * (e.hw + e.road.walk) + 20 }))];
+    const lost = ({ x, z }: { x: number; z: number }): boolean => sites.some((b) => x > b[0] - 2 && x < b[2] + 2 && z > b[1] - 2 && z < b[3] + 2) && (inCut(x, z, 1) || [0, 1].some((k) => now.fields(x, z)[k]! < 0.25 && net.fields(x, z)[k]! >= 0.25));
+    const poles = d.props.filter((q) => /lamp/.test(q.id) && lost(q)); d.lamps = d.lamps.filter((l) => !lost(l) && !poles.some((p) => Math.hypot(p.x - l.x, p.z - l.z) < 2));
+    d.props = d.props.filter((q) => !lost(q) || q.id === 'traffic_light'); d.colliders = d.colliders.filter((q) => !lost(q) || q.tag === 'pole' && d.signals.some((s) => s.x === q.x && s.z === q.z)); d.bays = d.bays.filter((q) => !lost(q)); d.signs = d.signs.filter((q) => !lost(q)); d.cats = d.cats.filter((q) => !lost(q));
+  }
   /** Motorway on the ground: tall lamps behind the hard shoulder, nothing else. */
   function motorway(e: Edge): void {
     for (const sd of [1, -1]) for (let s = e.trimA + (sd > 0 ? 15 : 28); s < e.len - e.trimB - 13; s += 27) { /* none in the corners where a road forks off */ const p = along(e, s), q = offsetPose(p, sd * (e.hw + 0.9)), h = offsetPose(p, sd * (e.hw - 1.2)); if (north(e) && busy.some((c) => c.tag === 'pole' && Math.hypot(c.x - q[0], c.z - q[1]) < 12)) continue; /* no lamp before a direction board */ if (net.fields(...q)[0] > 0.5 && put('street_lamp', q[0], q[1], Math.atan2(p.tz * sd, -p.tx * sd), 0.6, { col: 0.12, h: 5 })) d.lamps.push({ x: h[0], y: heightAt(...q) + 7.6, z: h[1] }); }

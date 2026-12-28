@@ -15,7 +15,7 @@ const KEY = 'kayip-sehir.kayit', BACKUP = 'kayip-sehir.kayit.yedek';
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const num = (v: unknown, a: number, b: number): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b ? v : null);
 
-const placeOf = (v: Record<string, unknown> | null): Omit<At, 'health'> | null => { const x = num(v?.x, TERRAIN.x0, TERRAIN.x1), z = num(v?.z, TERRAIN.z0, TERRAIN.z1 + 60), yaw = num(v?.yaw, -1e4, 1e4), y = num(v?.y, -10, 300); return x === null || z === null || yaw === null ? null : { x, z, yaw, ...(y === null ? {} : { y }) }; };
+const placeOf = (v: Record<string, unknown> | null): Omit<At, 'health'> | null => { const x = num(v?.x, TERRAIN.x0, TERRAIN.x1), z = num(v?.z, TERRAIN.z0, TERRAIN.z1 + 60), yaw = num(v?.yaw, -1e4, 1e4), y = num(v?.y, -60, 300); return x === null || z === null || yaw === null ? null : { x, z, yaw, ...(y === null ? {} : { y }) }; };
 const carAt = (v: Record<string, unknown> | null): At | null => { const p = placeOf(v); return p && { ...p, health: num(v?.health, 0, 100) ?? 100 }; };
 /** Returns a clean copy, or null when anything essential is wrong. Unknown fields are dropped. */
 export function parseSave(raw: unknown, missionSteps: Record<string, number>, models: readonly string[]): SaveData | null {

@@ -90,7 +90,7 @@ export class Sky {
   private info!: Record<Slot, SkyInfo>;
   private pmrem!: THREE.PMREMGenerator; private target: THREE.WebGLRenderTarget | null = null;
   private bakedHour = -99; private bakedCloud = -1;
-  cloud = 0;
+  cloud = 0; /** Takes the place of the sky as the light from everywhere (in a tunnel). */ indoors: THREE.Texture | null = null;
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene) {
     const mk = (ibl: number): THREE.ShaderMaterial => new THREE.ShaderMaterial({
@@ -154,8 +154,9 @@ export class Sky {
     this.scene.environmentIntensity = st.env * 1.14;
     if (Math.abs(hour - this.bakedHour) > 0.16 || Math.abs(c - this.bakedCloud) > 0.08) {
       const rt = this.pmrem.fromScene(this.iblScene, 0, 0.1, 100, { size: 256 });
-      this.scene.environment = rt.texture; this.target?.dispose(); this.target = rt;
+      this.target?.dispose(); this.target = rt;
       this.bakedHour = hour; this.bakedCloud = c;
     }
+    this.scene.environment = this.target!.texture;
   }
 }

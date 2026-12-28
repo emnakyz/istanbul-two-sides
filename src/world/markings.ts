@@ -32,7 +32,7 @@ function decal(o: Soup, x: number, z: number, yaw: number, w: number, l: number,
 export function buildMarkings(net: RoadNetwork, first: ChunkedBuilder, late = first): BoxCollider[] {
   const r = new Rng(88), colliders: BoxCollider[] = [];
   for (const e of net.edges) {
-    if (!e.road.lanes) continue;
+    if (!e.road.lanes || e.road.tube) continue; // the tunnel paints its own road
     const b = /^(kuzey-kopru|anadoluhisari|kavacik)$/.test(e.road.region) ? late : first, P = b, road = e.road, D = (q: V2): Soup => b.soup(q[0], q[1], 'roadDecal');
     const cA = hasCrossing(net, e.a), cB = hasCrossing(net, e.b), run = e.hw - road.park;
     const s0 = cA ? e.trimA + STOP_AT + 0.4 : 0, s1 = e.len - (cB ? e.trimB + STOP_AT + 0.4 : 0);
@@ -53,8 +53,9 @@ export function buildMarkings(net: RoadNetwork, first: ChunkedBuilder, late = fi
       strip(P, e, st - 0.17, st + 0.17, -sg * (inner + run) / 2, run - inner - 0.1);
       if (road.lanes >= 4) for (let l = 0; l < road.lanes / 2; l++) { const p = along(e, j + sg * 13), q = offsetPose(p, -sg * (road.median / 2 + road.laneW * (l + 0.5))); decal(D(q), q[0], q[1], Math.atan2(-sg * p.tx, -sg * p.tz), 1.3, 3.6, roadSignUV(l === 0 ? 'arrowL' : l === road.lanes / 2 - 1 ? 'arrowSR' : 'arrowS'), LIFT + 0.002); }
     }
-    // Repairs, manholes
-    if (!e.y) for (let s = s0 + 4; s < s1 - 6; s += r.range(9, 24)) {
+    // Repairs, manholes: placed as if the newest district were not there, so that those of the older ones stay
+    const was = net.older.edges[e.id], p0 = was ? (hasCrossing(net.older, was.a) ? was.trimA + STOP_AT + 0.4 : 0) : s0, p1 = was ? was.len - (hasCrossing(net.older, was.b) ? was.trimB + STOP_AT + 0.4 : 0) : s1;
+    if (!e.y) for (let s = p0 + 4; s < p1 - 6; s += r.range(9, 24)) {
       const p = along(e, s), q = offsetPose(p, r.range(-run + 1, run - 1)), yaw = Math.atan2(p.tx, p.tz);
       if (road.median && Math.abs((q[0] - p.x) * -p.tz + (q[1] - p.z) * p.tx) < road.median / 2 + 1) continue;
       if (r.chance(0.42)) decal(D(q), q[0], q[1], yaw, 0.72, 0.72, roadSignUV('manhole'), 0.01);

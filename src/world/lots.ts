@@ -1,6 +1,6 @@
 /** Places building lots along every road edge and validates them against roads, areas and each other. */
 import { Rng } from '../core/rng';
-import { AREAS, CHUNK, CURB, LANDMARKS, PLAYABLE, areaBox, areaField, coastField, hasChunk, heightAt, playDist, polySdf, type Style, type V2 } from './plan';
+import { AREAS, CHUNK, CURB, CUTS, LANDMARKS, OLDER_AREAS, OLDER_PARTS, PLAYABLE, areaBox, areaField, coastField, hasChunk, heightAt, playDist, polySdf, type Style, type V2 } from './plan';
 import { KUZEY_ROWS } from './plan/kuzey';
 import { along, cumulative, offsetPose, type Edge, type RoadNetwork } from './roads';
 
@@ -34,8 +34,10 @@ export const fronts = (f: string | undefined): (1 | -1)[] => (f === 'none' ? [] 
 /** Regions between groves: share of the places behind the first row that get a house, and a low one. */
 const GREEN: Readonly<Record<string, number>> = { 'kuzey-kopru': 0.34, anadoluhisari: 0.34, kavacik: 0.42 };
 
-export function placeLots(net: RoadNetwork): Lot[] {
-  let rng = new Rng(34034); const lots: Lot[] = [], grid = new Map<number, Lot[]>(), keep = AREAS.filter((a) => a.keepOut).map((a) => ({ a, b: areaBox(a) }));
+/** The plots of the older districts are placed without the newest one and keep their numbers; then those in its way are taken out, and houses are added behind it. */
+export function placeLots(now: RoadNetwork): Lot[] {
+  let net = now.older, keep = OLDER_AREAS.filter((a) => a.keepOut).map((a) => ({ a, b: areaBox(a) })), parts = OLDER_PARTS;
+  let rng = new Rng(34034); const lots: Lot[] = [], grid = new Map<number, Lot[]>();
   const near = (x: number, z: number): Lot[] => { const o: Lot[] = [], i = Math.floor(x / 64), j = Math.floor(z / 64); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) o.push(...(grid.get((i + a) * 4096 + j + b) ?? [])); return o; };
   const room: Record<string, number> = { galata: 7, stadium: 8, barracks: 8, port: 6 }; // open ground around buildings with stairs or a forecourt
   const solid = LANDMARKS.filter((l) => !l.on).map((l) => lotCorners({ x: l.x, z: l.z, yaw: l.yaw, w: l.foot[0], d: l.foot[1] }, room[l.kind] ?? 1));
@@ -93,17 +95,26 @@ export function placeLots(net: RoadNetwork): Lot[] {
       lots.push(lot); const k = Math.floor(lot.x / 64) * 4096 + Math.floor(lot.z / 64), g = grid.get(k); if (g) g.push(lot); else grid.set(k, [lot]);
     }
   });
-  for (let gx = -3060; gx < -384; gx += 21) for (let gz = -3069; gz < 200; gz += 21) {
-    if (!hasChunk(Math.floor(gx / CHUNK), Math.floor(gz / CHUNK))) continue; rng = new Rng(90210 + gx * 4096 + gz); /* dice per cell: a new district does not reshuffle the others */ const x = gx + rng.range(-3, 3), z = gz + rng.range(-3, 3), out = playDist(x, z); if (out < 5 || net.fields(x, z)[1] < 7 || coastField(x, z) > -14) continue;
+  /** Houses behind the limits of the playable area, on a loose grid. */
+  const backdrop = (here: (cx: number, cz: number) => boolean): void => { for (let gx = -3060; gx < -384; gx += 21) for (let gz = -3069; gz < 200; gz += 21) {
+    if (!here(Math.floor(gx / CHUNK), Math.floor(gz / CHUNK))) continue; rng = new Rng(90210 + gx * 4096 + gz); /* dice per cell: a new district does not reshuffle the others */ const x = gx + rng.range(-3, 3), z = gz + rng.range(-3, 3), out = playDist(x, z, parts); if (out < 5 || net.fields(x, z)[1] < 7 || coastField(x, z) > -14) continue;
     const n = net.nearest(x, z), p = along(n.edge, n.s), side = (x - p.x) * -p.tz + (z - p.z) * p.tx > 0 ? 1 : -1, green = GREEN[n.edge.road.region]; if (green && !rng.chance(green * (n.edge.road.id === 'kavacik' ? 2 : 1))) continue;
     const style: Style = rng.pick(green ? (['seaside', 'renovated', 'old'] as const) : (['old', 'renovated', 'modern', 'old'] as const)), [f0, f1] = green ? [2, 4] : FLOORS[style];
-    const lot: Lot = { id: lots.length, x, z, yaw: Math.atan2(side * p.tz, -side * p.tx), w: rng.range(12, 18), d: rng.range(11, 13.5), floors: rng.int(f0, Math.min(8, f1)), style, seed: rng.int(1, 1e9), shop: false, y0: 0, yMin: 0, blindL: false, blindR: false, roadId: n.edge.road.id, region: n.edge.road.region, ...(out > (green ? 130 : 20) && PLAYABLE.slice(4).some((p) => polySdf(p, x, z) <= out) ? { back: true } : {}) }, cs = lotCorners(lot), slim = lotCorners(lot, 0.6);
+    const lot: Lot = { id: lots.length, x, z, yaw: Math.atan2(side * p.tz, -side * p.tx), w: rng.range(12, 18), d: rng.range(11, 13.5), floors: rng.int(f0, Math.min(8, f1)), style, seed: rng.int(1, 1e9), shop: false, y0: 0, yMin: 0, blindL: false, blindR: false, roadId: n.edge.road.id, region: n.edge.road.region, ...(out > (green ? 130 : 20) && PLAYABLE.slice(4, parts).some((p) => polySdf(p, x, z) <= out) ? { back: true } : {}) }, cs = lotCorners(lot), slim = lotCorners(lot, 0.6);
     if (near(x, z).some((o) => Math.hypot(o.x - x, o.z - z) < 34 && overlap(slim, lotCorners(o))) || !free(cs)) continue;
     const hs = cs.map((q) => heightAt(q[0], q[1]) + CURB); lot.y0 = Math.max(hs[2]!, hs[3]!) + 0.06; lot.yMin = Math.min(...hs) - 0.6; if (Math.max(hs[0]!, hs[1]!) > lot.y0 + 1.4) lot.y0 = Math.max(hs[0]!, hs[1]!) - 1.2;
     lots.push(lot); const k = Math.floor(x / 64) * 4096 + Math.floor(z / 64), g = grid.get(k); if (g) g.push(lot); else grid.set(k, [lot]);
-  }
+  } };
+  backdrop((cx, cz) => hasChunk(cx, cz, true));
   // The older districts keep their numbers
   lots.sort((a, b) => (GREEN[a.region] ? 1 : 0) - (GREEN[b.region] ? 1 : 0)); lots.forEach((l, i) => { l.id = i; });
+  // Room for the newest district: its streets, ramps and squares, and whatever stood behind the old limits where one can go now
+  const fresh = PLAYABLE.slice(parts), news = [...AREAS.slice(OLDER_AREAS.length).filter((a) => a.keepOut), ...CUTS], next = lots.length;
+  const sites = [...news.map(areaBox), ...now.edges.slice(net.edges.length).filter((e) => !e.y).map((e) => areaBox({ id: '', mat: 'void', path: e.pts, width: 2 * (e.hw + e.road.walk) })), ...fresh.map((p) => areaBox({ id: '', mat: 'void', poly: p }))];
+  const stays = (l: Lot): boolean => !sites.some((b) => l.x > b[0] - 16 && l.x < b[2] + 16 && l.z > b[1] - 16 && l.z < b[3] + 16) || !(playDist(l.x, l.z, parts) > 0 && fresh.some((p) => polySdf(p, l.x, l.z) < 5)) && lotCorners(l).every((a, i, c) => { const b = c[(i + 1) % 4]!; return [0, 1, 2].every((k) => { const x = a[0] + ((b[0] - a[0]) * k) / 3, z = a[1] + ((b[1] - a[1]) * k) / 3; return (now.fields(x, z)[1] > 0.02 || net.fields(x, z)[1] <= 0.02) && news.every((q) => areaField(q, x, z) > 0.6); }); });
+  { const kept = new Set(lots.filter(stays)); lots.length = 0; lots.push(...kept); for (const [k, g] of grid) grid.set(k, g.filter((l) => kept.has(l))); }
+  net = now; keep = AREAS.filter((a) => a.keepOut).map((a) => ({ a, b: areaBox(a) })); parts = PLAYABLE.length;
+  { const from = lots.length; backdrop((cx, cz) => hasChunk(cx, cz) && !hasChunk(cx, cz, true)); lots.slice(from).forEach((l, i) => { l.id = next + i; }); }
   for (const l of lots) for (const sd of [-1, 1]) {
     const c = Math.cos(l.yaw), s = Math.sin(l.yaw), a = sd * (l.w / 2 + 1.1);
     const hit = [-0.3, 0, 0.3].filter((k) => { const b = k * l.d, x = l.x + a * c + b * s, z = l.z - a * s + b * c; return near(x, z).some((o) => o !== l && inside(o, x, z)); }).length >= 2;
