@@ -144,7 +144,7 @@ export class Game {
     const i = this.input, v = this.driving, p = this.player;
     if (this.state === 'playing') {
       MOVE.x = run ? i.axis('KeyA', 'KeyD') : 0; MOVE.z = run ? i.axis('KeyS', 'KeyW') : 0; MOVE.run = i.held('ShiftLeft', 'ShiftRight'); MOVE.walk = i.held('AltLeft'); MOVE.jump = this.jump; this.jump = false; p.step(MOVE, this.cam.yaw); this.ferries.walk(MOVE.x, MOVE.z, this.cam.yaw, MOVE.run); this.tram.walk(MOVE.x, MOVE.z, this.cam.yaw);
-      if (v) v.input = { throttle: i.held('KeyW') ? 1 : 0, brake: i.held('KeyS') ? 1 : 0, steer: i.axis('KeyD', 'KeyA'), hand: i.held('Space') };
+      if (v) v.input = { throttle: i.value('KeyW'), brake: i.value('KeyS'), steer: i.axis('KeyD', 'KeyA'), hand: i.held('Space') };
     }
     for (const c of this.garage.active) c.preStep();
     this.focus.copy(this.state === 'menu' ? this.view.camera.position : this.state === 'cinema' ? this.cinema.at : v ? v.pos : p.pos);
@@ -166,7 +166,8 @@ export class Game {
   private skyT = 170; setWeather(w: number, hold = 300): void { this.weather.target = w; this.skyT = hold; }
   private forecast(dt: number): void { this.skyT -= dt; if (this.skyT < 0) { const r = Math.random(); this.setWeather(r < 0.55 ? 0 : r < 0.8 ? 0.5 : 1, 150 + Math.random() * 150); } }
   /** Optional: trades resolution for frame rate. */
-  private slowT = 0; private fastT = 0; private adapt(ms: number): void {
+  private slowT = 0; private fastT = 0; /** Phones and tablets measure in their own way (core/device.ts). */ tuner: ((ms: number) => void) | null = null; private adapt(ms: number): void {
+    if (this.tuner) { if (this.state === 'playing' && !this.waiting) this.tuner(ms); return; }
     if (!this.settings.adaptive) { if (this.view.dynamic !== 1) this.view.setDynamic(1); return; } if (ms > 250 || document.hidden) return; const s = ms / 1000; this.slowT = this.fps < 52 ? this.slowT + s : 0; this.fastT = this.fps > 57 ? this.fastT + s : 0;
     if (this.slowT > 1.5 && this.view.dynamic > 0.6) { this.view.setDynamic(this.view.dynamic - 0.1); this.slowT = 0; } else if (this.fastT > 10 && this.view.dynamic < 1) { this.view.setDynamic(Math.min(1, this.view.dynamic + 0.05)); this.fastT = 0; }
   }

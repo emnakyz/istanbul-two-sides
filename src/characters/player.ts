@@ -45,7 +45,7 @@ export class Player {
     // i.z forward, i.x right; right of forward (s,c) is (-c, s)
     const wx = moving ? (s * i.z - c * i.x) / mag : 0, wz = moving ? (c * i.z + s * i.x) / mag : 0;
     this.runTime = i.run && moving ? this.runTime + STEP : 0;
-    const top = !moving ? 0 : i.run ? clamp(3.2 + this.runTime * 2.6, 3.2, 5.9) : i.walk ? 1.0 : 1.75;
+    const full = !moving ? 0 : i.run ? clamp(3.2 + this.runTime * 2.6, 3.2, 5.9) : i.walk ? 1.0 : 1.75, top = full * Math.min(1, mag); // a stick pushed half way walks half as fast
     const acc = this.grounded ? (moving ? 9 : BRAKE) : 1.8;
     this.vel.x = damp(this.vel.x, wx * top, acc, STEP); this.vel.z = damp(this.vel.z, wz * top, acc, STEP);
     if (moving) this.yaw = dampAngle(this.yaw, Math.atan2(wx, wz), this.grounded ? 11 : 3, STEP);
