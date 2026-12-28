@@ -1,6 +1,11 @@
 import { expect, roam, test } from './helpers';
 /* eslint-disable @typescript-eslint/no-explicit-any -- page-side handles */
 
+test('flags and road signs lie the right way up on the graphics card', async ({ game: page }) => {
+  // Room pictures that arrive late are uploaded between the others: that is when it went wrong
+  await page.route('**/interiors/*.webp', async (r) => { await new Promise((f) => setTimeout(f, 250)); await r.continue(); }); await page.reload(); await page.waitForFunction(() => window.dbg, null, { timeout: 90_000 });
+  await roam(page); await page.waitForTimeout(1500); const r = await page.evaluate(() => window.pilot.uploads()); expect(r.length).toBeGreaterThan(0); for (const q of r) expect(q.up, JSON.stringify(r)).toBeGreaterThan(0.95);
+});
 test('camera stays out of walls; kerbs, slopes and the whole ground carry the player', async ({ game: page }) => {
   await roam(page);
   const r = await page.evaluate(async () => {
