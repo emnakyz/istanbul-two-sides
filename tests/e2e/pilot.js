@@ -3,6 +3,18 @@ window.pilot = {
   blind(fn) { const v = dbg.view, r = v.render, end = () => { v.render = r; dbg.game.simulate(1 / 60); }; v.render = () => {}; let q; try { q = fn(); } catch (e) { end(); throw e; } if (q instanceof Promise) return q.finally(end); end(); return q; },
   /** Limits the frame rate, to leave the computer usable while tests run; everybody who waits for the same frame gets it. */
   cap(fps) { const raf = window.requestAnimationFrame.bind(window), ms = 1000 / fps - 2; let last = 0; window.requestAnimationFrame = (f) => raf(function wait(t) { if (t !== last && t - last < ms) raf(wait); else { last = t; f(t); } }); },
+  /** Pictures drawn at the start (signs, flags) as they lie on the graphics card: share of the sample points that match the drawing, upright and upside down. */
+  uploads() {
+    const r = dbg.view.renderer, gl = r.getContext(), seen = new Set(), out = [], fb = gl.createFramebuffer(), px = new Uint8Array(4);
+    dbg.view.scene.traverse((o) => { for (const m of [o.material ?? []].flat()) if (m.map?.image instanceof HTMLCanvasElement && m.map.flipY) seen.add(m.map); });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    for (const t of seen) {
+      const c = t.image, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, w = r.properties.get(t).__webglTexture; if (!w) continue; gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, w, 0); let up = 0, down = 0, n = 0;
+      for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) { const x = Math.floor(((i + 0.5) / 40) * c.width), y = Math.floor(((j + 0.5) / 40) * c.height), at = (v) => { gl.readPixels(x, v, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const k = (y * c.width + x) * 4; return [0, 1, 2].every((q) => Math.abs(px[q] - d[k + q]) < 12); }; n++; up += at(c.height - 1 - y); down += at(y); }
+      out.push({ size: `${c.width}x${c.height}`, up: +(up / n).toFixed(2), down: +(down / n).toFixed(2) });
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); r.resetState(); return out;
+  },
   tap(code) { const g = dbg.game; g.input.press(code); g.simulate(1 / 60); g.input.press(code, false); },
   /** Walks to a point with W, steering with the camera. */
   walk(x, z, r = 1.2, max = 60) { return this.blind(() => {

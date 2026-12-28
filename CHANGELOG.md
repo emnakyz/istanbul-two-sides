@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.1-beta.1] - 2026-12-28
+
+### Fixed
+
+- After some starts the flags showed a road sign and other signs were mixed up, because their picture reached the graphics card upside down.
+
 ## [2.2.0-beta.1] - 2026-12-27
 
 Levent and Maslak, the business district.

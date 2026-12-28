@@ -35,7 +35,8 @@ export async function loadRooms(renderer: THREE.WebGLRenderer, half: boolean): P
       const all = await createImageBitmap(await picture(kind), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
       for (let k = 0; k < LAYERS; k++) {
         const b = await createImageBitmap(all, 0, (k * all.height) / LAYERS, all.width, all.height / LAYERS, { imageOrientation: 'flipY', premultiplyAlpha: 'none', ...(all.width === w ? {} : { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' as const }) });
-        bind(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i * LAYERS + k, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); renderer.state.unbindTexture(); b.close();
+        // Through three.js, which remembers these settings: set behind its back, the next picture it uploads stands upside down (a road sign in place of the flag)
+        bind(); renderer.state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); renderer.state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); renderer.state.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i * LAYERS + k, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); renderer.state.unbindTexture(); b.close();
       }
       all.close();
     }
