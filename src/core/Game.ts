@@ -78,7 +78,7 @@ export class Game {
     const walled = (x: number, z: number): boolean => (solid.get(cell(x, z)) ?? []).some((c) => inside(c, x, z, 0.15));
     this.peds = new Pedestrians(physics, new PedGraph(this.world.net, walled), this.world.net, this.signals, this.world.colliders, this.world.lots); this.peds.max = this.settings.graphics.peds;
     await this.peds.load(people, 36, (v) => this.addCharacter(v));
-    this.cats = new Cats(this.world.net, this.world.dress.cats, physics, this.peds.graph.blocked, add);
+    this.cats = new Cats(this.world.net, this.world.dress.cats, physics, this.peds.graph.blocked); await this.cats.load(add);
     this.police = new Police(physics, this.lib, this.traffic, this.peds, this.signals, this.garage, this.world.net, this.view.scene); this.police.onMessage = (s) => this.onMessage(s); this.police.onSiren = (g) => Sound.current?.siren(this.state === 'playing' ? g : 0); this.police.onArrest = (f) => void this.arrested(f);
     // The driven car has a real headlight
     this.world.carLights = () => [...this.traffic.cars.map((c) => c.car), ...this.garage.active.filter((v) => v.lights && v !== this.driving).map((v) => ({ pos: v.rPos, quat: v.rQuat, info: v.info }))];

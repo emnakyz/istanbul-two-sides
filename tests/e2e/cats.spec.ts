@@ -13,7 +13,12 @@ test('cats live at their homes, greet, flee and are never simulated far away', a
         if (g.peds.graph.blocked(c.x, c.z)) bad.push(`in a house: ${at}`); if (c.y < g.cats.ground(c.x, c.z, c.y) - 0.08) bad.push(`below the ground: ${at}`); if (net.fields(c.x, c.z)[0] <= 0) bad.push(`on the road: ${at}`); if (g.cats.sea(c.x, c.z)) bad.push(`in the sea: ${at}`);
       }
     };
-    const run = (seconds: number, keys: string[] = [], each?: () => void): void => { for (let t = 0; t < seconds; t += 0.25) { each?.(); g.simulate(0.25, keys); check(); } };
+    // Every cat is drawn once, whatever its level of detail, and a paw that stands stands on the ground
+    const body = (): void => {
+      const m = g.cats.meshes; let drawn = 0; for (const l of m.layers) if (l.mesh.visible) drawn += l.geometry.instanceCount / l.shells; if (drawn !== col.cats.length) bad.push(`${col.cats.length} cats, ${drawn} drawn`);
+      for (const b of m.bodies) if (b.cat) for (const p of b.pose.paws) if (p.k < 0 && Math.abs(p.y - g.cats.ground(p.x, p.z, p.y)) > 0.02) bad.push(`paw off the ground: ${b.cat.state} ${p.x.toFixed(1)} ${p.z.toFixed(1)}`);
+    };
+    const run = (seconds: number, keys: string[] = [], each?: () => void): void => { for (let t = 0; t < seconds; t += 0.25) { each?.(); g.simulate(0.25, keys); check(); body(); } };
     const seen: number[] = [];
     for (const [x, z] of [[-2868, -806], [-1924, -440], [-2276, -1622]]) { await g.placePlayer(x, z, 0); run(4); seen.push(col.cats.length); }
     // The cat with the most room around it

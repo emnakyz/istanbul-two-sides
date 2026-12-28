@@ -44,12 +44,6 @@ export class ShopFronts {
   }
 }
 
-/** Not used by the game any more (ShopFronts took over); tests/unit/cats.test.ts still imports it: delete both together. */
-export function windowYaw(blocked: (x: number, z: number) => boolean, x: number, z: number, ux: number, uz: number): number | null {
-  for (const d of [1.2, 2, 2.8]) for (const s of [1, -1]) if (blocked(x - uz * s * d, z + ux * s * d)) return Math.atan2(-uz * s, ux * s);
-  return null;
-}
-
 export class Pedestrians {
   readonly peds: Ped[] = []; max = 0; private readonly rng = new Rng(4141); private spawnT = 0; private readonly grid = new Map<number, { x: number; z: number; r: number }[]>(); dodges = 0; readonly root = new THREE.Group();
   /** Benches to sit on and bus stops to wait at. */

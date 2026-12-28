@@ -1,5 +1,5 @@
 /** Street cats, state only (drawn by catModel.ts): they sit, wash, look round, stroll along walls and benches, trot away from cars and runners, and come to somebody who walks up slowly. */
-import { Rng, damp, dampAngle } from '../core/rng';
+import { Rng, clamp, damp, dampAngle, wrapAngle } from '../core/rng';
 import { along, offsetPose, type RoadNetwork } from '../world/roads';
 
 export interface CatHome { x: number; z: number; /** Way the wall or bench runs: the cat strolls along it. */ dir: number }
@@ -96,8 +96,10 @@ export class Colony {
     const dx = c.gx - c.x, dz = c.gz - c.z, d = Math.hypot(dx, dz), going = !SEATED.includes(c.state) && d > 0.05;
     // A sitting cat gets up before it sets off
     const want = going && c.sit < 0.35 ? (c.state === 'flee' ? TROT : c.state === 'rub' ? 0.25 : Math.min(c.state === 'approach' ? 0.75 : WALK, 0.15 + d)) : 0;
-    c.v = damp(c.v, want, want > c.v ? 5 : 9, dt);
-    if (going) c.yaw = dampAngle(c.yaw, Math.atan2(dx, dz), c.state === 'flee' ? 12 : 6, dt);
+    // It turns round before it runs: no quicker than a body can, and slowly as long as it does not face the way
+    const way = going ? Math.atan2(dx, dz) : c.yaw, facing = Math.max(0.1, Math.cos(wrapAngle(way - c.yaw))), most = (c.state === 'flee' ? 8 : 4) * dt;
+    c.v = damp(c.v, want * facing, want * facing > c.v ? 5 : 9, dt);
+    if (going) c.yaw += clamp(dampAngle(c.yaw, way, c.state === 'flee' ? 12 : 6, dt) - c.yaw, -most, most);
     else if (player && c.state !== 'wash' && Math.hypot(player.x - c.x, player.z - c.z) < 1.2) c.yaw = dampAngle(c.yaw, Math.atan2(player.x - c.x, player.z - c.z), 3, dt);
     const s = Math.min(d, c.v * dt);
     if (s > 1e-5) { const x = c.x + (dx / d) * s, z = c.z + (dz / d) * s, y = this.world.height(x, z, c.y); if (this.world.free(x, y, z)) { c.x = x; c.z = z; } else { c.v = 0; c.gx = c.x; c.gz = c.z; } }
@@ -105,7 +107,7 @@ export class Colony {
     if (player) { const px = c.x - player.x, pz = c.z - player.z, p = Math.hypot(px, pz); if (p < 0.34 && p > 0.001) { const x = player.x + (px / p) * 0.34, z = player.z + (pz / p) * 0.34; if (this.world.free(x, this.world.height(x, z, c.y), z)) { c.x = x; c.z = z; } } }
     c.y = damp(c.y, this.world.height(c.x, c.z, c.y), 16, dt);
     c.phase = (c.phase + (c.v * dt) / (c.v > 1.2 ? 0.55 : 0.34)) % 1;
-    c.sit = damp(c.sit, going || c.state === 'rub' || c.state === 'approach' ? 0 : 1, going ? 9 : 4, dt);
+    c.sit = damp(c.sit, going || c.state === 'rub' || c.state === 'approach' ? 0 : 1, c.state === 'flee' ? 9 : going ? 5 : 4, dt);
     let hy = 0, hp = 0;
     if (c.state === 'wash') { hy = 0.35; hp = 0.55 + 0.18 * Math.sin(c.t * 7); }
     else {
