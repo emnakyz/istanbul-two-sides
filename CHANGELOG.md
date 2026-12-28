@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.2.0-beta.1] - 2026-12-27
+
+Levent and Maslak, the business district.
+
+### Added
+
+- **Levent and Maslak**: Büyükdere Avenue between sixteen glass and stone towers of their own design, plazas, a shopping centre, metro entrances and a quarter of small houses in gardens. The towers stand in the skyline of the whole city.
+- **Şişli**: Halaskargazi Avenue joins Taksim and Levent. Barbaros Boulevard and the road of the Bosphorus bridge lead there too.
+- **An elevated road** from the bridge to Maslak that can be driven both ways.
+- Mission 14 "Levent’e Yetiş".
+- More people in suits among the office towers.
+
+### Changed
+
+- Cars and patrols tell apart whether they are on an elevated road or on the street below it.
+
 ## [2.1.1-beta.1] - 2026-12-27
 
 ### Fixed

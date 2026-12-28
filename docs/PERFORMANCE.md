@@ -47,6 +47,28 @@ Version 2.1.0, measured on 2026-12-27 on the same computer in the same way (High
 
 A 31 minute drive through eleven districts with Taksim ran without errors, with a steady 79 to 84 MB of script memory. The rendered shop rooms take about 250 MB of graphics memory, 62 MB with half textures.
 
+Version 2.2.0, measured on 2026-12-27 in the same way, but while the computer was in use, so the numbers are not comparable with the table above:
+
+| Place | Average FPS | 1% low | Draw calls | Triangles |
+|---|---|---|---|---|
+| Levent | 147 | 102 | 464 | 2.8 M |
+| Levent, night | 159 | 102 | 446 | 3.0 M |
+| Maslak | 171 | 121 | 437 | 2.5 M |
+| Elevated road | 173 | 121 | 449 | 3.1 M |
+| Şişli | 162 | 100 | 534 | 3.5 M |
+| Taksim Square | 157 | 110 | 467 | 3.2 M |
+
+Both versions compared at the same time, alternating, two runs each (average FPS). The new version is 4 to 8 % slower in the older districts:
+
+| Place | 2.1.1 | 2.2.0 |
+|---|---|---|
+| Pendik centre | 130 | 125 |
+| Beşiktaş caddesi | 138 | 130 |
+| Eminönü | 145 | 135 |
+| Beşiktaş, rain | 166 | 153 |
+
+A 31 minute drive from Pendik over Taksim, Levent and Maslak to Sultanahmet, limited to 30 FPS, ran without errors, with a steady 84 to 89 MB of script memory.
+
 First load on the same computer (release build served locally): about 67 MB transferred and 12 s until playable; about 19 s at a simulated 50 Mbit/s.
 
 ## How to measure

@@ -16,12 +16,14 @@ export interface RoadDef {
   /** Sides, seen in point order, that get generated building lots. Default: both. */
   fronts?: 'both' | 'left' | 'right' | 'none';
   mix?: readonly (readonly [Style, number])[]; shops?: number; floors?: readonly [number, number];
+  /** Depth of the gardens between pavement and houses. */
+  garden?: number;
   /** Kerb trees, picked at random; an empty list means none. */
   trees?: readonly string[];
 }
 export interface RegionDef { id: string; name: string; box: readonly [number, number, number, number]; character: string; pedDensity: number; trafficDensity: number }
 
-export type AreaMat = 'promenade' | 'grass' | 'asphalt2' | 'concrete' | 'marble' | 'soil' | 'paving' | 'cycle' | 'cobble' | 'granite';
+export type AreaMat = 'promenade' | 'grass' | 'asphalt2' | 'concrete' | 'marble' | 'soil' | 'paving' | 'cycle' | 'cobble' | 'granite' | 'void';
 export interface Area {
   id: string; mat: AreaMat;
   /** Convex or concave polygon, or a path (polyline + width). Earlier entries win. */
@@ -41,6 +43,8 @@ export interface Landmark {
 }
 /** Vehicle entrance across pavements: oriented box from a to b, half width hw. */
 export interface Drive { a: V2; b: V2; hw: number }
+/** Way down to a car park: starts at street level at (x, z), falls by `depth` below the ground over `len` metres in the direction of `yaw`. */
+export interface Ramp { x: number; z: number; yaw: number; len: number; w: number; depth: number }
 /** `side` 1 = right of the edge direction a → b, as in dress.ts. */
 export interface BusStop { name: string; a: string; b: string; t: number; side: 1 | -1 }
 export interface Viewpoint { id: string; name: string; x: number; z: number; yaw: number }

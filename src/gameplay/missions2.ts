@@ -1,4 +1,4 @@
-/** Missions 04–13: the search for Selim leaves Pendik and crosses the Bosphorus; afterwards his pictures become a book. */
+/** Missions 04–14: the search for Selim leaves Pendik and crosses the Bosphorus; afterwards his pictures become a book. */
 import { gate } from '../world/ferryLines';
 import type { Mission, Spot } from './missions';
 
@@ -141,6 +141,27 @@ export const MISSIONS_V2: readonly Mission[] = [
       { kind: 'talk', npc: 'derya', text: 'Anıtın yanında Derya ile konuş', lines: [['Derya', 'Kapak karesi bu makarada. Nedim Usta akşama basacak, ama dükkânı Tünel’de.'], ['Sen', 'Koşarım.'], ['Derya', 'Koşma, tramvaya bin. Kapağa koyduğun şeye bir kez binmiş olursun.']] },
       { kind: 'tram', from: 'Taksim', to: 'Tünel', text: 'Kırmızı tramvayla Tünel’e git', hint: 'Durakta açık kapıda F ile bin, Tünel’de F ile in' },
       { kind: 'talk', npc: 'nedim', text: 'Galip Dede Caddesi’nde Nedim Usta’yı bul', lines: [['Matbaacı Nedim', 'Kapatıyordum tam. Makara bu mu?'], ['Sen', 'Tramvayla geldi, sallanmıştır biraz.'], ['Matbaacı Nedim', 'Bu şehirde ne sallanmıyor ki. Yarına hazır.']] },
+    ],
+  },
+  {
+    id: 'm14', no: '14', title: 'Levent’e Yetiş', reward: 4200, needs: ['m13'], start: { road: 'barbaros', at: -1400, side: 1, off: 'walk' }, hour: 8.7, weather: 0.5,
+    brief: 'Kitabı basacak yayınevi kararını bu sabah Levent’te veriyor. Toplantıyı yönetecek Aslı Hanım ise Barbaros’ta yolda kaldı.', done: 'Sözleşme imzalandı. Selim’in kitabı bahara bütün raflarda.',
+    actors: {
+      derya: { model: 'ped_10', name: 'Derya', at: { road: 'barbaros', at: -1405, side: 1, off: 'walk' }, from: 0, to: 1 }, asli: { model: 'ped_11', name: 'Aslı Hanım', at: { road: 'barbaros', at: -1570, side: 1, off: 'walk' }, from: 0, to: 3 },
+      asli2: { model: 'ped_11', name: 'Aslı Hanım', at: { road: 'buyukdere', at: -2350, side: 1, off: 'walk' }, from: 4, to: 99 },
+    },
+    car: { model: 'sedan', color: 0x232a33, at: { road: 'barbaros', at: -1440, side: 1, off: 'lane' }, from: 0 },
+    steps: [
+      { kind: 'talk', npc: 'derya', text: 'Barbaros Bulvarı’nda Derya ile konuş', lines: [['Derya', 'Yayınevi bu sabah karar veriyor. Kurulu Aslı Hanım topluyor, onun da arabası yukarıda yolda kalmış.'], ['Sen', 'Toplantı nerede?'], ['Derya', 'Levent’te, Yıldız Kulesi. O kapıdan zamanında girmezse kitap bir yıl bekler.'], ['Derya', 'Koyu renkli araba ileride. Hadi!']] },
+      { kind: 'enter', text: 'Koyu renkli arabaya bin' },
+      { kind: 'pickup', npc: 'asli', r: 9, text: 'Barbaros’ta bekleyen Aslı Hanım’ı al', lines: [['Aslı Hanım', 'Derya’nın arkadaşı mısın? Çok şükür. Bulvarı sonuna kadar çık, sonra Büyükdere.'], ['Sen', 'Kemerinizi bağlayın.']] },
+      { kind: 'dropoff', npc: 'asli', at: { road: 'buyukdere', at: -2342, side: 1, off: 'lane' }, w: 5.4, l: 11, limit: 210, text: 'Aslı Hanım’ı Levent’teki Yıldız Kulesi’ne yetiştir', hint: 'Zincirlikuyu’da sağa, Büyükdere Caddesi’ne', lines: [['Aslı Hanım', 'Üç dakika var. Sen bu şehri ezbere biliyorsun.'], ['Aslı Hanım', 'Bir ricam daha var: sözleşmenin aslı Maslak’ta, hukuk bürosunda kalmış.'], ['Sen', 'Toplantı bitmeden burada olur.']] },
+      { kind: 'reach', at: { road: 'buyukdere', at: -2590, side: 1, off: 'lane' }, r: 12, limit: 420, text: 'Maslak’taki Gündoğusu Plaza’ya sür', hint: 'Büyükdere Caddesi’nden dümdüz' },
+      { kind: 'use', at: { road: 'buyukdere', at: -2600, side: 1, off: 'walk' }, prompt: 'Sözleşmeyi al', give: 'Sözleşme alındı', text: 'Plazanın önünden sözleşmeyi al', lines: [['Sen', 'Selim’in adı kapakta. Bunu görmeden inanmaz.']] },
+      { kind: 'enter', text: 'Arabaya dön' },
+      { kind: 'reach', at: { road: 'levent-viyaduk', at: -2200, side: -1, off: 'lane' }, r: 14, text: 'Cadde tıkandı: Levent Viyadüğü’nden geri dön', hint: 'Maslak kavşağından TEM bağlantısına çık' },
+      { kind: 'park', at: { road: 'buyukdere', at: -2342, side: 1, off: 'lane' }, w: 5.4, l: 11, text: 'Yıldız Kulesi’nin önünde dur', hint: 'Köprü çıkışından Zincirlikuyu’ya in' },
+      { kind: 'talk', npc: 'asli2', text: 'Sözleşmeyi Aslı Hanım’a ver', lines: [['Aslı Hanım', 'İmzalar hazır, bir tek bu eksikti. Kurul oy birliğiyle evet dedi.'], ['Sen', 'Selim’e ben söyleyebilir miyim?'], ['Aslı Hanım', 'Sen söyle. Bir de şunu ekle: ikinci kitap için karşı kıyıyı istiyoruz.']] },
     ],
   },
 ];

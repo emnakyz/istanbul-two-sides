@@ -15,7 +15,7 @@ const SHORES: readonly (readonly V2[])[] = [
 ];
 const shoreAt = (x: number, z: number): number => Math.min(...SHORES.map((p) => polySdf(p, x, z)));
 function hillAt(x: number, z: number, d = shoreAt(x, z), out = playDist(x, z)): number {
-  const base = heightAt(clamp(x, -3190, TERRAIN.x1), clamp(z, -2150, 200));
+  const base = heightAt(clamp(x, -3190, TERRAIN.x1), clamp(z, TERRAIN.z0 - 80, 200));
   const h = smoothstep(270, 1500, out) * smoothstep(0, 420, -d) * (72 + 34 * Math.sin(x / 310 + 1.3) + 22 * Math.sin(x / 130 - z / 240) + 16 * Math.sin(z / 170 + x / 420));
   return Math.max(base + h, 0) * smoothstep(5, -24, d) - 3 * smoothstep(-5, 9, d);
 }

@@ -20,7 +20,7 @@ describe('the older districts', () => {
     for (const [x, z, h] of OLD) expect(heightAt(x, z), `${x},${z}`).toBeCloseTo(h, 3);
   });
   it('keep their edge numbers and the lots along their streets', () => {
-    const first = net.edges.findIndex((e) => TAKSIM_ROADS.includes(e.road)); expect(first).toBe(294); expect(net.edges.slice(first).every((e) => TAKSIM_ROADS.includes(e.road))).toBe(true);
+    const first = net.edges.findIndex((e) => TAKSIM_ROADS.includes(e.road)); expect(first).toBe(294); expect(net.edges.slice(first, 317).every((e) => TAKSIM_ROADS.includes(e.road))).toBe(true); expect(net.edges.slice(317).some((e) => TAKSIM_ROADS.includes(e.road))).toBe(false);
     const own = gen.lots.findIndex((l) => /^(istiklal|taksim)$/.test(l.region)); expect(own).toBe(1879);
   });
 });

@@ -33,7 +33,7 @@ export class PedGraph {
   constructor(readonly net: RoadNetwork, readonly blocked: (x: number, z: number) => boolean = () => false) {
     const ends = new Map<string, PedNode>(), key = (e: Edge, atA: boolean, sd: number): string => `${e.id}:${atA ? 'a' : 'b'}:${sd}`;
     for (const e of net.edges) {
-      if (e.y && e.road.speed > 15) continue; // no walking on motorway bridges
+      if (e.road.walk < 1.5 || (e.y && e.road.speed > 15)) continue; // no walking on motorways and their bridges
       this.busy = !e.road.lanes ? (e.road.walk > 5 ? 5 : 3) : e.road.rank === 0 && e.road.speed >= 14 ? 0.15 : Math.max(0.25, Math.min(1, (e.road.walk - 0.8) / 2.4)); // few people beside fast roads
       const off = pavementOffset(e), wider = (id: string): number => Math.max(0, ...net.nodes.get(id)!.edges.map((q) => (q.hw > e.hw + 0.5 ? q.hw + 1 : 0))), s0 = hasCrossing(net, e.a) ? e.trimA + CROSS_AT : Math.max(1, e.trimA, wider(e.a)), s1 = e.len - (hasCrossing(net, e.b) ? e.trimB + CROSS_AT : Math.max(1, e.trimB, wider(e.b))), n = Math.max(1, Math.round((s1 - s0) / 11));
       const other: (PedNode | null)[] = [];
@@ -88,7 +88,7 @@ export class PedGraph {
     const cells = new Map<number, PedNode[]>(), key = (x: number, z: number): number => Math.floor(x / 32) * 4096 + Math.floor(z / 32); for (const w of walks) { const k = key(w.x, w.z), a = cells.get(k); if (a) a.push(w); else cells.set(k, [w]); }
     const near = (x: number, z: number, r: number): PedNode[] => { const o: PedNode[] = [], n = Math.ceil(r / 32); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) o.push(...(cells.get(key(x + i * 32, z + j * 32)) ?? [])); return o.map((w) => ({ w, d: Math.hypot(w.x - x, w.z - z) })).filter((q) => q.d < r).sort((a, b) => a.d - b.d).map((q) => q.w); };
     for (const a of AREAS) {
-      if (a.mat === 'grass' || a.mat === 'asphalt2' || a.mat === 'cycle' || a.mat === 'soil') continue; const box = areaBox(a); if (box[2] > -384 || a.id === 'kizkulesi') continue;
+      if (a.mat === 'grass' || a.mat === 'asphalt2' || a.mat === 'cycle' || a.mat === 'soil' || a.mat === 'void') continue; const box = areaBox(a); if (box[2] > -384 || a.id === 'kizkulesi') continue;
       if (a.path) { const c = cumulative([...a.path] as V2[]), n = Math.max(1, Math.round(c.len / 14)); let prev: PedNode | null = null, joined = -99; for (let i = 0; i <= n; i++) { const p = along(c, (i * c.len) / n); if (!playable(p.x, p.z, 2) || coastField(p.x, p.z) > -2 || this.net.fields(p.x, p.z)[0] < 1) { prev = null; continue; } const q = this.node(p.x, p.z); if (prev) this.link(prev, q); prev = q; if (i - joined > 4 || i === n) { const w = near(p.x, p.z, 26)[0]; if (w) { this.link(w, q); joined = i; } } } }
       else { const x = (box[0] + box[2]) / 2, z = (box[1] + box[3]) / 2; if (areaField(a, x, z) > -4 || !playable(x, z, 3)) continue; const m = this.node(x, z); let last = m; near(x, z, 85).filter((_, i) => i % 3 === 0).slice(0, 6).forEach((w) => { const h = this.node((x * 2 + w.x) / 3, (z * 2 + w.z) / 3); this.link(m, h); this.link(h, w); if (last !== m) this.link(last, h); last = h; }); }
     }

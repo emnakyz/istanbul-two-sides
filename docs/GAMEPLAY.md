@@ -4,7 +4,7 @@ All in-game text and dialogue is in Turkish. The game starts on the Pendik shore
 
 ## Missions
 
-The story follows the search for Selim, a friend who has disappeared. There are thirteen missions; each unlocks the next. The last two tell what becomes of his pictures. A mission begins when you stand on its marker and press E.
+The story follows the search for Selim, a friend who has disappeared. There are fourteen missions; each unlocks the next. The last three tell what becomes of his pictures. A mission begins when you stand on its marker and press E.
 
 | No. | Title | In English | Reward |
 |---|---|---|---|
@@ -21,6 +21,7 @@ The story follows the search for Selim, a friend who has disappeared. There are 
 | 11 | Karşı Kıyı | The Other Shore | 3500 ₺ |
 | 12 | Taksim’de Buluşma | Meeting at Taksim | 3800 ₺ |
 | 13 | Kırmızı Tramvay | The Red Tram | 3200 ₺ |
+| 14 | Levent’e Yetiş | Make It to Levent | 4200 ₺ |
 
 Some steps have a time limit. A mission fails when time runs out, the mission car is wrecked, or you leave the car far behind. You can retry it from the start or quit it.
 
@@ -32,6 +33,7 @@ Some steps have a time limit. A mission fails when time runs out, the mission ca
 - **Ferries.** Two lines: Beşiktaş - Üsküdar and Karaköy - Kadıköy. Wait at the pier, press F when the ship has berthed, and walk on the stern deck during the crossing.
 - **Red tram.** It runs along İstiklal Avenue between Tünel, Galatasaray and Taksim. At a stop, go to an open door and press F; press F again at a stop to get off. The prompt at a stop tells how long it takes until the tram comes.
 - **İstiklal Avenue.** Pedestrians only; cars reach the edge of Taksim Square over İnönü Caddesi and Sıraselviler Caddesi.
+- **Levent and Maslak.** Büyükdere Caddesi runs between the towers. Barbaros Bulvarı leads there from Beşiktaş, Halaskargazi Caddesi from Taksim, and the elevated road from the Bosphorus bridge.
 - **Map.** M opens it. Click to set or remove a waypoint; the route is drawn along the roads.
 
 ## Police
