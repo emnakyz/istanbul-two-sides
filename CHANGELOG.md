@@ -13,6 +13,10 @@ A second bridge over the Bosphorus.
 - **Street cats** in five coats. They sit, wash, stroll along walls, come to a player who stands still and rub along his legs, and run from cars.
 - Pedestrians stop to look into shop windows, and some walk in groups of three.
 
+### Changed
+
+- The older districts run 4 to 6 % faster than in 2.2.0.
+
 ### Fixed
 
 - Traffic gives way to the player where he has the right of way. Before, cars turned or pulled out in front of him.

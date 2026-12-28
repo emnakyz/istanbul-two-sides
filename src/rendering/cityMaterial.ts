@@ -148,7 +148,7 @@ export function cityMaterial(o: { decal?: boolean } = {}): THREE.MeshStandardMat
       }`)
       .replace('#include <map_fragment>', `
       int fl = int(vLA.z + 0.5); gGround = (fl & ${FLAG.ground}) != 0; gNR = vec4(0.5, 0.5, 1.0, 0.0); gPuddle = 0.0;
-      // All derivatives are taken here: inside a branch they make Direct3D work out both of its sides for every pixel
+      // All derivatives in one place, outside the branches (measured in 2.3.0: no difference in speed)
       vec3 viewX = dFdx(vViewPosition), viewY = dFdy(vViewPosition); vec2 dx = dFdx(vCUv), dy = dFdy(vCUv), wP = fwidth(vWPos.xz), nUv = gGround ? vWPos.xz : vec2(vWPos.x + vWPos.z, vWPos.y * 1.7);
       gMacro = texture2D(uNoise, nUv * 0.011).r * 0.6 + texture2D(uNoise, nUv * 0.057).g * 0.4; float nB = texture2D(uNoise, nUv * 0.03).g, nC = texture2D(uNoise, nUv * 0.035).r + (texture2D(uNoise, nUv * 0.21).b - 0.5) * 0.08;
       gShop = (fl & ${FLAG.atlas}) != 0 && (fl & ${FLAG.advert}) == 0 && vCUv.x < 0.5 && vCUv.y > 0.25 && vCUv.y < 0.5; if (gShop) { ${SHOP_WINDOW} } gCurtain = (fl & ${FLAG.curtain}) != 0; gPane = gLit = 0.0;

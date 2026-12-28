@@ -69,6 +69,27 @@ Both versions compared at the same time, alternating, two runs each (average FPS
 
 A 31 minute drive from Pendik over Taksim, Levent and Maslak to Sultanahmet, limited to 30 FPS, ran without errors, with a steady 84 to 89 MB of script memory.
 
+Version 2.3.0, measured on 2026-12-28 in the same way on an idle computer:
+
+| Place | Average FPS | 1% low | Draw calls | Triangles |
+|---|---|---|---|---|
+| Northern bridge | 288 | 150 | 277 | 1.1 M |
+| Kavacık junction | 222 | 101 | 436 | 3.5 M |
+| Quay of Göksu | 247 | 166 | 294 | 1.3 M |
+| Levent | 186 | 94 | 478 | 3.3 M |
+| Taksim Square | 171 | 111 | 340 | 2.4 M |
+
+Compared with 2.2.0, alternating, three runs each (average FPS). The simpler far view of the city makes up for what 2.2.0 had lost in the older districts:
+
+| Place | 2.2.0 | 2.3.0 |
+|---|---|---|
+| Pendik centre | 136 | 144 |
+| Beşiktaş caddesi | 161 | 167 |
+| Eminönü | 144 | 152 |
+| Beşiktaş, rain | 177 | 184 |
+
+A 31 minute drive through thirteen districts and over both Bosphorus bridges, limited to 30 FPS, ran without errors, with 88 to 95 MB of script memory.
+
 First load on the same computer (release build served locally): about 67 MB transferred and 12 s until playable; about 19 s at a simulated 50 Mbit/s.
 
 ## How to measure
