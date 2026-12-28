@@ -80,7 +80,7 @@ sequenceDiagram
     S->>S: dispose meshes of far chunks
 ```
 
-A street without car lanes (`lanes: 0` in the plan, such as İstiklal Avenue) has no kerbs, traffic or parking; people and the red tram use it. A street with a `deck` profile runs on stilts (`viaduct.ts`); cars on it and on the street below ignore each other.
+A street without car lanes (`lanes: 0` in the plan, such as İstiklal Avenue) has no kerbs, traffic or parking; people and the red tram use it. A street with a `deck` profile runs on stilts (`viaduct.ts`), a suspension bridge is described as data (`bridge.ts`); cars on them and on the street below ignore each other.
 
 Chunks are 128 x 128 m. Base geometry is loaded within 420 m, detail within 100 m and colliders within 96 m. There are up to three workers. `Game.placePlayer` waits for the city, so callers must `await` it.
 

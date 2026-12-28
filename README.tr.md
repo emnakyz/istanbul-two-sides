@@ -30,6 +30,8 @@ Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım h�
 
 | | |
 |---|---|
+| ![Gün batımında ikinci köprü](docs/images/21-second-bridge.jpg) Gün batımında ikinci köprü | ![Göksu Rıhtımı](docs/images/22-goksu-quay.jpg) Göksu Rıhtımı |
+| ![Anadolu’ya geçiş](docs/images/23-second-bridge-day.jpg) Anadolu’ya geçiş | ![Köprünün altındaki kıyı](docs/images/24-european-shore.jpg) Köprünün altındaki kıyı |
 | ![Levent](docs/images/17-levent.jpg) Levent | ![Viyadükten Maslak](docs/images/18-viaduct.jpg) Viyadükten Maslak |
 | ![Yağmurda Maslak](docs/images/19-maslak-rain.jpg) Yağmurda Maslak | ![Köprüden kuleler](docs/images/20-skyline.jpg) Köprüden kuleler |
 | ![Taksim Meydanı](docs/images/13-taksim-square.jpg) Taksim Meydanı | ![İstiklal Caddesi](docs/images/14-istiklal-avenue.jpg) İstiklal Caddesi |
@@ -43,10 +45,10 @@ Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım h�
 
 ## Oynanış özellikleri
 
-- Kayıp arkadaş Selim'in izini sürdüğünüz ve sonrasını yaşadığınız on dört hikâye görevi.
+- Kayıp arkadaş Selim'in izini sürdüğünüz ve sonrasını yaşadığınız on beş hikâye görevi.
 - Yaya: yürüme, koşma, zıplama, konuşma, eşya alma.
 - Binilebilen, sürülebilen, hasar alan ve yola geri alınabilen araçlar.
-- Suyun üzerinde iki karayolu köprüsü ve iki vapur hattı.
+- İkisi Boğaz’da olmak üzere üç karayolu köprüsü ve iki vapur hattı.
 - Kendi tasarımımız on altı kuleli bir iş merkezi ve üzerinde araç sürülebilen bir viyadük.
 - İstiklal Caddesi'nin nostaljik kırmızı tramvayı: açık kapıdan binin, içinde dolaşın, bir sonraki durakta inin.
 - Trafik ışıklı araç trafiği, yayalar, tramvaylar, gemiler, martılar, güvercinler ve kediler.
@@ -63,7 +65,7 @@ Ayrıntılar (İngilizce): [docs/GAMEPLAY.md](docs/GAMEPLAY.md).
 
 | Bölge | Semtler |
 |---|---|
-| Anadolu Yakası | Pendik (başlangıç), Kartal, Maltepe, Bostancı, Kadıköy ve Moda, Üsküdar, Beylerbeyi |
+| Anadolu Yakası | Pendik (başlangıç), Kartal, Maltepe, Bostancı, Kadıköy ve Moda, Üsküdar, Beylerbeyi, Kandilli ve Anadoluhisarı, Kavacık |
 | Avrupa Yakası | Ortaköy, Beşiktaş, Dolmabahçe ve Kabataş, Karaköy, Galata, İstiklal Caddesi (yalnız yaya), Taksim, Şişli, Levent, Maslak |
 | Tarihî Yarımada | Eminönü, Sirkeci, Gülhane, Sultanahmet, Sarayburnu |
 

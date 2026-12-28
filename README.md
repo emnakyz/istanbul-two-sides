@@ -30,6 +30,8 @@ Requirements: a desktop computer with keyboard and mouse, a browser with WebGL2 
 
 | | |
 |---|---|
+| ![The second bridge at dusk](docs/images/21-second-bridge.jpg) The second bridge at dusk | ![The quay of Göksu](docs/images/22-goksu-quay.jpg) The quay of Göksu |
+| ![Crossing to Asia](docs/images/23-second-bridge-day.jpg) Crossing to Asia | ![The shore below the bridge](docs/images/24-european-shore.jpg) The shore below the bridge |
 | ![Levent](docs/images/17-levent.jpg) Levent | ![Maslak from the viaduct](docs/images/18-viaduct.jpg) Maslak from the viaduct |
 | ![Maslak in the rain](docs/images/19-maslak-rain.jpg) Maslak in the rain | ![The towers seen from the bridge](docs/images/20-skyline.jpg) The towers seen from the bridge |
 | ![Taksim Square](docs/images/13-taksim-square.jpg) Taksim Square | ![İstiklal Avenue](docs/images/14-istiklal-avenue.jpg) İstiklal Avenue |
@@ -43,10 +45,10 @@ Requirements: a desktop computer with keyboard and mouse, a browser with WebGL2 
 
 ## Gameplay features
 
-- Fourteen story missions about the search for a missing friend, Selim, and what follows.
+- Fifteen story missions about the search for a missing friend, Selim, and what follows.
 - On foot: walk, run, jump, talk, pick things up.
 - Cars you can enter, drive, damage and recover.
-- Two road bridges and two ferry lines across the water.
+- Three road bridges, two of them over the Bosphorus, and two ferry lines across the water.
 - A business district with sixteen towers of their own design and an elevated road you can drive on.
 - The nostalgic red tram of İstiklal Avenue: get in at an open door, walk about inside, get off at the next stop.
 - Traffic with signals, pedestrians, trams, ships, gulls, pigeons and cats.
@@ -63,7 +65,7 @@ The city is compressed and fictionalised. It is inspired by Istanbul and is **no
 
 | Area | Districts |
 |---|---|
-| Asian side | Pendik (start), Kartal, Maltepe, Bostancı, Kadıköy and Moda, Üsküdar, Beylerbeyi |
+| Asian side | Pendik (start), Kartal, Maltepe, Bostancı, Kadıköy and Moda, Üsküdar, Beylerbeyi, Kandilli and Anadoluhisarı, Kavacık |
 | European side | Ortaköy, Beşiktaş, Dolmabahçe and Kabataş, Karaköy, Galata, İstiklal Avenue (pedestrians only), Taksim, Şişli, Levent, Maslak |
 | Historic peninsula | Eminönü, Sirkeci, Gülhane, Sultanahmet, Sarayburnu |
 

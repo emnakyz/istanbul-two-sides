@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.3.0-beta.1] - 2026-12-28
+
+A second bridge over the Bosphorus.
+
+### Added
+
+- **Kuzey Köprüsü**, a suspension bridge of its own design between Maslak and Kavacık: 985 m long, white towers with a pointed arch, upright twin hangers, warm white light, two lanes and an emergency lane in each direction. Traffic and patrol cars use it, cargo ships pass below.
+- **Motorways on both shores** that join it with the first bridge to a ring.
+- **The Asian shore north of Beylerbeyi**: a shore road past painted waterside houses to the quay of Göksu with a small harbour and a fortress ruin, and up to Kavacık.
+- Mission 15 "İkinci Köprü".
+
+### Fixed
+
+- Behind Kadıköy and Maltepe the distance showed sea where there is land.
+
 ## [2.2.1-beta.1] - 2026-12-28
 
 ### Fixed
