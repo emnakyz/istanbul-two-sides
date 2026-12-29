@@ -2,7 +2,7 @@
 const TOUCH: Record<string, string> = {
   'WASD ile yürü, Shift ile koş': 'Çubukla yürü, sonuna kadar itince koş',
   'Arabanın yanında F ile bin': 'Arabanın yanında beliren düğmeye dokun',
-  'W gaz, S fren, A/D direksiyon': 'Yukarı ok gaz, kare fren, yan oklar direksiyon',
+  'W gaz, S fren, A/D direksiyon': 'Yukarı ok gaz, kare fren, öteki yanda direksiyon',
   'Yol haritada çizili: M ile bak': 'Yol haritada çizili: sağ üstteki düğmeyle bak',
   'F ile araçtan in': 'Dur ve “in” düğmesine dokun',
   'Vapur yanaşınca iskelede F ile bin': 'Vapur yanaşınca iskelede beliren düğmeyle bin',

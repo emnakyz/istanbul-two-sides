@@ -31,7 +31,7 @@ export class TouchControls {
     addEventListener('blur', () => this.release()); document.addEventListener('visibilitychange', () => this.release()); matchMedia('(orientation: portrait)').addEventListener('change', () => this.release()); addEventListener('resize', () => this.layout());
   }
   /** `mouse`: sensitivity of the mouse, which the camera applies to everything; the fingers have their own. */
-  apply(t: TouchSettings, mouse: number): void { this.set = t; this.mouse = mouse; const s = this.root.style; s.setProperty('--ts', String(t.size)); s.setProperty('--to', String(t.opacity)); this.root.classList.toggle('lefty', t.lefty); this.root.dataset.steer = t.steer; this.layout(); }
+  apply(t: TouchSettings, mouse: number): void { this.set = t; this.mouse = mouse; const s = document.documentElement.style; s.setProperty('--ts', String(t.size)); s.setProperty('--to', String(t.opacity)); this.root.classList.toggle('lefty', t.lefty); this.root.dataset.steer = t.steer; this.layout(); }
   show(m: Mode): void { if (m !== this.mode && !this.editing) this.enter(m); }
   private enter(m: Mode): void { this.release(); this.mode = m; this.root.dataset.mode = m; this.bUse.hidden = true; this.prompt = ''; if (m !== 'none') this.layout(); }
   /** Shows the buttons of one kind so that they can be dragged to another place. */
