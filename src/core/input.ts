@@ -22,7 +22,8 @@ export class Input {
   lock(): void {
     if (this.touch) return;
     // The browser rejects a request made right after ESC; the next click retries, so this is informational only.
-    const p = this.target.requestPointerLock() as unknown as Promise<void> | undefined;
+    // Safari on tablets has no such thing at all: there a keyboard plays without the mouse.
+    const p = (this.target as Partial<HTMLElement>).requestPointerLock?.() as unknown as Promise<void> | undefined;
     p?.catch?.((e: unknown) => console.info('Pointer lock postponed:', String(e)));
   }
   unlock(): void { if (this.locked) document.exitPointerLock(); }

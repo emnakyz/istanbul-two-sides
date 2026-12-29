@@ -26,7 +26,8 @@ class AssetLoader {
   halfModels = false;
   private async shrink(g: GLTF): Promise<GLTF> {
     const seen = new Set<THREE.Texture['source']>(); g.scene.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const t of Object.values(m)) if (t instanceof THREE.Texture) seen.add(t.source); });
-    await Promise.all([...seen].map(async (q) => { const i = q.data as ImageBitmap | HTMLImageElement | null; if (!i || Math.max(i.width, i.height) < 512) return; const old = i instanceof ImageBitmap ? i : null; q.data = await createImageBitmap(i, { resizeWidth: Math.max(1, i.width >> 1), resizeHeight: Math.max(1, i.height >> 1), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); q.needsUpdate = true; old?.close(); })); return g;
+    await Promise.all([...seen].map(async (q) => { const i = q.data as ImageBitmap | HTMLImageElement | null; if (!i || Math.max(i.width, i.height) < 512) return; const small = await createImageBitmap(i, { resizeWidth: Math.max(1, i.width >> 1), resizeHeight: Math.max(1, i.height >> 1), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch((e: unknown) => { console.info('Picture kept in full size:', String(e)); return null; });
+      if (!small) return; q.data = small; q.needsUpdate = true; if (i instanceof ImageBitmap) i.close(); })); return g;
   }
   /** Quality setting "half textures": quarter of the memory for all surface textures. */
   halfTextures = false;
