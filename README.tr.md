@@ -190,7 +190,7 @@ npx playwright install chromium   # ilk smoke testinden önce bir kez: test tara
 npm run test:smoke        # derlemeden sonra: yayın derlemesini yazılım WebGL ile açar
 ```
 
-Son yerel koşu (29.12.2026): 62 tarayıcı testinin 62’si ve 210 birim testinin 210’u geçti.
+Son yerel koşu (29.12.2026): 69 tarayıcı testinin 69’u ve 229 birim testinin 229’u geçti.
 
 Ayrıntılar: [docs/TESTING.md](docs/TESTING.md).
 

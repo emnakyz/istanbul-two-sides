@@ -111,6 +111,17 @@ Compared with 2.3.0, alternating, three runs each (average FPS). The differences
 
 A 31 minute drive through thirteen districts and over both Bosphorus bridges, limited to 30 FPS, ran without errors, with 91 to 97 MB of script memory. It did not reach the tunnel; five separate drives through it, one after the other, kept 93 to 97 MB and ran without errors. For about three minutes in Levent it fell to 7 to 18 FPS while other programs (a compiler and virtual machines) were starting on the computer; the drives of 2.2.0 and 2.3.0 passed the same streets at a steady 27 FPS.
 
+Version 2.5.0 (phones and tablets) against 2.4.0 on the desktop, measured on 2026-12-29, alternating, three runs each (average FPS, High, 1920x1080). The city shader reads its tables from a texture now; no difference beyond the spread of the runs. Frame rates of real phones are not known; see [MOBILE_SUPPORT.md](MOBILE_SUPPORT.md).
+
+| Place | 2.4.0 | 2.5.0 |
+|---|---|---|
+| Pendik centre | 120 | 123 |
+| Beşiktaş caddesi | 145 | 147 |
+| Eminönü | 143 | 140 |
+| Beşiktaş, rain | 153 | 152 |
+
+A 31 minute drive through thirteen districts and over both bridges, limited to 30 FPS, ran without errors, with 90 to 96 MB of script memory.
+
 First load on the same computer (release build served locally): about 67 MB transferred and 12 s until playable; about 19 s at a simulated 50 Mbit/s.
 
 ## How to measure

@@ -190,7 +190,7 @@ npx playwright install chromium   # once, before the first smoke test: downloads
 npm run test:smoke        # after a build: starts the release build with software WebGL
 ```
 
-Last local run (2026-12-29): 62 of 62 browser tests and 210 of 210 unit tests passed.
+Last local run (2026-12-29): 69 of 69 browser tests and 229 of 229 unit tests passed.
 
 More: [docs/TESTING.md](docs/TESTING.md).
 
