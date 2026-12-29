@@ -34,10 +34,14 @@ Last local run (2026-12-28): 56 of 56 browser tests and 191 of 191 unit tests pa
 
 `E2E_FPS=20` limits the frame rate of the browser tests, so that the computer stays usable.
 
+### Phones and tablets
+
+`tests/e2e/mobile.spec.ts` runs the game in a phone-sized window with real touch events of the browser (Chrome DevTools Protocol), several fingers at a time: walking while looking, driving, menus, map with two fingers, ferry and tram, a turned phone, the background, a lost graphics context, and mission 1 from start to reward. This is **emulation on a desktop graphics card**, not a test on a phone; [MOBILE_SUPPORT.md](MOBILE_SUPPORT.md) lists what it cannot show. `tests/unit/mobile.test.ts` holds the literal values of the desktop presets, so that nothing done for phones changes them.
+
 ## What CI runs
 
 CI runs on Linux: typecheck, lint, unit tests, asset check, build, `check:dist` and the smoke test. It does **not** run the browser tests, because its machines have no suitable GPU. Run them locally before changing anything visible or anything in physics, streaming or gameplay.
 
 ## Not covered
 
-Sound, subjective driving feel and browsers other than Chrome are not verified by the automated tests.
+Real phones and tablets, sound, subjective driving feel and browsers other than Chrome are not verified by the automated tests.
