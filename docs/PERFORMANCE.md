@@ -90,6 +90,27 @@ Compared with 2.2.0, alternating, three runs each (average FPS). The simpler far
 
 A 31 minute drive through thirteen districts and over both Bosphorus bridges, limited to 30 FPS, ran without errors, with 88 to 95 MB of script memory.
 
+Version 2.4.0, measured on 2026-12-28 in the same way on an idle computer:
+
+| Place | Average FPS | 1% low | Draw calls | Triangles |
+|---|---|---|---|---|
+| Tunnel, inside | 587 | 390 | 60 | 0.03 M |
+| Tunnel, way in at Sultanahmet | 143 | 101 | 525 | 3.1 M |
+| Northern bridge | 248 | 154 | 362 | 1.3 M |
+| Levent | 168 | 116 | 448 | 2.9 M |
+| Taksim Square | 153 | 113 | 490 | 3.8 M |
+
+Compared with 2.3.0, alternating, three runs each (average FPS). The differences are within the spread of the single runs:
+
+| Place | 2.3.0 | 2.4.0 |
+|---|---|---|
+| Pendik centre | 132 | 132 |
+| Beşiktaş caddesi | 146 | 139 |
+| Eminönü | 141 | 147 |
+| Beşiktaş, rain | 163 | 163 |
+
+A 31 minute drive through thirteen districts and over both Bosphorus bridges, limited to 30 FPS, ran without errors, with 91 to 97 MB of script memory. It did not reach the tunnel; five separate drives through it, one after the other, kept 93 to 97 MB and ran without errors. For about three minutes in Levent it fell to 7 to 18 FPS while other programs (a compiler and virtual machines) were starting on the computer; the drives of 2.2.0 and 2.3.0 passed the same streets at a steady 27 FPS.
+
 First load on the same computer (release build served locally): about 67 MB transferred and 12 s until playable; about 19 s at a simulated 50 Mbit/s.
 
 ## How to measure
