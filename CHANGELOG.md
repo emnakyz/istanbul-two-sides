@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.5.0-beta.1] - 2026-12-29
+
+Playable on phones and tablets.
+
+### Added
+
+- **Touch controls**: a stick that appears under the thumb, swiping to look, buttons to run, jump and interact; in the car a pedal for gas and brake and a choice of arrows, wheel or stick for steering. Several fingers work at once. Size, visibility, sensitivity and place of the buttons can be changed, also for the left hand.
+- The interface fits phones and tablets, with room for the notch. A phone is played sideways, a tablet either way.
+- Six graphics profiles for phones and tablets, chosen by what the device can do and corrected while playing.
+- Leaving the page saves the game and silences it. If the browser takes the graphics memory away, the game saves and starts again where it was.
+- The game can be put on the home screen of a phone.
+
+### Changed
+
+- The tables of the city shader are read from a small texture. 41 % of Android devices could not have drawn the city before; the picture on a desktop is the same.
+- The sound now also stops on a desktop while the page is hidden.
+
+The desktop graphics presets are unchanged.
+
 ## [2.4.0-beta.1] - 2026-12-29
 
 A road tunnel under the Bosphorus.

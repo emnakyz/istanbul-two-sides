@@ -79,6 +79,7 @@ There is no service worker. It would make the second start independent of the ne
 ## Not done yet
 
 - Compressed textures (KTX2: ASTC, ETC2) would cut the texture memory of phones to about a quarter; profiles use half-size textures instead.
+- Fewer triangles for phones: the lowest profile still draws about 2.3 million, which a simple phone may not manage at 30 frames per second.
 - The first download is the same as on a desktop, about 76 MB uncompressed. Where the browser reports mobile data or a data saver, the start page asks first.
 - The city tour (F9), tilting in photo mode and the performance figures (F3) have no touch button.
 

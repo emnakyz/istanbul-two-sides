@@ -4,7 +4,7 @@ No dates are promised.
 
 ## Now
 
-- Playable on phones and tablets with touch controls, with its own graphics profiles; the desktop version keeps its quality.
+- Phones and tablets are playable since 2.5.0. Next: reports from real devices, compressed textures and fewer triangles for simple phones.
 - Fix problems reported in [Issues](https://github.com/emnakyz/istanbul-two-sides/issues).
 
 ## Planned, in this order
