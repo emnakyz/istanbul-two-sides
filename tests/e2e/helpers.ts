@@ -10,9 +10,9 @@ export const test = base.extend<{ game: Page }>({
   },
 });
 export async function open(page: Page): Promise<void> { await page.addInitScript({ path: 'tests/e2e/pilot.js' }); await page.goto('./'); await page.waitForFunction(() => window.dbg, null, { timeout: 90_000 }); const fps = Number(process.env.E2E_FPS); if (fps) await page.evaluate((f) => window.pilot.cap(f), fps); }
-/** Straight into free roam; pointer lock is not available in headless runs. */
-export const roam = (page: Page): Promise<void> => page.evaluate(() => { const d = window.dbg; d.game.input.lock = () => undefined; d.play(); return d.director.apply(null); });
-export async function mission(page: Page, id: string, done: string[], at?: [number, number, number]): Promise<void> { await page.evaluate(async ([id, done, at]) => { const d = window.dbg; d.game.input.lock = () => undefined; d.play(); await d.director.apply(null); d.director.run.completed = done; if (at) await d.game.placePlayer(...at); await d.director.begin(id); }, [id, done, at] as const); }
+/** Straight into free roam; pointer lock is not available in headless runs. The drives and missions are about something else: nobody is arrested for a bump that a patrol happens to see (play.spec.ts has the arrest). */
+export const roam = (page: Page): Promise<void> => page.evaluate(() => { const d = window.dbg; d.game.input.lock = () => undefined; d.game.police.onArrest = () => undefined; d.play(); return d.director.apply(null); });
+export async function mission(page: Page, id: string, done: string[], at?: [number, number, number]): Promise<void> { await page.evaluate(async ([id, done, at]) => { const d = window.dbg; d.game.input.lock = () => undefined; d.game.police.onArrest = () => undefined; d.play(); await d.director.apply(null); d.director.run.completed = done; if (at) await d.game.placePlayer(...at); await d.director.begin(id); }, [id, done, at] as const); }
 export const state = (page: Page): Promise<any> => page.evaluate(() => window.pilot.state());
 
 export type Leg = readonly [name: string, x: number, z: number];

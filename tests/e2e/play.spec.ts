@@ -50,6 +50,14 @@ test('mission 3 delivers the parcel at night', async ({ game: page }) => {
   await page.evaluate(async () => { const p = window.pilot, d = window.dbg.director; p.toCar(); p.drive(d.goal.x, d.goal.z, { r: 6, stop: false, max: 90 }); p.drive(d.goal.x, d.goal.z, { r: 7, stop: false, max: 90 }); p.drive(d.goal.x, d.goal.z, { r: 1.3, max: 90, until: () => d.run.step > 5 }); window.dbg.game.simulate(1.2, ['Space']); }); expect((await state(page)).step).toBe(6);
   await page.evaluate(async () => { const p = window.pilot, d = window.dbg.director; p.leave(); p.walk(d.goal.x, d.goal.z, 1.5, 30); p.tap('KeyE'); window.dbg.game.simulate(0.3); p.talk(); window.dbg.game.simulate(1); }); expect(await state(page)).toMatchObject({ done: ['m1', 'm2', 'm3'], money: 2250 });
 });
+test('a patrol stops a wanted driver: fine, pavement, and back to the car', async ({ game: page }) => {
+  const r = await page.evaluate(async () => {
+    const d = window.dbg, g = d.game, P = g.police, p = window.pilot; g.input.lock = () => undefined; d.play(); await d.director.apply(null); d.director.money = 1000; await g.placePlayer(60, 126, 1.57); const [x, z] = p.kerb(60, 126); g.clearSpot(x, z, 14); const v = g.garage.spawn('hatchback', g.lib.color('hatchback', 0.7), x, z, 1.57); g.ride.instant(v); g.simulate(0.5);
+    P.level = 1; P.last.copy(v.pos); P.add(v.pos.x - v.fwd.x * 7, v.pos.z - v.fwd.z * 7, v.yaw, v.pos.y); for (let k = 0; k < 20 && g.ride.phase === 'driving'; k++) g.simulate(0.5, ['Space']); await new Promise((f) => setTimeout(f, 300)); g.simulate(0.5);
+    const out = { phase: g.ride.phase, money: d.director.money, level: P.level, cars: P.cars.length, field: d.world.net.fields(g.player.pos.x, g.player.pos.z)[0] }; const s = Math.sin(v.yaw), c = Math.cos(v.yaw); p.walk(v.pos.x + c * 2.1, v.pos.z - s * 2.1, 0.9); return { ...out, again: p.enter() };
+  }), s = JSON.stringify(r);
+  expect(r.phase, s).toBe('foot'); expect(r.money, s).toBe(750); expect(r.level, s).toBe(0); expect(r.cars, s).toBe(0); expect(r.field, s).toBeGreaterThan(0); expect(r.again, s).toBe('driving');
+});
 test('a car that crashed inside a junction drives on and leaves no queue behind', async ({ game: page }) => {
   await roam(page);
   const r = await page.evaluate(async () => { const g = window.dbg.game, T = g.traffic; await g.placePlayer(-78, 2, 0); return window.pilot.blind(async () => { let c = null; for (let t = 0; t < 150 && !c; t += 0.2) { g.simulate(0.2); c = T.cars.find((q: any) => q.path.kind === 'conn' && q.s > q.path.len * 0.3 && q.s < q.path.len * 0.8 && Math.hypot(q.car.pos.x + 67, q.car.pos.z + 10) < 26); } // eslint-disable-line @typescript-eslint/no-explicit-any
