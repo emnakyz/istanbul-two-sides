@@ -24,6 +24,14 @@ test('driving into a wall stops the car and damages it; R brings it back to the 
   expect(r.hit).toBeGreaterThan(3); expect(r.health).toBeLessThan(100); expect(r.contacts).toBe(4); expect(r.onRoad).toBeLessThan(0);
 });
 
+test('R never puts the car into another one, however long the queue in the lane is', async ({ game: page }) => {
+  await roam(page); const r = await page.evaluate(async () => {
+    const g = window.dbg.game, net = window.dbg.world.net, P = window.pilot; g.traffic.max = 0; for (const c of [...g.traffic.cars]) g.traffic.remove(c); await g.placePlayer(-150, 125, 0); const [x, z] = P.kerb(-150, 125), n = net.nearest(x, z), e = n.edge; g.clearSpot(x, z, 40);
+    const spawn = (a: number, b: number, yaw: number) => g.garage.spawn('hatchback', g.lib.color('hatchback', 0.3), a, b, yaw), v = spawn(x, z, Math.PI / 2); g.ride.instant(v); g.simulate(0.3); P.tap('KeyR'); g.simulate(0.2); const at = v.pos.clone(), yaw = v.yaw, own = v.fwd.clone(), queue = [];
+    for (const d of [0, 6, -6, 12]) queue.push(spawn(at.x + own.x * d, at.z + own.z * d, yaw)); v.set(at.x + own.z * 7, at.z - own.x * 7, yaw, at.y); g.simulate(0.3); P.tap('KeyR'); g.simulate(0.3);
+    const near = Math.min(...queue.map((q) => q.pos.distanceTo(v.pos))), from = v.pos.clone(), moved = Math.hypot(from.x - at.x, from.z - at.z), d0 = net.nearest(from.x, from.z).edge === e; g.simulate(2.5, ['KeyS']); const back = v.pos.distanceTo(from); return { near, moved, d0, back, field: net.fields(from.x, from.z)[0], rec: v.recoveries };
+  }), s = JSON.stringify(r); expect(r.near, s).toBeGreaterThan(4); expect(r.moved, s).toBeLessThan(30); expect(r.d0, s).toBe(true); expect(r.field, s).toBeLessThan(0); expect(r.rec, s).toBe(2); expect(r.back, s).toBeGreaterThan(2);
+});
 test('city life: traffic keeps moving without overlaps, pedestrians stay off the road', async ({ game: page }) => {
   await roam(page);
   const r = await page.evaluate(async () => { const d = window.dbg, g = d.game, net = d.world.net; await g.placePlayer(-62, 100, 0); let overlap = 0, jay = 0, moving = 0; let at: { q: { x: number; z: number }; x: number; z: number }[] = [];

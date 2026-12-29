@@ -17,6 +17,10 @@ Playable on phones and tablets.
 - The tables of the city shader are read from a small texture. 41 % of Android devices could not have drawn the city before; the picture on a desktop is the same.
 - The sound now also stops on a desktop while the page is hidden.
 
+### Fixed
+
+- **R** no longer puts the car into another car that stands in the lane, where both were stuck for good. It takes the nearest free place on the road.
+
 The desktop graphics presets are unchanged.
 
 ## [2.4.0-beta.1] - 2026-12-29
