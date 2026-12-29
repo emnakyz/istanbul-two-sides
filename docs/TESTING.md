@@ -5,7 +5,7 @@
 ```bash
 npm run typecheck
 npm run lint
-npm test                  # 209 unit tests (Vitest)
+npm test                  # 229 unit tests (Vitest)
 npm run assets:validate
 ```
 

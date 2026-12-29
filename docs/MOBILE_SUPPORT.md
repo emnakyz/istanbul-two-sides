@@ -32,6 +32,25 @@ The four desktop presets are untouched; `tests/unit/mobile.test.ts` holds their 
 
 The first start picks a profile carefully (never `m-ultra`). While the game is played, a governor looks at the median frame time of four seconds: two slow windows lower the resolution by a tenth, after three such steps the next lower profile follows. Going up needs 20 seconds of clear reserve for a step of the resolution and a minute for a profile, a profile that was too much is not tried again, and a step that did not help is taken back, because then the picture is not the cause (a phone that saves power shows 30 frames whatever it draws). Choosing a profile by hand switches the governor off.
 
+## Memory
+
+Given to the graphics card at the start in Pendik, counted from the calls of the running game in desktop Chrome:
+
+| Profile | Textures | Geometry | Draw calls | Triangles |
+|---|---|---|---|---|
+| `m-dusuk` | 550 MB (1086 before) | 85 MB | 447 | 2.3 M |
+| `m-yuksek` | 589 MB (1126 before) | 96 MB | 478 | 2.5 M |
+| `t-yuksek` | 650 MB (1186 before) | 99 MB | 470 | 2.6 M |
+| desktop High, unchanged | 1663 MB | 106 MB | 381 | 2.4 M |
+
+On phones and tablets the pictures inside the models are halved while loading (`asset.halfModels`); the setting for half textures had never reached them. The largest pieces left are the sign atlas (85 MB), the city surfaces (66 MB) and the shop interiors (59 MB). The number of triangles is hardly lower than on a desktop; whether a simple phone draws them 28 times a second is not known.
+
+## Controls and screen
+
+`src/ui/touch.ts` draws the buttons and turns fingers into keys of the existing `Input`, some of them pressed only partly (`Input.analog`), so the game rules do not know the difference. `src/core/touchMath.ts` holds the maths of stick, pedals and wheel. Every finger is followed by its own pointer id. All styles for touch stand under `html.touch` in `src/ui/style.css`; a desktop never sees them. The controls are listed in [CONTROLS.md](CONTROLS.md#touch).
+
+The layout was looked at in 360x800, 390x844, 800x360, 844x390, 932x430 with a notch, 768x1024 and 1024x768, also with the longest texts of the game at once; no button is smaller than 44 px and no text smaller than 12 px. A phone held upright shows the menus and asks to be turned for the game itself; a tablet plays either way.
+
 ## Limits of phone graphics chips
 
 Shares of devices as published by [web3dsurvey.com](https://web3dsurvey.com/webgl2) (read on 29 December 2026):
@@ -40,7 +59,7 @@ Shares of devices as published by [web3dsurvey.com](https://web3dsurvey.com/webg
 |---|---|---|---|
 | At least 512 vertex uniform vectors | 59 % (the others: 256) | 100 % (1024) | The tables of the city shader moved from uniforms to a small float texture |
 | At least 1024 fragment uniform vectors | 58 % (the others: 256) | 100 % | Largest program: 169 vectors for both stages together (measured in the running game) |
-| At least 16 varying vectors | 93 % (the others: 15) | 100 % | – |
+| At least 16 varying vectors | 93 % (the others: 15) | 100 % | Largest program (the city): 13, so 15 are enough |
 | `EXT_color_buffer_float` | 99.9 % | 100 % | Needed for the light above white |
 | `OES_texture_float_linear` | 77 % | 58 % | Not used: filtered pictures are half float |
 | ASTC textures | 99.5 % | 99.8 % | Not used yet; see below |
@@ -60,7 +79,8 @@ There is no service worker. It would make the second start independent of the ne
 ## Not done yet
 
 - Compressed textures (KTX2: ASTC, ETC2) would cut the texture memory of phones to about a quarter; profiles use half-size textures instead.
-- The first download is the same as on a desktop.
+- The first download is the same as on a desktop, about 76 MB uncompressed. Where the browser reports mobile data or a data saver, the start page asks first.
+- The city tour (F9), tilting in photo mode and the performance figures (F3) have no touch button.
 
 ## What only a real device can show
 
