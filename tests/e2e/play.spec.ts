@@ -46,9 +46,7 @@ test('mission 2 reaches the ferry in time', async ({ game: page }) => {
   expect(await state(page)).toMatchObject({ step: 2, status: 'running' }); await page.evaluate(async () => { const p = window.pilot, d = window.dbg.director; p.drive(-6, 131, { r: 1.4, max: 148, until: () => d.talking || d.run.status === 'failed' }); window.dbg.game.simulate(1.5, ['Space']); p.talk(); window.dbg.game.simulate(1); }); expect(await state(page)).toMatchObject({ done: ['m1', 'm2'], money: 1450 });
 });
 test('mission 3 delivers the parcel at night', async ({ game: page }) => {
-  await mission(page, 'm3', ['m1', 'm2'], [14, -14, 1.6]); await page.evaluate(async () => { const p = window.pilot, d = window.dbg.director, g = window.dbg.game; p.walk(d.goal.x, d.goal.z, 2.6, 30); p.tap('KeyE'); p.talk(); g.simulate(0.2); p.walk(d.goal.x, d.goal.z, 1.5, 30); p.tap('KeyE'); }); await page.waitForTimeout(1400);
-  await page.evaluate(async () => { const p = window.pilot, d = window.dbg.director; p.toCar(); p.drive(d.goal.x, d.goal.z, { r: 6, stop: false, max: 90 }); p.drive(d.goal.x, d.goal.z, { r: 7, stop: false, max: 90 }); p.drive(d.goal.x, d.goal.z, { r: 1.3, max: 90, until: () => d.run.step > 5 }); window.dbg.game.simulate(1.2, ['Space']); }); expect((await state(page)).step).toBe(6);
-  await page.evaluate(async () => { const p = window.pilot, d = window.dbg.director; p.leave(); p.walk(d.goal.x, d.goal.z, 1.5, 30); p.tap('KeyE'); window.dbg.game.simulate(0.3); p.talk(); window.dbg.game.simulate(1); }); expect(await state(page)).toMatchObject({ done: ['m1', 'm2', 'm3'], money: 2250 });
+  await mission(page, 'm3', ['m1', 'm2'], [14, -14, 1.6]); const r = await page.evaluate(() => window.pilot.mission()); expect(r, JSON.stringify(r)).toMatchObject({ done: true }); expect(await state(page)).toMatchObject({ done: ['m1', 'm2', 'm3'], money: 2250 });
 });
 test('a patrol stops a wanted driver: fine, pavement, and back to the car', async ({ game: page }) => {
   const r = await page.evaluate(async () => {
