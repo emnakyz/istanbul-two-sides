@@ -5,7 +5,7 @@ import { ChunkedBuilder, type P3, type RGB, type Soup } from './meshBuilder';
 import { boardUV } from './signs';
 import type { BoxCollider, Placement } from './buildings';
 
-/** `deck`: triangles to drive on, per chunk. */
+/** `deck`: triangles to drive on, per chunk; what stands behind "|" in a key is a part with a collider of its own. */
 export interface BridgeOut { colliders: BoxCollider[]; props: Placement[]; lamps: { x: number; y: number; z: number }[]; deck: Map<string, number[]> }
 const GLOW = 1.9; /** Glow whose tint in the city shader is a calm warm white. */ const WARM = 1.584;
 export interface BridgeDesign {

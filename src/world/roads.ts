@@ -1,5 +1,5 @@
 /** Road graph + distance fields derived from the plan. Pure data, no three.js. */
-import { AREAS, CURB, ROADS, areaField, catmull, heightAt, type RoadDef, type V2 } from './plan';
+import { AREAS, CURB, OLDER_ROADS, ROADS, areaField, catmull, coastField, heightAt, type RoadDef, type V2 } from './plan';
 
 export interface Edge {
   id: number; road: RoadDef; a: string; b: string;
@@ -42,6 +42,11 @@ export function cumulative(pts: V2[]): { pts: V2[]; cum: number[]; len: number }
   return { pts, cum, len: cum[cum.length - 1]! };
 }
 
+/** Place in the tunnel or on one of its ramps. `off`: metres to the right of the middle between the tubes, `h` above the road, `deep` metres behind the nearer portal, negative under the open sky. */
+export interface InTunnel { edge: Edge; s: number; off: number; h: number; deep: number }
+/** Half width of the tunnel road up to the outer walls, and height of the vault above it with some room. */
+const TUBE_W = 10.4, TUBE_H = 7.4;
+
 interface Seg { road: number; ax: number; az: number; ex: number; ez: number; il: number; }
 const CELL = 16, REACH = 34, FAR = 40, CAR_FREE = AREAS.filter((a) => a.mat === 'granite');
 
@@ -61,6 +66,11 @@ export class RoadNetwork {
   private readonly cells = new Map<number, Edge[]>();
   /** Bounds of every edge by id. */
   private readonly boxes: [number, number, number, number][] = [];
+  /** Decks by 64 m cell, with the samples that can be the nearest ones there. */
+  private readonly decks = new Map<number, { e: Edge; from: number; to: number }[]>();
+  private prior: RoadNetwork | null = null;
+  /** The same network without the newest district, see OLDER_ROADS. */
+  get older(): RoadNetwork { return (this.prior ??= new RoadNetwork(OLDER_ROADS)); }
 
   constructor(readonly roads: readonly RoadDef[] = ROADS) {
     this.hw = roads.map(halfWidth);
@@ -103,6 +113,7 @@ export class RoadNetwork {
     roads.forEach((r, ri) => { if (!r.deck) this.index(ri, this.pullBack(r, lines[ri]!)); });
     for (const e of this.edges) { const X = e.pts.map((p) => p[0]), Z = e.pts.map((p) => p[1]); this.boxes[e.id] = [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)]; }
     for (const e of this.edges) for (let i = 0; i < e.pts.length; i++) { const r = e.y ? e.hw + e.road.walk + 0.6 : 0; /* deckAt() looks into one cell only: a deck belongs to every cell it covers */ for (const [dx, dz] of r ? [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]] : [[0, 0]]) { const p = e.pts[i]!, k = Math.floor((p[0] + dx!) / 64) * 4096 + Math.floor((p[1] + dz!) / 64), a = this.cells.get(k); if (!a) this.cells.set(k, [e]); else if (!a.includes(e)) a.push(e); } }
+    for (const e of this.edges) if (e.y) e.pts.forEach((p, i) => { const r = e.hw + e.road.walk + 0.6; for (const a of [-r, 0, r]) for (const b of [-r, 0, r]) { const k = Math.floor((p[0] + a) / 64) * 4096 + Math.floor((p[1] + b) / 64), l = this.decks.get(k), q = l?.find((d) => d.e === e); if (q) q.to = Math.min(e.pts.length - 1, i + 8); else { const d = { e, from: Math.max(0, i - 8), to: Math.min(e.pts.length - 1, i + 8) }; if (l) l.push(d); else this.decks.set(k, [d]); } } });
     for (const e of this.edges) { e.trimA = this.trim(e, true); e.trimB = this.trim(e, false); }
   }
 
@@ -164,8 +175,8 @@ export class RoadNetwork {
     return m;
   }
   private trim(e: Edge, fromA: boolean): number {
-    const arms = this.nodes.get(fromA ? e.a : e.b)!.edges.length; if (arms < 2) return 0;
-    if (arms === 2) return 1; // only the name or the width changes here
+    const at = this.nodes.get(fromA ? e.a : e.b)!.edges, arms = at.length; if (arms < 2) return 0;
+    if (arms === 2) return at.some((q) => q.road.tube) ? 12 : 1; // only the name or the width changes here; before the tunnel the lanes also spread for the wall between the tubes
     for (let s = 1; s < Math.min(34, e.len / 2); s += 0.5) {
       const p = along(e, fromA ? s : e.len - s);
       if ([-e.hw, 0, e.hw].every((o) => { const q = offsetPose(p, o); return this.others(e.road, q[0], q[1]) > 1.6; })) return s;
@@ -175,10 +186,22 @@ export class RoadNetwork {
   }
   /** Height of the bridge deck above or below this point, or null. */
   deckAt(x: number, z: number): number | null {
-    for (const e of this.cells.get(Math.floor(x / 64) * 4096 + Math.floor(z / 64)) ?? []) if (e.y) { const n = this.closest([e], x, z); if (n.d < e.hw + e.road.walk + 0.6) return roadY(e, n.s, x, z) + (n.d > e.hw ? CURB : 0); }
+    for (const q of this.decks.get(Math.floor(x / 64) * 4096 + Math.floor(z / 64)) ?? []) { const { e } = q, n = this.onDeck(q, x, z); if (n.d < e.hw + e.road.walk + 0.6) return roadY(e, n.s, x, z) + (n.d > e.hw ? CURB : 0); }
     return null;
   }
-  /** Nearest edge and arc length: used for routing and AI. With a height, roads on another level (bridge above, street below) are ignored; `cars` leaves out pedestrian streets. */
+  private onDeck({ e, from, to }: { e: Edge; from: number; to: number }, x: number, z: number): { s: number; d: number; i: number } {
+    let best = Infinity, s = 0, at = from; for (let i = from; i < to; i++) { const [ax, az] = e.pts[i]!, [bx, bz] = e.pts[i + 1]!, ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)), d = (x - ax - ex * t) ** 2 + (z - az - ez * t) ** 2; if (d < best) { best = d; s = e.cum[i]! + t * Math.sqrt(l2); at = i; } }
+    return { s, d: Math.sqrt(best), i: at };
+  }
+  /** Where in the tunnel something is, or null: beside, above and below it is not in it; `room` metres further away still count. */
+  tunnelAt(x: number, z: number, y: number, room = 0): InTunnel | null {
+    for (const q of this.decks.get(Math.floor(x / 64) * 4096 + Math.floor(z / 64)) ?? []) {
+      const { e } = q, [p0, p1] = e.road.tube ?? [0, 0]; if (!p1) continue; const n = this.onDeck(q, x, z), h = y - roadY(e, n.s, x, z); if (n.d > TUBE_W + room || h < -1.5 - room || h > TUBE_H + room || n.s < 0.01 || n.s > e.len - 0.01 /* in the street before it */) continue;
+      const a = e.pts[n.i]!, b = e.pts[n.i + 1]!; return { edge: e, s: n.s, off: (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) < 0 ? -n.d : n.d, h, deep: Math.min(n.s - p0, p1 - n.s) };
+    }
+    return null;
+  }
+  /** Nearest edge and arc length: used for routing and AI. With a height, roads on another level (bridge above, street below) are ignored, without one the tunnel is only found from the open sea; `cars` leaves out pedestrian streets. */
   nearest(x: number, z: number, y?: number, cars = false): { edge: Edge; s: number; d: number } {
     const cx = Math.floor(x / 64), cz = Math.floor(z / 64), seen = new Set<Edge>(); let best = { edge: this.edges[0]!, s: 0, d: Infinity };
     for (let R = 1; R <= 2; R++) { // two rings of cells, then the whole map
@@ -191,8 +214,9 @@ export class RoadNetwork {
   private closest(list: Iterable<Edge>, x: number, z: number, y?: number, cars = false): { edge: Edge; s: number; d: number } {
     let best = { edge: this.edges[0]!, s: 0, d: Infinity };
     for (const e of list) {
-      const q = this.boxes[e.id]!; if ((cars && !e.road.lanes) || Math.hypot(Math.max(0, q[0] - x, x - q[2]), Math.max(0, q[1] - z, z - q[3])) >= best.d) continue;
+      const q = this.boxes[e.id]!, [c0, c1] = y === undefined && e.road.tube && coastField(x, z) <= 0 ? e.road.tube : [Infinity, 0]; if ((cars && !e.road.lanes) || Math.hypot(Math.max(0, q[0] - x, x - q[2]), Math.max(0, q[1] - z, z - q[3])) >= best.d) continue;
       for (let i = 0; i + 1 < e.pts.length; i++) {
+      if (e.cum[i]! > c0 && e.cum[i]! < c1) continue;
       const [ax, az] = e.pts[i]!, [bx, bz] = e.pts[i + 1]!;
       const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
       const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2));
@@ -202,9 +226,9 @@ export class RoadNetwork {
     }
     return best;
   }
-  /** Shortest route along the road graph as a polyline. By car, pedestrian streets are the last resort: only where the start or the goal lies in one. */
-  route(from: V2, to: V2, foot = false): V2[] {
-    const s = this.nearest(from[0], from[1]), g = this.nearest(to[0], to[1]), cost = (e: Edge): number => (foot || e.road.lanes ? 1 : 25);
+  /** Shortest route along the road graph as a polyline. By car, pedestrian streets are the last resort: only where the start or the goal lies in one. The heights tell the tunnel from the street above it. */
+  route(from: V2, to: V2, foot = false, y0?: number, y1?: number): V2[] {
+    const s = this.nearest(from[0], from[1], y0), g = this.nearest(to[0], to[1], y1), cost = (e: Edge): number => (foot ? (e.road.tube ? 25 : 1) : e.road.lanes ? 1 : 25);
     const part = (e: Edge, s0: number, s1: number): V2[] => {
       const n = Math.max(1, Math.ceil(Math.abs(s1 - s0) / 6)); const out: V2[] = [];
       for (let i = 0; i <= n; i++) { const p = along(e, s0 + ((s1 - s0) * i) / n); out.push([p.x, p.z]); }

@@ -83,7 +83,7 @@ export class Vehicle {
     this.fwd.set(0, 0, 1).applyQuaternion(this.quat); this.speed = this.lin.dot(this.fwd); const side = Math.hypot(this.lin.x, this.lin.z) ** 2 - this.speed ** 2; this.slip = Math.sqrt(Math.max(0, side));
     this.contacts = 0; for (let i = 0; i < 4; i++) { const c = this.ctrl.wheelIsInContact(i); if (c) this.contacts++; const l = this.ctrl.wheelSuspensionLength(i) ?? REST; this.wheelY[i] = damp(this.wheelY[i]!, this.hub + REST - 0.03 - clamp(l, REST - TRAVEL, REST + 0.1), 30, STEP); const lock = this.input.hand && i > 1 && Math.abs(this.speed) > 0.3; if (!lock) this.spin[i] = (this.spin[i]! + (this.speed / this.info.wheelRadius) * STEP) % (Math.PI * 2); }
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.quat).y;
-    this.flipped = up < 0.35 && Math.abs(this.speed) < 2 ? this.flipped + STEP : 0; if (this.flipped > 2.5 || this.pos.y < -0.7 || (this.pos.y < heightAt(this.pos.x, this.pos.z) - 2.5 && coastField(this.pos.x, this.pos.z) < -1)) { this.recover(); return; }
+    this.flipped = up < 0.35 && Math.abs(this.speed) < 2 ? this.flipped + STEP : 0; if (this.flipped > 2.5 || ((this.pos.y < -0.7 || (this.pos.y < heightAt(this.pos.x, this.pos.z) - 2.5 && coastField(this.pos.x, this.pos.z) < -1)) && !this.net.tunnelAt(this.pos.x, this.pos.z, this.pos.y))) { this.recover(); return; }
     this.safeT += STEP; if (this.safeT > 0.5 && this.contacts === 4 && up > 0.9 && (this.net.fields(this.pos.x, this.pos.z)[0] < 1 || this.net.deckAt(this.pos.x, this.pos.z) !== null)) { this.safeT = 0; this.safe.p.copy(this.pos); this.safe.yaw = this.yaw; }
   }
   /** Puts the car upright on the nearest carriageway (manual R, overturned, or in the sea). */

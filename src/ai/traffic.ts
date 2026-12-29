@@ -1,7 +1,7 @@
 /** Lane-following traffic: IDM car following, signals, junction reservations, obstacle braking, spawning out of sight, crash hand-over. */
 import * as THREE from 'three';
 import { GROUP, RAPIER, STEP, groups, type Physics } from '../physics/physics';
-import { heightAt, playable } from '../world/plan';
+import { buried, heightAt, playable } from '../world/plan';
 import { G } from '../rendering/materials';
 import { crowdShare, eyes, hitsBody, jamStep, laneChangeSafe, shiftAt } from './rules';
 import { along } from '../world/roads';
@@ -78,29 +78,35 @@ export class Traffic {
       this.dir.set(this.eye.x - ex, 0, this.eye.z - ez); const back = this.dir.length(); if (back > 0.1 && this.physics.ray(this.from, this.dir.divideScalar(back), back, GROUP.ground | GROUP.solid) < back) return true;
       this.dir.set(x - ex, y - this.eye.y, z - ez); const d = this.dir.length(); this.dir.divideScalar(d || 1); return this.physics.ray(this.from, this.dir, d, GROUP.ground | GROUP.solid) < d - 2; });
   }
+  /** Metres behind the portal of a tunnel; negative on its ramps and everywhere else. */
+  private depth(x: number, z: number, y: number | undefined): number { return y === undefined ? -999 : this.graph.net.tunnelAt(x, z, y)?.deep ?? -999; }
   /** Spawns and despawns around the player: appearing far away or out of sight, filling what is looked at first. */
   private populate(focus: THREE.Vector3, visible: (x: number, z: number) => boolean, dt: number): void {
     const moved = Math.hypot(focus.x - this.last.x, focus.z - this.last.z), jumped = moved > 60; if (jumped) this.vel.set(0, 0); else this.vel.lerp(new THREE.Vector2((focus.x - this.last.x) / dt, (focus.z - this.last.z) / dt), 0.3); this.last.copy(focus); this.eye.set(focus.x, focus.y + 2.2, focus.z);
     const max = Math.round(this.max * crowdShare(G.uNight.value, G.uWet.value, 0.65, 0.75)), fast = this.vel.length() > 6;
+    // From inside a tunnel nobody sees the streets above, and from there nobody sees far into it
+    const deep = this.depth(focus.x, focus.z, focus.y), sees = (x: number, z: number, y: number | undefined): boolean => { const q = this.depth(x, z, y); return !(deep > 36 && q < 0) && !(deep <= 0 && q > 12) && visible(x, z); };
     let shown = 0, spare: TrafficCar | null = null, far = 0;
     for (const c of [...this.cars]) {
-      const x = c.car.pos.x, z = c.car.pos.z, d = Math.hypot(x - focus.x, z - focus.z), v = visible(x, z), behind = fast && (x - focus.x) * this.vel.x + (z - focus.z) * this.vel.y < 0;
+      const x = c.car.pos.x, z = c.car.pos.z, d = Math.hypot(x - focus.x, z - focus.z), v = sees(x, z, c.path.y && c.car.pos.y), behind = fast && (x - focus.x) * this.vel.x + (z - focus.z) * this.vel.y < 0;
       if (c.car.id === 'tram') { if (d > 260) this.remove(c); continue; }
+      if (c.path.y || deep > 80) { const q = this.depth(x, z, c.path.y && c.car.pos.y); if (deep > 80 ? q < -200 : deep <= 0 && q > 120) { this.remove(c); continue; } } // on the other level: makes room for one the player can meet
       if (d > 250 || (!v && d > 60 && (this.cars.length > max || (behind && d > 90)))) { this.remove(c); continue; }
       if (v && d < 170) shown++; else if (!v && d > 55 && d + (behind ? 100 : 0) > far) { far = d + (behind ? 100 : 0); spare = c; }
     }
     this.runTram(focus, visible); const want = shown < max * 0.75; if (!this.ids.length || (this.cars.length >= max && !(want && spare))) return;
     if (jumped || Math.hypot(focus.x - this.around.x, focus.z - this.around.z) > 40) { this.around.x = focus.x; this.around.z = focus.z; this.close = this.graph.lanes.filter((l) => l.len >= 26 && l.pts.some((p) => Math.hypot(p[0] - focus.x, p[1] - focus.z) < 250)); }
-    if (!this.close.length) return;
+    const lanes = deep > 80 ? this.close.filter((l) => l.edge.road.tube) : this.close; if (!lanes.length) return;
     if (jumped) this.burst = 8; // after a teleport everything is new to the eye anyway
     for (let n = this.burst > 0 ? 8 : 1; n > 0; n--) {
       let best: { l: Lane; s: number; score: number } | null = null;
       for (let k = 0; k < 30 && (!best || best.score < 4); k++) {
-        const l = this.rng.pick(this.close); if (this.rng.next() > (l.edge.road.lanes >= 4 ? 1 : l.edge.road.rank === 1 ? 0.75 : 0.35)) continue;
+        const l = this.rng.pick(lanes); if (this.rng.next() > (l.edge.road.lanes >= 4 ? 1 : l.edge.road.rank === 1 ? 0.75 : 0.35)) continue;
         const s = this.rng.range(6, l.len - 14), p = along(l, s), d = Math.hypot(p.x - focus.x, p.z - focus.z); if (d > 215 || d < (this.burst > 0 ? 18 : 40) || !playable(p.x, p.z, -112)) continue;
-        const v = visible(p.x, p.z), y = (rise(l, s) ?? heightAt(p.x, p.z)) + 1.2; let score: number;
+        const at = rise(l, s); if (deep <= 0 && this.depth(p.x, p.z, at) > 80) continue; // the way through starts at the portal, not in the middle
+        const v = sees(p.x, p.z, at), y = (at ?? heightAt(p.x, p.z)) + 1.2; let score: number;
         if (this.burst > 0) score = v ? 3 : 1;
-        else if (v) score = d > 110 ? 3 : d < 90 && this.hidden(p.x, y, p.z) ? 4 : 0;
+        else if (v) score = d > (deep > 0 ? 160 : 110) ? 3 : d < 90 && this.hidden(p.x, y, p.z) ? 4 : 0;
         else score = d > 60 ? 1 : 0;
         if (!score) continue; if ((p.x - focus.x) * p.tx + (p.z - focus.z) * p.tz < 0) score += 0.5; if (fast && (p.x - focus.x) * this.vel.x + (p.z - focus.z) * this.vel.y > 0) score += 1;
         if (best && score <= best.score) continue;
@@ -133,7 +139,7 @@ export class Traffic {
         if (c.path !== p) continue;
         if (c.next && c.next.a !== p && rest < 38) this.pickNext(c, true); // no room left to move over
         if (c.next && c.next.a === p) {
-          if (c.next.turn !== 'S') vmax = Math.min(vmax, Math.sqrt(c.next.speed ** 2 + 2 * 1.9 * Math.max(0, rest)));
+          if (c.next.turn !== 'S' || p.edge.road.tube) vmax = Math.min(vmax, Math.sqrt(c.next.speed ** 2 + 2 * 1.9 * Math.max(0, rest)));
           // A light that turns red before the car is in takes the right of way back
           if (c.reserved && this.signals.has(c.reserved.node) && this.signals.state(c.reserved.node, p.edge.id).light === 'red' && rest - half > (c.v * c.v) / 10 + 0.5) this.release(c);
           if (c.reserved && c.wait > 4) this.release(c); // blocked before the line: let the others go
@@ -158,7 +164,7 @@ export class Traffic {
       c.acc = clamp(acc, -8.5, a); c.v = Math.max(0, c.v + c.acc * STEP); if (gap < 0.35) c.v = 0;
       let go = c.v * STEP; if (c.back > 0) { go = -1.6 * STEP; c.back += go; c.v = 0; if (c.s + go < half + 0.5) c.back = go = 0; }
       if (go < 0 && c.move?.hold && c.odo + go <= c.move.from) { c.move = null; c.back = 0; }
-      c.s += go; c.odo += go; this.lib.setBrake(c.car, c.acc < -0.7 || c.v < 0.15);
+      c.s += go; c.odo += go; this.lib.setBrake(c.car, c.acc < -0.7 || c.v < 0.15, !!c.path.y && buried(c.car.pos.x, c.car.pos.z, c.car.pos.y));
       if (c.move && c.odo > c.move.from + c.move.len * (c.move.hold ? 2 : 1) + c.move.hold) { c.move = null; c.other = null; }
       // Standing at a red light or in the queue for it is no jam, something in the lane is
       const red = !/^(obstacle|person|car)/.test(c.why) && c.path.kind === 'lane' && this.signals.has(c.path.to) && this.signals.state(c.path.to, c.path.edge.id).light !== 'green' && c.path.len - c.s < 60;
@@ -208,21 +214,23 @@ export class Traffic {
   /** Pulls out around whatever stands in the way, if the other side is free. */
   private driveRound(c: TrafficCar, obstacles: readonly Obstacle[], tight: boolean): boolean {
     const half = c.car.info.length / 2, hw = c.car.info.width / 2, L = 7, hold = 9 + half;
+    const y = c.car.pos.y, room = c.path.kind === 'lane' && c.path.edge.road.tube ? c.path.edge : null, mine = room ? room.road.median / 2 + room.road.laneW * ((c.path as Lane).index + 0.5) : 0;
     for (const a of [-3.1, -2.3, 3.1]) {
+      if (room && (mine + a < hw + 1 || mine + a > room.hw - hw)) continue; // there is a wall
       const m = { a, from: c.odo, len: L, hold }; let ok = true;
       for (let d = 1; d <= 2 * L + hold + (tight ? 4 : 16) && ok; d += 1.4) {
         const shift = shiftAt(m, c.odo + d), q = this.point(c, c.s + half + d - 1, d > 2 * L + hold ? a : shift), path = d <= 2 * L + hold;
         if (path && (this.graph.net.fields(q[0], q[1])[0] > -hw * 0.6 && q[2] === undefined)) ok = false;
-        if (path && d > 2) for (const o of obstacles) if (Math.hypot(o.x - q[0], o.z - q[1]) < hw + o.r + 0.05) { ok = false; break; }
-        for (const o of this.cars) if (o !== c && hitsBody(q[0], q[1], hw + 0.3 + (path ? 0 : 1), o.car.pos.x, o.car.pos.z, o.yaw, o.car.info.length, o.car.info.width)) { ok = false; break; }
+        if (path && d > 2) for (const o of obstacles) if (Math.hypot(o.x - q[0], o.z - q[1]) < hw + o.r + 0.05 && Math.abs((o.y ?? y) - y) < 3) { ok = false; break; }
+        for (const o of this.cars) if (o !== c && Math.abs(o.car.pos.y - y) < 3 && hitsBody(q[0], q[1], hw + 0.3 + (path ? 0 : 1), o.car.pos.x, o.car.pos.z, o.yaw, o.car.info.length, o.car.info.width)) { ok = false; break; }
       }
       if (ok) { c.move = m; c.wait = 0; return true; }
     }
     return false;
   }
   private clearBehind(c: TrafficCar, obstacles: readonly Obstacle[]): boolean {
-    const half = c.car.info.length / 2;
-    for (let d = half + 1; d < half + 6; d += 1) { const q = this.point(c, c.s - d); if (obstacles.some((o) => Math.hypot(o.x - q[0], o.z - q[1]) < 1 + o.r) || this.cars.some((o) => o !== c && Math.hypot(o.car.pos.x - q[0], o.car.pos.z - q[1]) < 1 + o.car.info.length / 2)) return false; }
+    const half = c.car.info.length / 2, y = c.car.pos.y;
+    for (let d = half + 1; d < half + 6; d += 1) { const q = this.point(c, c.s - d); if (obstacles.some((o) => Math.hypot(o.x - q[0], o.z - q[1]) < 1 + o.r && Math.abs((o.y ?? y) - y) < 3) || this.cars.some((o) => o !== c && Math.abs(o.car.pos.y - y) < 3 && Math.hypot(o.car.pos.x - q[0], o.car.pos.z - q[1]) < 1 + o.car.info.length / 2)) return false; }
     return true;
   }
   private mayEnter(c: TrafficCar, k: Connector, rest: number, on: Map<Lane | Connector, TrafficCar[]>): boolean {

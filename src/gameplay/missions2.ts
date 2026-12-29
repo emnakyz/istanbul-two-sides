@@ -1,4 +1,4 @@
-/** Missions 04–15: the search for Selim leaves Pendik and crosses the Bosphorus; afterwards his pictures become a book. */
+/** Missions 04–16: the search for Selim leaves Pendik and crosses the Bosphorus; afterwards his pictures become a book. */
 import { gate } from '../world/ferryLines';
 import type { Mission, Spot } from './missions';
 
@@ -177,6 +177,23 @@ export const MISSIONS_V2: readonly Mission[] = [
       { kind: 'dropoff', npc: 'selim', at: { road: 'goksu', at: -2796, side: -1, off: 'lane' }, w: 5.4, l: 11, limit: 270, text: 'Güneş batmadan Göksu Rıhtımı’na in', hint: 'Kavacık kavşağından yokuş aşağı, kalenin yanına', lines: [['Selim', 'Burası! Bak, köprü tam karşıda.'], ['Sen', 'Güneş de tam vaktinde.'], ['Selim', 'Ben tripodu kuruyorum, sen de gel.']] },
       { kind: 'use', at: { p: [-1513.4, -2807.2], yaw: -1.2 }, prompt: 'Deklanşöre bas', give: 'Fotoğraf çekildi', text: 'Bankların yanındaki tripoda yürü ve fotoğrafı çek', lines: [['Selim', 'Bu kareyi sen çek. Kitapta senin de bir sayfan olsun.'], ['Sen', 'Üç, iki, bir…']] },
       { kind: 'talk', npc: 'selim2', text: 'Selim ile konuş', lines: [['Selim', 'Dedemin fotoğraflarında bu köprü yok. Onun zamanında buradan karşıya yalnızca sandal geçermiş.'], ['Sen', 'Şimdi üç yol var.'], ['Selim', 'Yakında dördüncüsü: denizin altından. Elif anlattı, inanmadım.']] },
+    ],
+  },
+  {
+    id: 'm16', no: '16', title: 'Denizin Altında', reward: 5000, needs: ['m15'], start: { road: 'kennedy', at: -50, side: 1, off: 'walk' }, hour: 19.3, weather: 1,
+    brief: 'Lodos bütün vapurları durdurdu. Elif, kitabın ilk kolisiyle Sultanahmet sahilinde kaldı; tanıtım gecesi Kadıköy’de başlamak üzere.', done: 'Kitaplar kuru, salon dolu. Denizin altından geçen ilk kitap bu olsa gerek.',
+    actors: {
+      elif: { model: 'npc_elif', name: 'Elif', at: { road: 'kennedy', at: -38, side: 1, off: 'walk' }, from: 0, to: 4 },
+      hakan: { model: 'ped_05', name: 'Hakan', at: { road: 'rihtim', at: -404, side: 1, off: 'walk' }, from: 4, to: 99 },
+    },
+    car: { model: 'hatchback', color: 0x8a1f2b, at: { road: 'kennedy', at: -66, side: 1, off: 'lane' }, from: 0 },
+    steps: [
+      { kind: 'talk', npc: 'elif', text: 'Sahil yolunda Elif ile konuş', lines: [['Elif', 'İyi ki geldin! Lodos çıktı, bütün vapurlar iptal. Kitaplar burada, davetliler karşıda.'], ['Sen', 'Köprüden dolaşsak?'], ['Elif', 'Yetişemeyiz. Tünelden gideceğiz, denizin altından. Selim hâlâ inanmıyor.'], ['Elif', 'Bordo araba benim. Koliyi ıslatmadan taşıyalım.']] },
+      { kind: 'enter', text: 'Elif’in bordo arabasına bin' },
+      { kind: 'pickup', npc: 'elif', r: 9, text: 'Elif’i ve koliyi al', lines: [['Elif', 'Sahilden düz git, yol kendisi dönüp aşağı iniyor.']] },
+      { kind: 'reach', at: { road: 'bogaz-tuneli', at: -2250, side: 1, off: 'lane' }, r: 14, limit: 200, text: 'Boğaz Tüneli’ne gir', hint: 'Cankurtaran’dan sonra Anadolu Yakası tabelalarını izle' },
+      { kind: 'dropoff', npc: 'elif', at: { road: 'rihtim', at: -392, side: 1, off: 'lane' }, w: 5.4, l: 11, limit: 230, text: 'Tanıtım başlamadan Kadıköy rıhtımına yetiş', hint: 'Tünelden çıkınca sahil boyunca sola', lines: [['Elif', 'Tam vaktinde! Yirmi metre suyun altından geçtik, bir damla ıslanmadık.'], ['Sen', 'Koliyi ben taşırım.'], ['Elif', 'Hakan kapıda bekliyor, ona ver.']] },
+      { kind: 'talk', npc: 'hakan', text: 'Koliyi Hakan’a ver', hint: 'F ile araçtan in', lines: [['Hakan', 'Bu havada nasıl geçtiniz? Vapur yok, köprü kilit.'], ['Sen', 'Alttan.'], ['Hakan', 'Alttan… Otuz yıldır bu kıyıda çay dağıtırım, bir bu eksikti. Gel, ilk kitabı sen aç.']] },
     ],
   },
 ];

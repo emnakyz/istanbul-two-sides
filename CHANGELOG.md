@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.4.0-beta.1] - 2026-12-29
+
+A road tunnel under the Bosphorus.
+
+### Added
+
+- **Boğaz Tüneli**, a road tunnel of its own design, really driven without a loading screen: 1.6 km from the shore road below Sultanahmet to Kadıköy, two tubes with two lanes each, up to 22 m below the water. Light bands, emergency niches, jet fans, lane signals and reflectors; the eye adapts to the light, sounds echo and the city falls silent.
+- Traffic and patrol cars use the tunnel. The map shows it dashed, and the route guidance takes it by car.
+- A new stretch of shore road with a promenade below the old city (Cankurtaran).
+- Mission 16 "Denizin Altında".
+
+### Fixed
+
+- A car no longer rolls on and over the player when a mission is started again at speed.
+
 ## [2.3.0-beta.1] - 2026-12-28
 
 A second bridge over the Bosphorus.

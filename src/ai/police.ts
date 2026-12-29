@@ -6,7 +6,7 @@ import { along, type RoadNetwork } from '../world/roads';
 import { World } from '../world/world';
 import { Rng, clamp, damp, wrapAngle } from '../core/rng';
 import type { VehicleLibrary, VehicleRig } from '../vehicles/library';
-import { groundPose, type Garage } from '../vehicles/garage';
+import { roadPose, type Garage } from '../vehicles/garage';
 import type { Vehicle } from '../vehicles/vehicle';
 import { LEVEL, levelAt, type Lane, type LaneGraph, type Signals } from './lanes';
 import type { Traffic, Obstacle } from './traffic';
@@ -56,7 +56,7 @@ export class Police {
     const v = s.car; if (!v) { this.lane = null; this.fast = this.wrong = 0; return; }
     const speed = Math.abs(v.speed), x = v.pos.x, z = v.pos.z;
     for (const c of this.traffic.crashed.keys()) if (!this.struck.has(c)) { this.struck.add(c); if (Math.hypot(c.pos.x - x, c.pos.z - z) < 9) this.offence('car', s); }
-    if (speed > 3) for (const p of this.peds.peds) if (p.live) { const dx = p.x - x, dz = p.z - z; if (Math.abs(dx * v.fwd.x + dz * v.fwd.z) < v.info.length / 2 + 0.3 && Math.abs(dx * v.fwd.z - dz * v.fwd.x) < v.info.width / 2 + 0.3) this.offence('person', s); }
+    if (speed > 3) for (const p of this.peds.peds) if (p.live && Math.abs(p.y - v.pos.y) < 2.5) { const dx = p.x - x, dz = p.z - z; if (Math.abs(dx * v.fwd.x + dz * v.fwd.z) < v.info.length / 2 + 0.3 && Math.abs(dx * v.fwd.z - dz * v.fwd.x) < v.info.width / 2 + 0.3) this.offence('person', s); }
     if (--this.lookT > 0) return; this.lookT = 6; const dt = 6 * STEP;
     const yaw = v.speed >= 0 ? v.yaw : v.yaw + Math.PI, on = this.graph.nearest(x, z, yaw, v.pos.y), against = this.graph.nearest(x, z, yaw + Math.PI, v.pos.y), here = on && on.d < 2.2 ? on : null;
     // Ran a light: the car has just left a signalled lane that shows red
@@ -95,11 +95,11 @@ export class Police {
   }
   private remove(p: Patrol): void { for (const m of p.lamps) m.emissiveIntensity = 0; this.physics.world.removeRigidBody(p.body); p.rig.dispose(); this.cars.splice(this.cars.indexOf(p), 1); }
   private pose(p: Patrol): void {
-    const h = this.lib.info.police!.height / 2; p.rig.root.position.copy(p.pos); p.rig.root.quaternion.copy(this.net.deckAt(p.pos.x, p.pos.z) !== null && p.pos.y > heightAt(p.pos.x, p.pos.z) + 1 ? Q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, p.yaw) : groundPose(p.pos.x, p.pos.z, p.yaw, Q));
+    const h = this.lib.info.police!.height / 2; p.rig.root.position.copy(p.pos); p.rig.root.quaternion.copy(roadPose(this.net, p.pos.x, p.pos.z, p.pos.y, p.yaw, Q));
     p.body.setNextKinematicTranslation({ x: p.pos.x, y: p.pos.y + h, z: p.pos.z }); p.body.setNextKinematicRotation(p.rig.root.quaternion);
   }
   /** Lanes with a point within `r` metres on the same level: someone on the bridge is followed on the bridge. */
-  private lanes(o: THREE.Vector3, r: number): Lane[] { const deck = this.net.deckAt(o.x, o.z), up = deck !== null && Math.abs(deck - o.y) < 2 ? 6 : 14; /* streets run 8 m below a viaduct */ return this.graph.lanes.filter((l) => l.len >= 20 && l.pts.some((q, i) => Math.hypot(q[0] - o.x, q[1] - o.z) < r && Math.abs(levelAt(l, i) - o.y) < up)); }
+  private lanes(o: THREE.Vector3, r: number): Lane[] { const deck = this.net.deckAt(o.x, o.z), up = deck !== null && Math.abs(deck - o.y) < 2 ? 6 : 14; /* streets run 8 m below a viaduct */ return this.graph.lanes.filter((l) => l.len >= 20 && l.pts.some((q, i) => Math.hypot(q[0] - o.x, q[1] - o.z) < r && Math.abs(levelAt(l, i) - o.y) < (l.edge.road.tube ? 6 : up))); }
   /** Some place on the road near a point. */
   private around(o: THREE.Vector3, r: number): V2 { const a = this.lanes(o, r); if (!a.length) return [o.x, o.z]; const q = this.rng.pick(a).pts.filter((p) => Math.hypot(p[0] - o.x, p[1] - o.z) < r); return q.length ? this.rng.pick(q) : [o.x, o.z]; }
   /** One patrol appears on a lane, far away and unseen, and drives in. */
@@ -126,13 +126,14 @@ export class Police {
     const err = wrapAngle(Math.atan2(t[0] + sx - p.pos.x, t[1] + sz - p.pos.z) - p.yaw);
     let want = p.leaving ? 10 : this.level >= 3 ? 21 : 16; want = Math.min(want, 4 + 22 * Math.max(0, 1 - Math.abs(err) * 1.4));
     const stop = hunt ? 5 : 0; if (stop && dp < 30) want = Math.min(want, Math.max(0, (dp - stop) * 0.9));
-    let held = false; for (const o of blockers) { const dx = o.x - p.pos.x, dz = o.z - p.pos.z, f = dx * fx + dz * fz; if (f < 1 || f > 5 + p.v * 1.1 || Math.abs(dx * fz - dz * fx) > 1.1 + o.r) continue; want = Math.min(want, Math.max(0, (f - 4.2 - o.r) * 1.2)); held ||= f < 7; }
+    let held = false; for (const o of blockers) { if (Math.abs((o.y ?? p.pos.y) - p.pos.y) > 3) continue; const dx = o.x - p.pos.x, dz = o.z - p.pos.z, f = dx * fx + dz * fz; if (f < 1 || f > 5 + p.v * 1.1 || Math.abs(dx * fz - dz * fx) > 1.1 + o.r) continue; want = Math.min(want, Math.max(0, (f - 4.2 - o.r) * 1.2)); held ||= f < 7; }
     p.blocked = held && p.v < 1 ? p.blocked + STEP : Math.max(0, p.blocked - STEP * 0.3); if (p.blocked > 2.5) { p.blocked = 0; p.swerve = p.swerve ? 0 : 1; }
     if (!held && p.swerve) p.swerve = Math.max(0, p.swerve - STEP * 0.3);
     p.v = want > p.v ? Math.min(want, p.v + 5 * STEP) : Math.max(want, p.v - 9 * STEP);
     const turn = clamp(err, -1, 1) * Math.min(2.4, 0.35 + p.v * 0.28) * STEP * (p.v > 0.2 ? 1 : 0); p.yaw = wrapAngle(p.yaw + (Math.abs(err) < Math.abs(turn) ? err : turn));
     const nx = p.pos.x + Math.sin(p.yaw) * p.v * STEP, nz = p.pos.z + Math.cos(p.yaw) * p.v * STEP;
     if (this.net.deckAt(nx, nz) === null && this.net.deckAt(p.pos.x, p.pos.z) !== null && p.pos.y > heightAt(nx, nz) + 2) { p.v = 0; p.plan = 0; p.yaw = wrapAngle(p.yaw + turn); return; } // never over the edge of a bridge
+    { const t = this.net.tunnelAt(p.pos.x, p.pos.z, p.pos.y), n = t && t.deep > -60 ? this.net.tunnelAt(nx, nz, p.pos.y) : t, a = Math.abs(t?.off ?? 0), b = Math.abs(n?.off ?? 99); if (t && ((b < 1.7 && b < a) || (b > 8.9 && b > a))) { p.v = Math.min(p.v, 1); p.plan = Math.min(p.plan, 0.3); p.yaw = wrapAngle(p.yaw + turn); this.pose(p); return; } } // nor through the wall of a tunnel
     if (this.net.carFree(nx, nz) && !this.net.carFree(p.pos.x, p.pos.z)) { p.v = 0; p.yaw = wrapAngle(p.yaw + turn); this.pose(p); return; } // waits at the bollards of a pedestrian street
     p.pos.set(nx, damp(p.pos.y, World.surface(nx, nz, this.net, p.pos.y), 20, STEP), nz);
     p.spin = (p.spin + (p.v * STEP) / this.lib.info.police!.wheelRadius) % (Math.PI * 2);
@@ -152,10 +153,10 @@ export class Police {
     let surplus = active - need; for (const p of this.cars) if (surplus > 0 && !p.leaving) { p.leaving = true; surplus--; p.goal = [p.pos.x + (p.pos.x - s.pos.x) * 3, p.pos.z + (p.pos.z - s.pos.z) * 3]; p.plan = 0; }
     const blockers: Obstacle[] = [];
     if (this.cars.length) {
-      for (const c of this.traffic.cars) blockers.push({ x: c.car.pos.x, z: c.car.pos.z, r: 0.9, vx: 0, vz: 0 });
-      for (const p of this.peds.peds) if (p.live) blockers.push({ x: p.x, z: p.z, r: 0.35, vx: 0, vz: 0, ped: true });
-      blockers.push({ x: s.pos.x, z: s.pos.z, r: s.car ? 1 : 0.4, vx: 0, vz: 0, ped: !s.car });
-      for (const c of this.cars) blockers.push({ x: c.pos.x, z: c.pos.z, r: 0.9, vx: 0, vz: 0 });
+      for (const c of this.traffic.cars) blockers.push({ x: c.car.pos.x, y: c.car.pos.y, z: c.car.pos.z, r: 0.9, vx: 0, vz: 0 });
+      for (const p of this.peds.peds) if (p.live) blockers.push({ x: p.x, y: p.y, z: p.z, r: 0.35, vx: 0, vz: 0, ped: true });
+      blockers.push({ x: s.pos.x, y: s.pos.y, z: s.pos.z, r: s.car ? 1 : 0.4, vx: 0, vz: 0, ped: !s.car });
+      for (const c of this.cars) blockers.push({ x: c.pos.x, y: c.pos.y, z: c.pos.z, r: 0.9, vx: 0, vz: 0 });
     }
     for (const p of [...this.cars]) {
       this.drive(p, s, blockers);

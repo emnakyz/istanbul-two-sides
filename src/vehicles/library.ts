@@ -57,8 +57,8 @@ export class VehicleLibrary {
     const body = p.body.add(new THREE.Matrix4(), info.length * 0.55, { paint: color, plate: plateTint(plateOf(id, color)), taillight: new THREE.Color(0, 0, 0), headlight: new THREE.Color(0, 0, 0) });
     return { id, info, body, wheels: WHEELS.map(() => p.wheel.add(new THREE.Matrix4(), 0.6)), color, spin: 0, steer: 0, pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
   }
-  /** Tail light tint: red channel = brake, green channel = lights on. Parked cars are dark. */
-  setBrake(c: FleetCar, on: boolean): void { c.body.tints!.taillight!.setRGB(on ? 3.3 : 0, 1, 0); c.body.tints!.headlight!.setScalar(1); }
+  /** Tint of the lights: red channel = brake (in front: lights on), green channel = lights on, blue channel = also by day, in a tunnel. Parked cars are dark. */
+  setBrake(c: FleetCar, on: boolean, dark = false): void { const b = dark ? 1 : 0; c.body.tints!.taillight!.setRGB(on ? 3.3 : 0, 1, b); c.body.tints!.headlight!.setRGB(1, 1, b); }
   /** Seats a light figure behind the wheel of a fleet car, drawn within 40 m. */
   setDriver(c: FleetCar, on: boolean): void {
     if (on === !!c.driver) return; if (!on) { this.drivers.remove(c.driver!); c.driver = undefined; return; }
@@ -71,7 +71,7 @@ export class VehicleLibrary {
     c.body.matrix.compose(c.pos, c.quat, ONE); InstancePool.touch(c.body); if (c.driver) { c.driver.matrix.multiplyMatrices(c.body.matrix, M.makeTranslation(...c.info.seat)); InstancePool.touch(c.driver); }
     WHEELS.forEach((k, i) => { const w = c.info.wheels[k], right = i % 2 === 1; E.set(right ? -c.spin : c.spin, (i < 2 ? c.steer : 0) + (right ? Math.PI : 0), 0, 'YXZ'); W.compose(V.set(...w), Q.setFromEuler(E), ONE); M.multiplyMatrices(c.body.matrix, W); c.wheels[i]!.matrix.copy(M); InstancePool.touch(c.wheels[i]!); });
   }
-  update(cam: THREE.Camera, fr: THREE.Frustum): void { for (const p of this.pools.values()) { p.body.update(cam, fr); p.wheel.update(cam, fr); } this.drivers.update(cam, fr); }
+  update(cam: THREE.Camera, fr: THREE.Frustum, top?: number): void { for (const p of this.pools.values()) { p.body.update(cam, fr, 1, top); p.wheel.update(cam, fr, 1, top); } this.drivers.update(cam, fr, 1, top); }
 
   private readonly free = new Map<string, VehicleRig[]>();
   /** Called once for every new rig, so its materials join the shadow system. */ onRig: (r: VehicleRig) => void = () => undefined;
@@ -100,8 +100,8 @@ function tuneMaterial(src: THREE.MeshStandardMaterial, fleet: boolean): THREE.Me
   if (src.name === 'paint') { m.metalness = Math.min(m.metalness, 0.35); m.roughness = 0.34; m.envMapIntensity = 1.25; const p = m as THREE.MeshPhysicalMaterial; if (p.isMeshPhysicalMaterial) { p.clearcoat = 1; p.clearcoatRoughness = 0.04; } }
   if (src.name === 'plate') plateMaterial(m, fleet);
   if (src.name === 'glass') { m.roughness = 0.04; m.envMapIntensity = 1.5; m.depthWrite = false; }
-  if (fleet && src.name === 'taillight') { m.emissive.set(0xff1008); m.emissiveIntensity = 1; patch(m, 'tail', (s) => { s.uniforms.uNight = G.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance *= max(vColor.r, uNight * 0.7 * vColor.g);\n#endif\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance *= 1.0;\n#endif'); }); }
-  if (fleet && src.name === 'headlight') { m.emissive.set(0xfff0d8); m.emissiveIntensity = 1; patch(m, 'head', (s) => { s.uniforms.uNight = G.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight * 3.0;\n#ifdef USE_COLOR\ntotalEmissiveRadiance *= vColor.r;\n#endif'); }); }
+  if (fleet && src.name === 'taillight') { m.emissive.set(0xff1008); m.emissiveIntensity = 1; patch(m, 'tail', (s) => { s.uniforms.uNight = G.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance *= max(vColor.r, max(uNight, vColor.b) * 0.7 * vColor.g);\n#endif\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance *= 1.0;\n#endif'); }); }
+  if (fleet && src.name === 'headlight') { m.emissive.set(0xfff0d8); m.emissiveIntensity = 1; patch(m, 'head', (s) => { s.uniforms.uNight = G.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance *= max(uNight, vColor.b) * 3.0 * vColor.r;\n#else\ntotalEmissiveRadiance *= uNight * 3.0;\n#endif'); }); }
   if (!fleet && src.name === 'taillight') m.emissive.set(0xff1008); if (!fleet && src.name === 'headlight') m.emissive.set(0xfff0d8);
   if (!fleet && /light$/.test(src.name)) m.emissiveIntensity = 0;
   return m;

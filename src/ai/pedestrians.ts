@@ -16,7 +16,7 @@ import type { PedGraph, PedLink, PedNode } from './pedgraph';
 import type { Signals } from './lanes';
 import type { Obstacle } from './traffic';
 
-export interface Mover { x: number; z: number; vx: number; vz: number; r: number; half: number; /** Heading of a tram: people walk round it and step off its track without a fright. */ yaw?: number }
+export interface Mover { x: number; /** Height, where it matters which road it is on. */ y?: number; z: number; vx: number; vz: number; r: number; half: number; /** Heading of a tram: people walk round it and step off its track without a fright. */ yaw?: number }
 interface Ped { view: CharacterView; body: RAPIER.RigidBody; x: number; z: number; y: number; vx: number; vz: number; yaw: number; at: PedNode; link: PedLink | null; pref: number; side: number; wait: number; stuck: number; pause: number; dodge: number; dx: number; dz: number; live: boolean; anim: number; idle: string | null; old: boolean; /** In a suit: met most often among the office towers. */ office: boolean; mate: Ped | null; seat: boolean; avoid: number; avoidT: number; tick: number; /** Way to face while stopped at a shop window. */ face: number | null }
 interface Spot { x: number; z: number; yaw: number; seat: boolean }
 const RAD = 0.27;
@@ -72,6 +72,8 @@ export class Pedestrians {
     }
   }
   get active(): number { return this.peds.reduce((n, p) => n + (p.live ? 1 : 0), 0); }
+  /** Everybody goes home: the player is deep in a tunnel. */
+  clear(): void { if (!this.active) return; for (const p of this.peds) if (p.live) this.hide(p); this.last.set(Infinity, 0, 0); }
   private hide(p: Ped): void { p.live = false; p.mate = null; p.view.root.visible = false; p.body.setNextKinematicTranslation({ x: p.x, y: -50, z: p.z }); }
 
   private readonly last = new THREE.Vector3(Infinity, 0, 0); private burst = 0; private readonly eye = new THREE.Vector3(); private readonly from = new THREE.Vector3(); private readonly dir = new THREE.Vector3();
@@ -214,7 +216,7 @@ export class Pedestrians {
     }
   }
   /** People currently on a carriageway, for traffic braking. */
-  obstacles(out: Obstacle[]): void { for (const p of this.peds) if (p.live && (p.link?.cross || p.dodge > 0) && this.net.fields(p.x, p.z)[0] < 0.4) out.push({ x: p.x, z: p.z, r: 0.35, vx: p.vx, vz: p.vz, ped: true }); }
+  obstacles(out: Obstacle[]): void { for (const p of this.peds) if (p.live && (p.link?.cross || p.dodge > 0) && this.net.fields(p.x, p.z)[0] < 0.4) out.push({ x: p.x, y: p.y, z: p.z, r: 0.35, vx: p.vx, vz: p.vz, ped: true }); }
   frame(dt: number, cam: THREE.Vector3, visible: (x: number, z: number) => boolean): void {
     for (const p of this.peds) {
       if (!p.live) continue; const r = p.view.root, d = Math.hypot(p.x - cam.x, p.z - cam.z); r.visible = d < 95 && (d < 18 || visible(p.x, p.z)); r.position.set(p.x, p.y, p.z); r.rotation.set(0, p.yaw, 0); p.view.speed = Math.hypot(p.vx, p.vz);

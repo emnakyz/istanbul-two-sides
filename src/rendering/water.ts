@@ -39,8 +39,8 @@ function waveNormals(size: number, waves: number, seed: number): THREE.DataTextu
   return t;
 }
 
-/** Marmara Sea and Bosphorus: multi-scale animated normals, Fresnel environment reflection, depth/distance colour, foam at the quay. */
-export function createWater(depthField: (x: number, z: number) => number): THREE.Mesh {
+/** Marmara Sea and Bosphorus: multi-scale animated normals, Fresnel environment reflection, depth/distance colour, foam at the quay. `gaps`: strips (from, to) that stay dry although they lie below the level of the sea; the second mesh leaves them out, for the places from which one can see them. */
+export function createWater(depthField: (x: number, z: number) => number, gaps: readonly (readonly [number, number, number, number])[], half: number): [sea: THREE.Mesh, withGaps: THREE.Mesh] {
   // Fine cells around the camera, growing towards the horizon
   const line = [0]; for (let x = 0, d = 6; x < 6400; d = x < 480 ? 6 : d * 1.35) line.push((x += d)); const xs = [...line.slice(1).reverse().map((v) => -v), ...line], n = xs.length, pos: number[] = [], idx: number[] = [];
   for (const z of xs) for (const x of xs) pos.push(x, 0, z);
@@ -53,8 +53,10 @@ export function createWater(depthField: (x: number, z: number) => number): THREE
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) pass(j * W + i, i, j, -1); for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) pass(j * W + i, i, j, 1);
   for (let k = 0; k < far.length; k++) sd[k * 2 + 1] = Math.min(255, Math.floor(far[k]! / 2));
   const shore = new THREE.DataTexture(sd, W, H, THREE.RGFormat); shore.magFilter = shore.minFilter = THREE.LinearFilter; shore.unpackAlignment = 1; shore.needsUpdate = true;
-  const m = new THREE.MeshStandardMaterial({ color: 0x0b3340, roughness: 0.1, metalness: 0 });
   const tex = waveNormals(512, 70, 4242);
+  const make = (cut: boolean): THREE.Mesh => { const m = new THREE.MeshStandardMaterial({ color: 0x0b3340, roughness: 0.1, metalness: 0 });
+  if (cut) patch(m, 'gaps', (s) => { s.uniforms.uGap = { value: gaps.map((g) => new THREE.Vector4(...g)) }; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec4 uGap[${gaps.length}];`).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    for (int i = 0; i < ${gaps.length}; i++) { vec2 d = uGap[i].zw - uGap[i].xy, w = vW.xz - uGap[i].xy; float l = length(d); d /= l; float a = dot(w, d); if (a > 0.0 && a < l && abs(w.x * d.y - w.y * d.x) < ${half.toFixed(2)}) discard; }`); });
   patch(m, 'water', (s) => {
     Object.assign(s.uniforms, { uTime: G.uTime, uBoats: G.uBoats, uBoatV: G.uBoatV, uWave: { value: tex }, uNoise: G.uNoise, uShore: { value: shore }, uSky: G.uSky, uHaze: G.uHaze, uNight: G.uNight });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uTime; uniform sampler2D uShore;')
@@ -93,5 +95,6 @@ export function createWater(depthField: (x: number, z: number) => number): THREE
   });
   const mesh = new THREE.Mesh(g, m); mesh.name = 'sea'; mesh.receiveShadow = true; mesh.frustumCulled = false;
   mesh.onBeforeRender = (_r, _s, cam) => { const p = cam.matrixWorld.elements; mesh.position.set(Math.round(p[12]! / 24) * 24, 0, Math.round(p[14]! / 24) * 24); mesh.updateMatrixWorld(); mesh.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, mesh.matrixWorld); };
-  return mesh;
+  return mesh; };
+  return [make(false), make(gaps.length > 0)];
 }

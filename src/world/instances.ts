@@ -61,12 +61,13 @@ export class InstancePool {
     // Beyond lodDist: lighter geometry when available, and no shadow casting for small furniture.
     this.near = this.lod0.map(mk(this.opt.cast ?? true)); this.far = (this.lod1 ?? this.lod0).map(mk(this.opt.castFar ?? false));
   }
-  update(cam: THREE.Camera, fr: THREE.Frustum, scale = 1): void {
+  /** `top`: nothing above this height is drawn (the streets over a tunnel). */
+  update(cam: THREE.Camera, fr: THREE.Frustum, scale = 1, top = Infinity): void {
     this.ensure();
     const cx = cam.matrixWorld.elements[12]!, cz = cam.matrixWorld.elements[14]!, max = this.opt.maxDist * scale, lod = (this.opt.lodDist ?? 60) * scale, sh = this.opt.shadowDist ?? 45;
     let a = 0, b = 0, reach = 0; BOX[0].makeEmpty(); BOX[1].makeEmpty();
     const run = (items: readonly Instance[]): void => { for (const it of items) {
-      if (it.hidden) continue;
+      if (it.hidden || it.y > top) continue;
       const d = Math.hypot(it.x - cx, it.z - cz) - it.r;
       if (d > max) continue;
       if (d > sh) { sphere.center.set(it.x, it.y + it.r * 0.5, it.z); sphere.radius = it.r * 1.25; if (!fr.intersectsSphere(sphere)) continue; }

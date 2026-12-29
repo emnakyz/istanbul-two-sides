@@ -9,7 +9,7 @@ import { clamp, damp, dampAngle } from '../core/rng';
 import type { V2 } from '../world/plan';
 import type { Vehicle } from '../vehicles/vehicle';
 import type { Blip } from '../ui/map';
-import { heightAt, tramStop } from '../world/plan';
+import { buried, heightAt, tramStop } from '../world/plan';
 import { gate } from '../world/ferryLines';
 import { MISSIONS, MissionRunner, resolveSpot, type Facts, type Line, type Mission, type Pose, type Step } from './missions';
 import { SAVE_VERSION, SaveStore, type SaveData, type Store } from './save';
@@ -90,17 +90,17 @@ export class Director {
   update(dt: number): void {
     const g = this.g, p = g.player, v = g.driving, x = v ? v.pos.x : p.pos.x, z = v ? v.pos.z : p.pos.z; this.playTime += dt; this.ui.wanted(g.police.level, g.police.seen);
     if (this.lines.length) { this.lineT -= dt; if (this.lineT <= 0 || this.interact) { this.interact = false; this.skipLine(); } }
-    const f: Facts = { x, z, driving: g.ride.phase !== 'foot', own: !!v && v === this.car, speed: v?.speed ?? 0, carHealth: this.car?.health ?? 100, carDist: this.car ? Math.hypot(this.car.pos.x - x, this.car.pos.z - z) : 0, interact: this.interact, boarded: this.boarded, busy: this.lines.length > 0, arrived: g.ferries.arrived, tram: g.tram.arrived }; g.ferries.arrived = g.tram.arrived = null; this.run.update(dt, f);
+    const y = v ? v.pos.y : p.pos.y, under = buried(x, z, y), f: Facts = { x, z, under, driving: g.ride.phase !== 'foot', own: !!v && v === this.car, speed: v?.speed ?? 0, carHealth: this.car?.health ?? 100, carDist: this.car ? Math.hypot(this.car.pos.x - x, this.car.pos.z - z) : 0, interact: this.interact, boarded: this.boarded, busy: this.lines.length > 0, arrived: g.ferries.arrived, tram: g.tram.arrived }; g.ferries.arrived = g.tram.arrived = null; this.run.update(dt, f);
     // Offer the next mission at its start marker
     this.nearStart = null; const offer = this.run.active ? [] : this.run.available(); let goal: Pose | null = this.run.target(), start = false; const cur = this.run.current; if (cur?.kind === 'enter' && this.car) goal = { x: this.car.pos.x, z: this.car.pos.z, yaw: 0 }; if (cur?.kind === 'ferry' && g.ferries.aboard) goal = gate(g.ferries.aboard.line.stops[g.ferries.aboard.stop].id); if (cur?.kind === 'tram' && g.tram.aboard) goal = tramStop(cur.to);
-    if (!this.run.active) for (const m of offer) { const s = resolveSpot(g.world.net, m.start), d = Math.hypot(s.x - x, s.z - z); if (!goal || d < Math.hypot(goal.x - x, goal.z - z)) { goal = s; start = true; } if (d < 2 && f.speed < 2 && !f.driving) { this.nearStart = m; if (this.interact) { this.interact = false; void this.begin(m.id); return; } } }
+    if (!this.run.active) for (const m of offer) { const s = resolveSpot(g.world.net, m.start), d = Math.hypot(s.x - x, s.z - z); if (!goal || d < Math.hypot(goal.x - x, goal.z - z)) { goal = s; start = true; } if (d < 2 && f.speed < 2 && !f.driving && !under) { this.nearStart = m; if (this.interact) { this.interact = false; void this.begin(m.id); return; } } }
     this.interact = false; const r = start ? 1.1 : cur?.kind === 'reach' ? Math.min(3.2, cur.r * 0.5) : cur?.kind === 'enter' ? 0 : cur?.kind === 'pickup' ? 2.4 : cur?.kind === 'park' || cur?.kind === 'dropoff' ? 0 : 0.8;
     this.mark.visible = !!goal && r > 0 && !this.talking; if (goal && r > 0) { const y = World.surface(goal.x, goal.z, g.world.net, goal.y), k = 1 + Math.sin(g.time * 2.6) * 0.05; this.mark.position.set(goal.x, y + 0.05, goal.z); this.ring.scale.set(r * k, 1, r * k); this.beam.scale.set(r * 0.92, 2.6, r * 0.92); const c = start ? 0xe2512f : 0xffb52e; (this.ring.material as THREE.MeshBasicMaterial).color.set(c); (this.beam.material as THREE.MeshBasicMaterial).color.set(c); }
-    this.goal = goal; this.actors(dt); this.routeT -= dt; if (this.routeT <= 0) { this.routeT = 0.7; const t: V2 | null = this.waypoint ?? (goal && !start ? [goal.x, goal.z] : null); this.route = t && Math.hypot(t[0] - x, t[1] - z) > 22 ? g.world.net.route([x, z], t, !g.driving) : []; } if (this.waypoint && Math.hypot(this.waypoint[0] - x, this.waypoint[1] - z) < 9) { this.waypoint = null; this.routeT = 0; this.ui.toast('İşaretli noktaya vardın'); }
+    this.goal = goal; this.actors(dt); this.routeT -= dt; if (this.routeT <= 0) { this.routeT = 0.7; const t: V2 | null = this.waypoint ?? (goal && !start ? [goal.x, goal.z] : null); this.route = t && Math.hypot(t[0] - x, t[1] - z) > 22 ? g.world.net.route([x, z], t, !g.driving, under ? y : undefined, this.waypoint ? undefined : goal?.y) : []; } if (this.waypoint && Math.hypot(this.waypoint[0] - x, this.waypoint[1] - z) < 9) { this.waypoint = null; this.routeT = 0; this.ui.toast('İşaretli noktaya vardın'); }
     this.auto += dt; if ((this.dirty && this.auto > 4) || this.auto > 90) { if (!this.talking && g.ride.phase !== 'entering' && g.ride.phase !== 'exiting' && (g.driving || p.grounded)) { this.save(true); this.dirty = false; } }
   }
   goal: Pose | null = null; get goalY(): number { const g = this.goal; return g ? World.surface(g.x, g.z, this.g.world.net, g.y) : 0; }
-  setWaypoint(w: V2 | null): void { this.waypoint = w; this.routeT = 0; const p = this.g.focusPoint; this.route = w ? this.g.world.net.route([p.x, p.z], w, !this.g.driving) : []; }
+  setWaypoint(w: V2 | null): void { this.waypoint = w; this.routeT = 0; const p = this.g.focusPoint; this.route = w ? this.g.world.net.route([p.x, p.z], w, !this.g.driving, buried(p.x, p.z, p.y) ? p.y : undefined) : []; }
   private actors(dt: number): void {
     const g = this.g, net = g.world.net; g.extra.length = 0;
     for (const [k, a] of this.cast) {
@@ -108,7 +108,7 @@ export class Director {
       if (a.mode === 'seat') { const c = this.car; if (!c) { a.home = 1; a.mode = 'stand'; continue; } w.position.copy(c.rPos); w.quaternion.copy(c.rQuat); a.view.pose.target = seated(c.info, 0, -1, a.view.pose.target ?? posture()); a.x = w.position.x; a.z = w.position.z; a.view.speed = 0; a.view.update(dt); continue; }
       let sp = 0; if (a.mode === 'walk') { const dx = a.to[0] - a.x, dz = a.to[1] - a.z, d = Math.hypot(dx, dz); if (d < 0.25) { a.mode = 'stand'; a.then(); } else { sp = Math.min(1.5, d * 3); a.x += (dx / d) * sp * dt; a.z += (dz / d) * sp * dt; a.yaw = dampAngle(a.yaw, Math.atan2(dx, dz), 8, dt); } }
       else { const p = g.player.pos, d = Math.hypot(p.x - a.x, p.z - a.z); if (d < 7 && g.ride.phase === 'foot') a.yaw = dampAngle(a.yaw, Math.atan2(p.x - a.x, p.z - a.z), 3, dt); if (a.home && (d > 40 || !g.visible(a.x, a.z)) && d > 18) { a.mode = 'gone'; w.visible = false; this.cast.delete(k); continue; } }
-      w.position.set(a.x, damp(w.position.y || 0, World.surface(a.x, a.z, net), 20, dt), a.z); if (Math.abs(w.position.y - World.surface(a.x, a.z, net)) > 0.6) w.position.y = World.surface(a.x, a.z, net); Q.setFromAxisAngle(UP, a.yaw); w.quaternion.copy(Q); a.view.speed = damp(a.view.speed, sp, 10, dt); a.view.update(dt); g.extra.push({ x: a.x, z: a.z, r: 0.35, vx: 0, vz: 0, ped: true });
+      w.position.set(a.x, damp(w.position.y || 0, World.surface(a.x, a.z, net), 20, dt), a.z); if (Math.abs(w.position.y - World.surface(a.x, a.z, net)) > 0.6) w.position.y = World.surface(a.x, a.z, net); Q.setFromAxisAngle(UP, a.yaw); w.quaternion.copy(Q); a.view.speed = damp(a.view.speed, sp, 10, dt); a.view.update(dt); g.extra.push({ x: a.x, y: w.position.y, z: a.z, r: 0.35, vx: 0, vz: 0, ped: true });
     }
   }
   blips(): Blip[] {

@@ -1,5 +1,5 @@
 /** Mission data and the reusable state machine. No rendering code: everything the rules need arrives as plain facts. */
-import { tramStop, type V2 } from '../world/plan';
+import { buried, tramStop, type V2 } from '../world/plan';
 import { along, offsetPose, type RoadNetwork } from '../world/roads';
 import { gate } from '../world/ferryLines';
 import { MISSIONS_V2 } from './missions2';
@@ -83,7 +83,7 @@ export const MISSIONS: readonly Mission[] = [
 ];
 
 /** What the rules can see each frame. */
-export interface Facts { x: number; z: number; driving: boolean; /** Driving the mission car. */ own: boolean; speed: number; carHealth: number; carDist: number; interact: boolean; boarded: boolean; /** Set while a dialogue is open. */ busy: boolean; /** Pier the player has just come to by ferry. */ arrived?: string | null; /** Stop at which the player has just got off the tram. */ tram?: string | null }
+export interface Facts { x: number; z: number; driving: boolean; /** Driving the mission car. */ own: boolean; speed: number; carHealth: number; carDist: number; interact: boolean; boarded: boolean; /** Set while a dialogue is open. */ busy: boolean; /** Pier the player has just come to by ferry. */ arrived?: string | null; /** Stop at which the player has just got off the tram. */ tram?: string | null; /** In a tunnel: places on the streets above are not reached from there, nor the other way round. */ under?: boolean }
 export type Status = 'idle' | 'running' | 'failed';
 export interface ActiveState { id: string; step: number; left: number | null }
 
@@ -120,8 +120,8 @@ export class MissionRunner {
     if (f.carHealth <= 8) { this.fail('Araç kullanılamaz hale geldi'); return; }
     // On foot for a step, or told to go back to the car: no reason to fail for being far from it
     const enter = m.steps.findIndex((q) => q.kind === 'enter'); if (enter >= 0 && this.step > enter && s.kind !== 'use' && s.kind !== 'enter' && f.carDist > 140) { this.fail('Aracı terk ettin'); return; }
-    const t = this.target()!, d = Math.hypot(f.x - t.x, f.z - t.z), needsCar = enter >= 0 && this.step > enter;
-    const inside = (w: number, l: number): boolean => { const c = Math.cos(t.yaw), q = Math.sin(t.yaw), dx = f.x - t.x, dz = f.z - t.z; return Math.abs(dx * c - dz * q) < w / 2 && Math.abs(dx * q + dz * c) < l / 2; };
+    const t = this.target()!, d = !!f.under === (t.y !== undefined && buried(t.x, t.z, t.y)) ? Math.hypot(f.x - t.x, f.z - t.z) : Infinity, needsCar = enter >= 0 && this.step > enter;
+    const inside = (w: number, l: number): boolean => { const c = Math.cos(t.yaw), q = Math.sin(t.yaw), dx = f.x - t.x, dz = f.z - t.z; return d < Infinity && Math.abs(dx * c - dz * q) < w / 2 && Math.abs(dx * q + dz * c) < l / 2; };
     const settle = (ok: boolean): boolean => { this.hold = ok && Math.abs(f.speed) < 0.35 ? this.hold + dt : 0; return this.hold > 0.6; };
     switch (s.kind) {
       case 'reach': if (d < s.r && (!needsCar || f.own)) this.next(); break;

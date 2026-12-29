@@ -6,25 +6,33 @@ import { KUZEY_AREAS, KUZEY_BUS, KUZEY_COAST, KUZEY_COAST_EUROPE, KUZEY_LANDMARK
 import { LEVENT_AREAS, LEVENT_BLOCK_EAST, LEVENT_BLOCK_WEST, LEVENT_BUS, LEVENT_LANDMARKS, LEVENT_LEVELS, LEVENT_REGIONS, RAMPS, LEVENT_ROADS, LEVENT_SIGNALS, LEVENT_VIEWS, LEVENT_WALL } from './plan/levent';
 import { PENDIK_AREAS, PENDIK_BUS, PENDIK_DRIVES, PENDIK_LANDMARKS, PENDIK_REGION, PENDIK_ROADS, PENDIK_SIGNALS, RAIL_Z, V1_COAST } from './plan/pendik';
 import { TAKSIM_AREAS, TAKSIM_BLOCK, TAKSIM_BUS, TAKSIM_LANDMARKS, TAKSIM_LEVELS, TAKSIM_REGIONS, TAKSIM_ROADS, TAKSIM_SIGNALS, TAKSIM_VIEWS, TAKSIM_WALL } from './plan/taksim';
+import { TUNEL_AREAS, TUNNEL_SIGNS, TUNEL_CUTS, TUNEL_LEVELS, TUNEL_PLAYABLE, TUNEL_REGIONS, TUNEL_ROADS, TUNEL_VIEWS, TUNEL_WALL } from './plan/tunel';
 import { GRID } from './plan/terrain-grid';
 import type { Area, BusStop, Drive, Landmark, RegionDef, RoadDef, V2, Viewpoint } from './plan/types';
 import { ISLANDS } from './plan/islands';
 
 export type { Area, AreaMat, BusStop, Drive, Landmark, RegionDef, RoadDef, Style, V2, Viewpoint } from './plan/types';
-export { RAIL_Z };
+export { RAIL_Z, TUNNEL_SIGNS };
 export const CURB = 0.14, SEA_LEVEL = 0;
 /** Extent of all generated ground, edge at multiples of 128 so that chunks line up with V1. */
 export const TERRAIN = { x0: -3072, x1: 384, z0: -3072, z1: 208 };
 
-export const REGIONS: readonly RegionDef[] = [PENDIK_REGION, ...ANATOLIA_REGIONS, ...EUROPE_REGIONS, ...EMINONU_REGIONS, ...TAKSIM_REGIONS, ...LEVENT_REGIONS, ...KUZEY_REGIONS];
+export const REGIONS: readonly RegionDef[] = [PENDIK_REGION, ...ANATOLIA_REGIONS, ...EUROPE_REGIONS, ...EMINONU_REGIONS, ...TAKSIM_REGIONS, ...LEVENT_REGIONS, ...KUZEY_REGIONS, ...TUNEL_REGIONS];
 /** Pendik first: its edge ids stay those of V1. */
-export const ROADS: readonly RoadDef[] = [...PENDIK_ROADS, ...ANATOLIA_ROADS, ...EUROPE_ROADS, ...EMINONU_ROADS, ...TAKSIM_ROADS, ...LEVENT_ROADS, ...KUZEY_ROADS];
+export const ROADS: readonly RoadDef[] = [...PENDIK_ROADS, ...ANATOLIA_ROADS, ...EUROPE_ROADS, ...EMINONU_ROADS, ...TAKSIM_ROADS, ...LEVENT_ROADS, ...KUZEY_ROADS, ...TUNEL_ROADS];
+/** Roads and areas without the newest district: dice, plots and street furniture of the older ones are worked out on them and stay what they were. */
+export const OLDER_ROADS = ROADS.slice(0, ROADS.length - TUNEL_ROADS.length);
 export const SIGNALS: readonly string[] = [...PENDIK_SIGNALS, ...ANATOLIA_SIGNALS, ...EUROPE_SIGNALS, ...EMINONU_SIGNALS, ...TAKSIM_SIGNALS, ...LEVENT_SIGNALS];
-export const AREAS: readonly Area[] = [...PENDIK_AREAS, ...ANATOLIA_AREAS, ...EUROPE_AREAS, ...EMINONU_AREAS, ...TAKSIM_AREAS, ...LEVENT_AREAS, ...KUZEY_AREAS];
+export const AREAS: readonly Area[] = [...PENDIK_AREAS, ...ANATOLIA_AREAS, ...EUROPE_AREAS, ...EMINONU_AREAS, ...TAKSIM_AREAS, ...LEVENT_AREAS, ...KUZEY_AREAS, ...TUNEL_AREAS];
+export const OLDER_AREAS = AREAS.slice(0, AREAS.length - TUNEL_AREAS.length);
+/** Open ramps of the tunnel: no ground, pavement or road at all between their walls. */
+export const CUTS: readonly Area[] = TUNEL_CUTS;
+/** Inside such a ramp, or less than `m` metres from its edge. */
+export const inCut = (x: number, z: number, m = 0): boolean => CUTS.some((a, i) => { const b = CUT_BOX[i]!; return x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m && areaField(a, x, z) < m; });
 export const LANDMARKS: readonly Landmark[] = [...PENDIK_LANDMARKS, ...ANATOLIA_LANDMARKS, ...EUROPE_LANDMARKS, ...EMINONU_LANDMARKS, ...TAKSIM_LANDMARKS, ...LEVENT_LANDMARKS, ...KUZEY_LANDMARKS];
 export const DRIVES: readonly Drive[] = [...PENDIK_DRIVES, ...ANATOLIA_DRIVES, ...EUROPE_DRIVES, ...EMINONU_DRIVES];
 export const BUS_STOPS: readonly BusStop[] = [...PENDIK_BUS, ...ANATOLIA_BUS, ...EUROPE_BUS, ...EMINONU_BUS, ...TAKSIM_BUS, ...LEVENT_BUS, ...KUZEY_BUS];
-export const VIEWS: readonly Viewpoint[] = [...ANATOLIA_VIEWS, ...EUROPE_VIEWS, ...EMINONU_VIEWS, ...TAKSIM_VIEWS, ...LEVENT_VIEWS, ...KUZEY_VIEWS];
+export const VIEWS: readonly Viewpoint[] = [...ANATOLIA_VIEWS, ...EUROPE_VIEWS, ...EMINONU_VIEWS, ...TAKSIM_VIEWS, ...LEVENT_VIEWS, ...KUZEY_VIEWS, ...TUNEL_VIEWS];
 export const onDrive = (x: number, z: number, r = 0): boolean => DRIVES.some(({ a, b, hw }) => {
   const ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez), s = ((x - a[0]) * ex + (z - a[1]) * ez) / l, d = ((x - a[0]) * -ez + (z - a[1]) * ex) / l;
   return Math.abs(d) < hw + r && s > -r && s < l + r;
@@ -47,7 +55,7 @@ export const DESTINATIONS: Readonly<Record<string, Readonly<Record<string, reado
   Bo5: { Bo4: ['Maltepe'], Bo6: ['Kadıköy'], Bo11: ['Bostancı İskele'], Bo8: ['Boğaz Köprüsü'] },
   Bo8: { Bo7: ['Maltepe', 'Pendik'], Bo9: ['Kadıköy', 'Üsküdar', 'Boğaz Köprüsü'], Bo5: ['Bostancı İskele'] },
   Kd9: { Kd8: ['Bostancı'], Kd10: ['Rıhtım', 'İskele'], Kd15: ['Moda'], Kd16: ['Üsküdar', 'Boğaz Köprüsü'] },
-  Kd5: { Kd4: ['Moda'], Kd10: ['Altıyol', 'Bostancı'], Kd6: ['Haydarpaşa', 'Üsküdar'] },
+  Kd5: { Kd4: ['Moda', 'Boğaz Tüneli'], Kd10: ['Altıyol', 'Bostancı'], Kd6: ['Haydarpaşa', 'Üsküdar'] },
   Kd12: { Kd11: ['Bostancı', 'Pendik'], Kd13: ['Kadıköy'], Us6: ['Üsküdar', 'Boğaz Köprüsü'] },
   Kd7: { Kd6: ['Kadıköy'], Kd14: ['Bostancı'], X13: ['Harem', 'Üsküdar'] },
   Us4: { Us3: ['Harem', 'Kadıköy'], Us5: ['Kuzguncuk', 'Beylerbeyi'], Us9: ['Boğaz Köprüsü'] },
@@ -64,7 +72,7 @@ export const DESTINATIONS: Readonly<Record<string, Readonly<Record<string, reado
   Kr3: { Kr2: ['Kabataş', 'Beşiktaş'], Kr4: ['Eminönü', 'Sultanahmet'], Ga4: ['Galata Kulesi'] },
   Kr4: { Kr3: ['Karaköy', 'Beşiktaş'], GA: ['Eminönü', 'Sultanahmet'], Kr5: ['Haliç'], Ga5: ['Galata Kulesi'] },
   Em1: { GE: ['Karaköy', 'Beşiktaş'], Em3: ['Sirkeci', 'Sultanahmet'], Em2: ['Haliç'] },
-  Em3: { Em1: ['Galata Köprüsü'], X21: ['Sarayburnu'], Si1: ['Sultanahmet'] },
+  Em3: { Em1: ['Galata Köprüsü'], X21: ['Sarayburnu', 'Boğaz Tüneli'], Si1: ['Sultanahmet'] },
   Di1: { Ay1: ['Ayasofya', 'Gülhane'], Si2: ['Sirkeci', 'Eminönü'], Di2: ['Beyazıt'] },
   Do3: { XT: ['Taksim'], Do1: ['Dolmabahçe', 'Kabataş'], X18: ['Beşiktaş'], Do4: ['Galata Kulesi'] },
   Ga3: { XI: ['Tünel', 'Taksim'], Ga2: ['Galata Kulesi'], Ga6: ['Karaköy'] },
@@ -79,6 +87,8 @@ export const DESTINATIONS: Readonly<Record<string, Readonly<Record<string, reado
   M2: { XTEM: ['Kuzey Köprüsü', 'Anadolu Yakası'], V3: ['Boğaz Köprüsü'], Me: ['Levent'], Mk: ['Maslak'] },
   KJ: { KA: ['Kuzey Köprüsü', 'Levent', 'Maslak'], XA: ['Boğaz Köprüsü', 'Beylerbeyi', 'Üsküdar'], Kv1: ['Kavacık', 'Anadoluhisarı'] },
   By4: { By3: ['Beylerbeyi', 'Üsküdar'], XC: ['Kandilli', 'Anadoluhisarı'], By11: ['Boğaz Köprüsü'] },
+  Ca1: { X21: ['Eminönü'], XS: ['Boğaz Tüneli', 'Anadolu Yakası'], Di1: ['Sultanahmet'] },
+  Bo3: { Bo2: ['Bostancı', 'Pendik'], X9: ['Moda', 'Kadıköy'], Bo12: ['Bağdat Caddesi'], TA: ['Boğaz Tüneli', 'Avrupa Yakası'] },
 };
 
 // ------------------------------------------------------------------ Land outline
@@ -114,6 +124,7 @@ export function areaField(a: Area, x: number, z: number): number {
   return pathDist(a.path!, x, z) - a.width! / 2;
 }
 
+const CUT_BOX = CUTS.map((a) => areaBox(a));
 interface CoastCell { cx: number; cz: number; inside: boolean; segs: readonly (readonly [number, number, number, number])[] }
 const COAST_CELL = 32, COAST_CLAMP = 40, coastCells = new Map<number, number | CoastCell>();
 /** Exact signed distance, negative on land, clamped to ±40. A 32 m cell is either far from every shore (constant) or holds the few shore segments in reach. */
@@ -192,7 +203,7 @@ const [L0, L1, L2, L3] = [gap(LEVENT_WALL[0]), gap(LEVENT_BLOCK_EAST.at(-1)), ga
 /** … at the two streets of Beylerbeyi that lead north, and at the end of the TEM motorway. */
 const [N0, N1, N2] = [gap(KUZEY_WALL_OUT[0], ANATOLIA_WALL), gap(KUZEY_WALL_IN[0], ANATOLIA_WALL), gap(KUZEY_WALL_IN.at(-1), ANATOLIA_WALL)], N3 = gap(KUZEY_WALL_EU.south[0], LEVENT_WALL);
 /** Invisible walls on the land side (polylines). The sea needs none: falling in triggers the water recovery. */
-export const WALLS: readonly (readonly V2[])[] = [[...ANATOLIA_WALL.slice(0, N0), ...KUZEY_WALL_OUT], [...KUZEY_WALL_IN, ...ANATOLIA_WALL.slice(N1, N2).reverse()], KUZEY_WALL_HILL, [...EUROPE_WALL.slice(0, L0), ...LEVENT_WALL.slice(0, N3), ...KUZEY_WALL_EU.south], [...[...KUZEY_WALL_EU.north].reverse(), ...LEVENT_WALL.slice(N3 + 1), ...TAKSIM_WALL.slice(T1 + 1), ...EUROPE_WALL.slice(G1 + 1)], [...EUROPE_WALL.slice(L1, L2), ...LEVENT_BLOCK_EAST], [...EUROPE_WALL.slice(L3, G0), ...TAKSIM_WALL.slice(0, T0), ...LEVENT_BLOCK_WEST], [...EUROPE_WALL.slice(B0, B1), ...TAKSIM_BLOCK], EMINONU_WALL];
+export const WALLS: readonly (readonly V2[])[] = [[...ANATOLIA_WALL.slice(0, N0), ...KUZEY_WALL_OUT], [...KUZEY_WALL_IN, ...ANATOLIA_WALL.slice(N1, N2).reverse()], KUZEY_WALL_HILL, [...EUROPE_WALL.slice(0, L0), ...LEVENT_WALL.slice(0, N3), ...KUZEY_WALL_EU.south], [...[...KUZEY_WALL_EU.north].reverse(), ...LEVENT_WALL.slice(N3 + 1), ...TAKSIM_WALL.slice(T1 + 1), ...EUROPE_WALL.slice(G1 + 1)], [...EUROPE_WALL.slice(L1, L2), ...LEVENT_BLOCK_EAST], [...EUROPE_WALL.slice(L3, G0), ...TAKSIM_WALL.slice(0, T0), ...LEVENT_BLOCK_WEST], [...EUROPE_WALL.slice(B0, B1), ...TAKSIM_BLOCK], [...EMINONU_WALL.slice(0, gap(TUNEL_WALL[0], EMINONU_WALL)), ...TUNEL_WALL]];
 /** Same limits as closed polygons (land plus a strip of water), for `inPlay` and the "henüz kapalı" message. */
 export const PLAYABLE: readonly (readonly V2[])[] = [
   [...ANATOLIA_WALL, [-1860, -1640], [-1846, -1560], [-1900, -1420], [-1990, -1200], [-2050, -1130], [-2140, -1010], [-2140, -920], [-2040, -880], [-2060, -540], [-2000, -380], [-1930, -230], [-1800, -140], [-1560, -110], [-1440, -30], [-1300, 0], [-1240, 60], [-1140, 180], [-985, 236], [-850, 200], [-600, 236], [-420, 230]],
@@ -200,12 +211,14 @@ export const PLAYABLE: readonly (readonly V2[])[] = [
   [...EMINONU_WALL, [-2676, -80], [-2652, -200], [-2656, -320], [-2690, -420], [-2770, -478], [-2860, -492]],
   [...TAKSIM_WALL, [-2966, -950], ...TAKSIM_BLOCK, [-2870, -1090], [-2870, -1140]],
   [...LEVENT_WALL, [-2926, -1738], [-2872, -1738], ...LEVENT_BLOCK_WEST, [-2574, -1783], [-2567, -1824], ...LEVENT_BLOCK_EAST, [-2450, -1970], [-2404, -1970]],
-  ...KUZEY_PLAYABLE,
+  ...KUZEY_PLAYABLE, TUNEL_PLAYABLE,
 ];
+/** Number of parts without the newest district. */
+export const OLDER_PARTS = PLAYABLE.length - 1;
 const PLAY_BOX = PLAYABLE.map((p) => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))] as const);
 /** Distance to the edge of the playable area, negative inside. A part whose box lies further away than the nearest edge so far is not looked at. */
-export function playDist(x: number, z: number): number {
-  let d = Infinity; for (let i = 0; i < PLAYABLE.length; i++) { const b = PLAY_BOX[i]!, dx = Math.max(0, b[0] - x, x - b[2]), dz = Math.max(0, b[1] - z, z - b[3]), q = Math.sqrt(dx * dx + dz * dz); if (q > 0 && q >= d) continue; d = Math.min(d, polySdf(PLAYABLE[i]!, x, z)); }
+export function playDist(x: number, z: number, parts = PLAYABLE.length): number {
+  let d = Infinity; for (let i = 0; i < parts; i++) { const b = PLAY_BOX[i]!, dx = Math.max(0, b[0] - x, x - b[2]), dz = Math.max(0, b[1] - z, z - b[3]), q = Math.sqrt(dx * dx + dz * dz); if (q > 0 && q >= d) continue; d = Math.min(d, polySdf(PLAYABLE[i]!, x, z)); }
   return d;
 }
 /** Lifts control points near the streets and squares of a new district. A point reaches 40 m along both axes: those that touch an `older` district stay. */
@@ -218,8 +231,10 @@ const lift = (levels: readonly { line: readonly (readonly [number, number, numbe
   if (!sum) continue; let free = Infinity; for (const a of [-40, 0, 40]) for (const b of [-40, 0, 40]) free = Math.min(free, ...older.map((p) => polySdf(p, x + a, z + b)));
   gridH[j * GN + i]! += most * ease(free / 26) * (h / sum - gridH[j * GN + i]!);
 } };
-lift(TAKSIM_LEVELS, [PLAYABLE[1]!], [-3200, -1860, -2750, -1000]); lift(LEVENT_LEVELS, [PLAYABLE[1]!, PLAYABLE[3]!], [-3200, -3280, -2300, -1750]); lift(KUZEY_LEVELS, [PLAYABLE[0]!, PLAYABLE[4]!], [-2440, -3280, -900, -1460]);
+lift(TAKSIM_LEVELS, [PLAYABLE[1]!], [-3200, -1860, -2750, -1000]); lift(LEVENT_LEVELS, [PLAYABLE[1]!, PLAYABLE[3]!], [-3200, -3280, -2300, -1750]); lift(KUZEY_LEVELS, [PLAYABLE[0]!, PLAYABLE[4]!], [-2440, -3280, -900, -1460]); lift(TUNEL_LEVELS, [PLAYABLE[2]!], [-3060, 40, -2740, 300]);
 export const inPlay = (x: number, z: number): boolean => playDist(x, z) < 0;
+/** Well below the ground (or the bed of the sea): in the tunnel or low on one of its ramps. What is up there and what is down here do not concern each other. */
+export const buried = (x: number, z: number, y: number): boolean => y < heightAt(x, z) - 3;
 
 /** Uniform Catmull-Rom through 2D points. */
 export function catmull(p: readonly V2[], seg: number, t: number): V2 {
@@ -244,19 +259,21 @@ export { ISLANDS };
 // ------------------------------------------------------------------ Queries used by the generator and the game
 export const CHUNK = 128;
 /** Inside the playable area, at least `m` metres from its edge. */
-const DECKS = ROADS.filter((r) => r.deck).map((r) => r.pts.map((p) => [p[0], p[1]] as V2)), DECK_PTS = DECKS.flat();
+const line = (r: RoadDef): V2[] => r.pts.map((p) => [p[0], p[1]]), DECKS = ROADS.filter((r) => r.deck && !r.tube).map(line), TUBES = ROADS.filter((r) => r.tube).map(line), DECK_PTS = [DECKS.flat(), [...DECKS, ...TUBES].flat()] as const;
 export const playable = (x: number, z: number, m = 0): boolean => playDist(x, z) < -m || DECKS.some((d) => pathDist(d, x, z) < 14);
-const chunkCache = new Map<number, boolean>();
-/** True for chunks that are generated in detail: the playable land, a strip around it and the bridge. Everything else is backdrop. */
-export function hasChunk(cx: number, cz: number): boolean {
-  const k = cx * 4096 + cz; let v = chunkCache.get(k);
+/** Above the tunnel; whether something is in it depends on its height, see RoadNetwork.tunnelAt. */
+export const overTunnel = (x: number, z: number): boolean => TUBES.some((d) => pathDist(d, x, z) < 11);
+const chunkCache = [new Map<number, boolean>(), new Map<number, boolean>()] as const;
+/** True for chunks that are generated in detail: the playable land, a strip around it, the bridges and the tunnel. Everything else is backdrop. `older`: without the newest district. */
+export function hasChunk(cx: number, cz: number, older = false): boolean {
+  const k = cx * 4096 + cz, cache = chunkCache[older ? 1 : 0]; let v = cache.get(k);
   if (v === undefined) {
     const x0 = cx * CHUNK, z0 = cz * CHUNK; v = false;
     if (x0 >= TERRAIN.x0 && x0 < TERRAIN.x1 && z0 >= TERRAIN.z0 && z0 < TERRAIN.z1) {
-      for (let i = 0; i <= 4 && !v; i++) for (let j = 0; j <= 4 && !v; j++) { const x = x0 + i * 32, z = z0 + j * 32; v = coastField(x, z) < 20 && (x > -384 || playDist(x, z) < 90); }
-      v ||= KUZEY_SCENERY.some(([a, b]) => a === cx && b === cz) || DECK_PTS.some((p) => p[0] > x0 - 40 && p[0] < x0 + CHUNK + 40 && p[1] > z0 - 40 && p[1] < z0 + CHUNK + 40);
+      for (let i = 0; i <= 4 && !v; i++) for (let j = 0; j <= 4 && !v; j++) { const x = x0 + i * 32, z = z0 + j * 32; v = coastField(x, z) < 20 && (x > -384 || playDist(x, z, older ? OLDER_PARTS : undefined) < 90); }
+      v ||= KUZEY_SCENERY.some(([a, b]) => a === cx && b === cz) || DECK_PTS[older ? 0 : 1].some((p) => p[0] > x0 - 40 && p[0] < x0 + CHUNK + 40 && p[1] > z0 - 40 && p[1] < z0 + CHUNK + 40);
     }
-    chunkCache.set(k, v);
+    cache.set(k, v);
   }
   return v;
 }

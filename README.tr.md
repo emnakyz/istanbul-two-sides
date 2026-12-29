@@ -30,6 +30,7 @@ Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım h�
 
 | | |
 |---|---|
+| ![Boğaz’ın altındaki karayolu tüneli](docs/images/29-tunnel-niche.jpg) Boğaz’ın altındaki karayolu tüneli | ![Sultanahmet’in altındaki tünel girişi](docs/images/27-tunnel-portal-night.jpg) Sultanahmet’in altındaki tünel girişi |
 | ![Gün batımında ikinci köprü](docs/images/21-second-bridge.jpg) Gün batımında ikinci köprü | ![Göksu Rıhtımı](docs/images/22-goksu-quay.jpg) Göksu Rıhtımı |
 | ![Anadolu’ya geçiş](docs/images/23-second-bridge-day.jpg) Anadolu’ya geçiş | ![Ortaköy’de bir sokak kedisi](docs/images/25-street-cat.jpg) Ortaköy’de bir sokak kedisi |
 | ![Levent](docs/images/17-levent.jpg) Levent | ![Viyadükten Maslak](docs/images/18-viaduct.jpg) Viyadükten Maslak |
@@ -45,10 +46,10 @@ Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım h�
 
 ## Oynanış özellikleri
 
-- Kayıp arkadaş Selim'in izini sürdüğünüz ve sonrasını yaşadığınız on beş hikâye görevi.
+- Kayıp arkadaş Selim'in izini sürdüğünüz ve sonrasını yaşadığınız on altı hikâye görevi.
 - Yaya: yürüme, koşma, zıplama, konuşma, eşya alma.
 - Binilebilen, sürülebilen, hasar alan ve yola geri alınabilen araçlar.
-- İkisi Boğaz’da olmak üzere üç karayolu köprüsü ve iki vapur hattı.
+- İkisi Boğaz’da olmak üzere üç karayolu köprüsü, Boğaz’ın altından geçen bir karayolu tüneli ve iki vapur hattı.
 - Kendi tasarımımız on altı kuleli bir iş merkezi ve üzerinde araç sürülebilen bir viyadük.
 - İstiklal Caddesi'nin nostaljik kırmızı tramvayı: açık kapıdan binin, içinde dolaşın, bir sonraki durakta inin.
 - Trafik ışıklı araç trafiği, vitrinlere bakan yayalar, tramvaylar, gemiler, martılar, güvercinler ve kıpırdamadan durunca yanınıza gelen sokak kedileri.
@@ -178,7 +179,7 @@ docs/          belgeler
 ## Testler
 
 ```bash
-npm test                  # 191 birim testi
+npm test                  # 209 birim testi
 npm run assets:validate   # yayımlanan model ve dokuları denetler
 npm run check:dist        # derlemeden sonra: dist/ içinde geliştirme aracı ya da istenmeyen dosya yok
 npm run test:e2e          # tarayıcı testleri: kurulu Chrome, gerçek GPU, Windows
@@ -186,7 +187,7 @@ npx playwright install chromium   # ilk smoke testinden önce bir kez: test tara
 npm run test:smoke        # derlemeden sonra: yayın derlemesini yazılım WebGL ile açar
 ```
 
-Son yerel koşu (28.12.2026): 56 tarayıcı testinin 56’sı ve 191 birim testinin 191’i geçti.
+Son yerel koşu (29.12.2026): 62 tarayıcı testinin 62’si ve 210 birim testinin 210’u geçti.
 
 Ayrıntılar: [docs/TESTING.md](docs/TESTING.md).
 

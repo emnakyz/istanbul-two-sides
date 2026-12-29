@@ -2,12 +2,12 @@
  * Ground surface: the plan's distance fields are contoured on an adaptive 4 m / 1 m grid, so carriageway, kerb, pavement,
  * squares and quay share exact borders whatever the junction shape. The same triangles feed the physics trimesh.
  */
-import { AREAS, CURB, ISLAND_AREAS, areaBox, areaField, coastField, heightAt, lawnField, type Area } from './plan';
+import { AREAS, CURB, CUTS, ISLAND_AREAS, areaBox, areaField, coastField, heightAt, lawnField, type Area } from './plan';
 import type { RoadNetwork } from './roads';
 import { ChunkedBuilder } from './meshBuilder';
 
 const MACRO = 4, KERB = 0.17, COPING = 0.55, SEABED = -3.2;
-type Vert = number[]; // x, z, coast, road, walk, asphalt, lawn, pedestrian street, area fields…
+type Vert = number[]; // x, z, coast, road, walk, asphalt, lawn, pedestrian street, area fields…, open cut (only where there is one)
 const A0 = 8;
 
 /** Physics cells are small so that building one collider never costs a frame. */
@@ -21,11 +21,12 @@ export function buildGround(net: RoadNetwork, shade: (x: number, z: number) => n
   const collision = new Map<string, { v: number[] }>();
   const nx = Math.ceil((R.x1 - R.x0) / MACRO), nz = Math.ceil((R.z1 - R.z0) / MACRO);
   const here = [...ISLAND_AREAS, ...AREAS].map((a) => ({ a, q: areaBox(a) })).filter(({ q }) => R.x1 > q[0] - 1 && R.x0 < q[2] + 1 && R.z1 > q[1] - 1 && R.z0 < q[3] + 1);
+  const open = CUTS.map((a) => ({ a, q: areaBox(a) })).filter(({ q }) => R.x1 > q[0] - 1 && R.x0 < q[2] + 1 && R.z1 > q[1] - 1 && R.z0 < q[3] + 1);
 
-  let areas: Area[] = [];
+  let areas: Area[] = [], cut: Area | undefined;
   const sample = (x: number, z: number): Vert => {
     const [f, w, h, p] = net.fields(x, z), c = coastField(x, z), v = [x, z, c, f, w, h, w > 0 && c < 3 ? lawnField(x, z, c, w) : 9, p];
-    for (const a of areas) v.push(areaField(a, x, z));
+    for (const a of areas) v.push(areaField(a, x, z)); if (cut) v.push(areaField(cut, x, z));
     return v;
   };
   const solid = (x: number, z: number): { v: number[] } => {
@@ -67,6 +68,8 @@ export function buildGround(net: RoadNetwork, shade: (x: number, z: number) => n
   };
 
   const classify = (t: Vert[]): void => {
+    // Between the walls of a ramp there is nothing, whatever would be here otherwise
+    if (cut) { t = clip(t, A0 + areas.length, 0).pos; if (t.length < 3) return; }
     // Sea: everything outside the coast polygon is dropped, leaving a quay wall.
     let c = clip(t, 2, 0);
     if (c.seg && c.neg.length) wall(c.seg, 'quay', () => SEABED, (x, z) => heightAt(x, z) + CURB, farthest(c.pos, 2, 1) ?? t[0]!);
@@ -84,7 +87,7 @@ export function buildGround(net: RoadNetwork, shade: (x: number, z: number) => n
 
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const x0 = R.x0 + i * MACRO, z0 = R.z0 + j * MACRO;
-    areas = here.filter(({ q }) => x0 + MACRO > q[0] - 1 && x0 < q[2] + 1 && z0 + MACRO > q[1] - 1 && z0 < q[3] + 1).map((v) => v.a);
+    areas = here.filter(({ q }) => x0 + MACRO > q[0] - 1 && x0 < q[2] + 1 && z0 + MACRO > q[1] - 1 && z0 < q[3] + 1).map((v) => v.a); cut = open.find(({ q }) => x0 + MACRO > q[0] - 1 && x0 < q[2] + 1 && z0 + MACRO > q[1] - 1 && z0 < q[3] + 1)?.a;
     const c = sample(x0 + 2, z0 + 2), M = 3.6;
     if (c[2]! > M) continue;
     let fine = Math.abs(c[2]!) < M + 0.6 || Math.abs(c[3]!) < M || (c[3]! > 0 && Math.abs(c[4]!) < M) || Math.abs(c[7]!) < M;

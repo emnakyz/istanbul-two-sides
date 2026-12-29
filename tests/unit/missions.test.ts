@@ -9,14 +9,18 @@ import { coastField, playable } from '../../src/world/plan';
 const net = new RoadNetwork();
 const base: Facts = { x: 0, z: 0, driving: false, own: false, speed: 0, carHealth: 100, carDist: 0, interact: false, boarded: false, busy: false };
 /** The situation in which a step is fulfilled. */
-const solve = (r: MissionRunner, s: Step): Facts => { const t = r.target()!, f = { ...base, x: t.x, z: t.z }; return s.kind === 'talk' || s.kind === 'use' ? { ...f, interact: true } : s.kind === 'ferry' ? { ...f, arrived: 'uskudar' } : s.kind === 'tram' ? { ...f, tram: s.to } : s.kind === 'reach' ? { ...f, own: true, driving: true } : { ...f, own: true, driving: true, boarded: s.kind === 'pickup' }; };
+const solve = (r: MissionRunner, s: Step): Facts => { const t = r.target()!, f = { ...base, x: t.x, z: t.z, under: t.y !== undefined && t.y < 0 }; return s.kind === 'talk' || s.kind === 'use' ? { ...f, interact: true } : s.kind === 'ferry' ? { ...f, arrived: 'uskudar' } : s.kind === 'tram' ? { ...f, tram: s.to } : s.kind === 'reach' ? { ...f, own: true, driving: true } : { ...f, own: true, driving: true, boarded: s.kind === 'pickup' }; };
 const play = (r: MissionRunner, max = 400): void => { for (let i = 0; i < max && r.active && r.status === 'running'; i++) r.update(0.1, solve(r, r.current!)); };
 
 describe('missions', () => {
   it('can all be completed in order and pay their reward once', () => {
     const r = new MissionRunner(net); let paid = 0; r.onComplete = (m) => { paid += m.reward; };
     for (const m of MISSIONS) { expect(r.available().map((q) => q.id)).toEqual([m.id]); expect(r.start(m.id)).toBe(true); play(r); }
-    expect(r.completed).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15']); expect(paid).toBe(750 + 1200 + 2000 + 2600 + 1800 + 2200 + 3000 + 2400 + 2800 + 6000 + 3500 + 3800 + 3200 + 4200 + 4600); expect(r.available()).toEqual([]);
+    expect(r.completed).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15', 'm16']); expect(paid).toBe(750 + 1200 + 2000 + 2600 + 1800 + 2200 + 3000 + 2400 + 2800 + 6000 + 3500 + 3800 + 3200 + 4200 + 4600 + 5000); expect(r.available()).toEqual([]);
+  });
+  it('does not reach a marker in the tunnel from the water above it', () => {
+    const r = new MissionRunner(net), m = MISSIONS.find((q) => q.id === 'm16')!, i = m.steps.findIndex((s) => s.kind === 'reach'); r.completed = [...m.needs]; r.start('m16', i); const t = r.target()!, f = { ...base, x: t.x, z: t.z, own: true, driving: true };
+    r.update(0.1, f); expect(r.step).toBe(i); r.update(0.1, { ...f, under: true }); expect(r.step).toBe(i + 1);
   });
   it('locks later missions until the earlier one is done', () => { const r = new MissionRunner(net); expect(r.start('m2')).toBe(false); r.completed = ['m1']; expect(r.start('m2')).toBe(true); });
   it('fails when the ferry leaves, and restarts from the beginning with the full time', () => {
@@ -40,7 +44,7 @@ describe('missions', () => {
   it('puts every marker inside the city: on a road or pavement, never in a building or the sea', () => {
     const lots = placeLots(net);
     for (const m of MISSIONS) for (const [i, s] of [m.start, ...(m.car.from < 99 ? [m.car.at] : []), ...Object.values(m.actors).map((a) => a.at), ...m.steps.flatMap((q) => ('at' in q ? [q.at] : q.kind === 'ferry' ? [{ p: [gate(q.from).x, gate(q.from).z] as [number, number] }] : []))].entries()) {
-      const p = resolveSpot(net, s), id = `${m.id} #${i}`; expect(playable(p.x, p.z), id).toBe(true); expect(lots.some((l) => inside(l, p.x, p.z, 0.4)), id).toBe(false); if (p.y === undefined) expect(coastField(p.x, p.z), `${id} stands on land`).toBeLessThan(-1.4);
+      const p = resolveSpot(net, s), id = `${m.id} #${i}`; if (!(p.y! < 0)) expect(playable(p.x, p.z), id).toBe(true); /* a road below the sea is no place on the surface */ expect(lots.some((l) => inside(l, p.x, p.z, 0.4)), id).toBe(false); if (p.y === undefined) expect(coastField(p.x, p.z), `${id} stands on land`).toBeLessThan(-1.4);
       if ('road' in s) { const d = net.fields(p.x, p.z)[0]; if (p.y === undefined) { if (s.off === 'walk') expect(d, id).toBeGreaterThan(0.2); else expect(d, id).toBeLessThan(-1); } }
     }
   });

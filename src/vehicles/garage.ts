@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GROUP, RAPIER, groups, type Physics } from '../physics/physics';
 import { heightAt } from '../world/plan';
+import type { RoadNetwork } from '../world/roads';
 import type { World } from '../world/world';
 import type { ParkingBay } from '../world/dress';
 import { chunkKey, chunkOf } from '../world/gen';
@@ -11,10 +12,16 @@ import { Vehicle } from './vehicle';
 
 /** `stray`: left behind by the player, possibly in a lane, so traffic has to see it. */
 export interface Parked { car: FleetCar; collider: RAPIER.Collider; x: number; z: number; yaw: number; stray?: boolean; /** Seconds it has stood in a driving lane, far away and out of sight. */ idle?: number }
-const UP = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(), Q = new THREE.Quaternion(), Y = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(), Q = new THREE.Quaternion(), Y = new THREE.Quaternion(), TILT = new THREE.Euler();
 /** Orientation of a car standing on the slope. */
 export function groundPose(x: number, z: number, yaw: number, out: THREE.Quaternion): THREE.Quaternion {
   const e = 1.4; N.set(-(heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), 1, -(heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e)).normalize(); return out.setFromUnitVectors(UP, N).multiply(Y.setFromAxisAngle(UP, yaw));
+}
+
+/** The same for a car at a known height: on a bridge, a viaduct or in a tunnel it follows the slope of the road there. */
+export function roadPose(net: RoadNetwork, x: number, z: number, y: number | undefined, yaw: number, out: THREE.Quaternion): THREE.Quaternion {
+  const deck = y === undefined ? null : net.deckAt(x, z); if (deck === null || Math.abs(deck - y!) > 1.5) return groundPose(x, z, yaw, out);
+  const s = Math.sin(yaw) * 1.4, c = Math.cos(yaw) * 1.4, a = net.deckAt(x + s, z + c) ?? deck, b = net.deckAt(x - s, z - c) ?? deck; return out.setFromEuler(TILT.set(-Math.atan2(a - b, 2.8), yaw, 0, 'YXZ'));
 }
 
 export class Garage {
@@ -40,7 +47,7 @@ export class Garage {
     const cars = this.parked.filter((p) => here(p.x, p.z)); this.kept.set(key, cars.filter((p) => !p.stray || !this.inLane(p)).map((p) => ({ id: p.car.id, color: p.car.color, x: p.x, z: p.z, y: p.car.pos.y, yaw: p.yaw, stray: p.stray }))); for (const p of cars) this.unpark(p);
   }
   park(id: string, color: THREE.Color, x: number, z: number, yaw: number, y?: number): Parked {
-    const car = this.lib.addCar(id, color), g = y ?? heightAt(x, z) + (this.world.net.fields(x, z)[0] > 0 ? 0.14 : 0); car.pos.set(x, g, z); groundPose(x, z, yaw, car.quat); this.lib.place(car);
+    const car = this.lib.addCar(id, color), g = y ?? heightAt(x, z) + (this.world.net.fields(x, z)[0] > 0 ? 0.14 : 0); car.pos.set(x, g, z); roadPose(this.world.net, x, z, y, yaw, car.quat); this.lib.place(car);
     const h = car.info.height / 2, c = this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(car.info.width / 2 - 0.08, h - 0.05, car.info.length / 2).setTranslation(car.pos.x, car.pos.y + h, car.pos.z).setRotation(car.quat).setFriction(0.3).setCollisionGroups(groups(GROUP.vehicle, 0xffff)));
     const p = { car, collider: c, x, z, yaw }; this.parked.push(p); return p;
   }
@@ -51,7 +58,7 @@ export class Garage {
     const v = this.spawn(p.car.id, p.car.color, p.x, p.z, p.yaw, y); this.bay.set(v, p); return v;
   }
   spawn(id: string, color: THREE.Color, x: number, z: number, yaw: number, y?: number): Vehicle {
-    const v = new Vehicle(this.physics, this.world.net, this.lib, this.scene, id, color, x, z, yaw, y); v.quat.copy(groundPose(x, z, yaw, Q)); v.body.setRotation(v.quat, true); this.active.push(v); this.onSpawn(v); return v;
+    const v = new Vehicle(this.physics, this.world.net, this.lib, this.scene, id, color, x, z, yaw, y); v.quat.copy(roadPose(this.world.net, x, z, y, yaw, Q)); v.body.setRotation(v.quat, true); this.active.push(v); this.onSpawn(v); return v;
   }
   remove(v: Vehicle): void { const i = this.active.indexOf(v); if (i >= 0) this.active.splice(i, 1); v.dispose(); }
   demote(v: Vehicle): void { const { id, color } = v, x = v.pos.x, z = v.pos.z, yaw = v.yaw, b = this.bay.get(v), deck = this.world.net.deckAt(x, z), y = deck !== null && Math.abs(deck - v.pos.y) < 2 ? deck : undefined; this.remove(v); this.park(id, color, x, z, yaw, y).stray = !b || !!b.stray || Math.hypot(b.x - x, b.z - z) > 1; }
@@ -65,7 +72,7 @@ export class Garage {
   update(focus: THREE.Vector3, mover: Vehicle | null, keep: ReadonlySet<Vehicle>, wrecks: ReadonlyMap<Vehicle, number>): void {
     if (mover && Math.abs(mover.speed) > 2.5 && this.active.length < 9) {
       const reach = mover.info.length / 2 + 3 + Math.abs(mover.speed) * 0.22, s = Math.sign(mover.speed), cx = mover.pos.x + mover.fwd.x * s * reach * 0.55, cz = mover.pos.z + mover.fwd.z * s * reach * 0.55;
-      const p = this.parked.find((q) => Math.hypot(q.x - cx, q.z - cz) < reach * 0.55 + 1.6); if (p) { const v = this.promote(p); v.input.hand = true; }
+      const p = this.parked.find((q) => Math.hypot(q.x - cx, q.z - cz) < reach * 0.55 + 1.6 && Math.abs(q.car.pos.y - mover.pos.y) < 4); if (p) { const v = this.promote(p); v.input.hand = true; }
     }
     for (const v of [...this.active]) { if (keep.has(v) || wrecks.has(v) || v.driver) continue; const far = Math.hypot(v.pos.x - focus.x, v.pos.z - focus.z); if (far > 45 && Math.abs(v.speed) < 0.4 && v.contacts === 4) { this.demote(v); break; } }
   }

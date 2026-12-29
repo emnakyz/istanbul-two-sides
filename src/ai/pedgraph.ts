@@ -1,5 +1,5 @@
 /** Walkable graph for pedestrians: pavements on both sides of every road, corners, crossings, square, park and promenade paths. */
-import { AREAS, CURB, areaBox, areaField, coastField, playable, type V2 } from '../world/plan';
+import { AREAS, CURB, areaBox, areaField, coastField, inCut, playable, type V2 } from '../world/plan';
 import { TAKSIM_WALKS } from '../world/plan/taksim';
 import { along, cumulative, offsetPose, roadY, type Edge, type RoadNetwork } from '../world/roads';
 import { CROSS_AT, hasCrossing } from '../world/markings';
@@ -80,7 +80,7 @@ export class PedGraph {
   /** Same answer from both ends: the samples always run from the older node. */
   private readonly usable = (from: PedNode, l: PedLink): boolean => {
     const [a, b] = from.id < l.to.id ? [from, l.to] : [l.to, from], k = Math.ceil(l.len / 0.5);
-    for (let i = 1; i < k; i++) { const t = i / k, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; if (this.blocked(x, z) || (!l.cross && i % 3 === 0 && this.net.fields(x, z)[0] < -0.3)) return false; }
+    for (let i = 1; i < k; i++) { const t = i / k, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; if (this.blocked(x, z) || inCut(x, z, 0.8) || (!l.cross && i % 3 === 0 && this.net.fields(x, z)[0] < -0.3)) return false; }
     return true;
   };
   /** Promenades and park paths west of Pendik every 14 m, squares through their middle; joined to the pavements close by. */
@@ -89,7 +89,7 @@ export class PedGraph {
     const near = (x: number, z: number, r: number): PedNode[] => { const o: PedNode[] = [], n = Math.ceil(r / 32); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) o.push(...(cells.get(key(x + i * 32, z + j * 32)) ?? [])); return o.map((w) => ({ w, d: Math.hypot(w.x - x, w.z - z) })).filter((q) => q.d < r).sort((a, b) => a.d - b.d).map((q) => q.w); };
     for (const a of AREAS) {
       if (a.mat === 'grass' || a.mat === 'asphalt2' || a.mat === 'cycle' || a.mat === 'soil' || a.mat === 'void') continue; const box = areaBox(a); if (box[2] > -384 || a.id === 'kizkulesi') continue;
-      if (a.path) { const c = cumulative([...a.path] as V2[]), n = Math.max(1, Math.round(c.len / 14)); let prev: PedNode | null = null, joined = -99; for (let i = 0; i <= n; i++) { const p = along(c, (i * c.len) / n); if (!playable(p.x, p.z, 2) || coastField(p.x, p.z) > -2 || this.net.fields(p.x, p.z)[0] < 1) { prev = null; continue; } const q = this.node(p.x, p.z); if (prev) this.link(prev, q); prev = q; if (i - joined > 4 || i === n) { const w = near(p.x, p.z, 26)[0]; if (w) { this.link(w, q); joined = i; } } } }
+      if (a.path) { const c = cumulative([...a.path] as V2[]), n = Math.max(1, Math.round(c.len / 14)); let prev: PedNode | null = null, joined = -99; for (let i = 0; i <= n; i++) { const p = along(c, (i * c.len) / n); if (!playable(p.x, p.z, 2) || inCut(p.x, p.z, 1.2) || coastField(p.x, p.z) > -2 || this.net.fields(p.x, p.z)[0] < 1) { prev = null; continue; } const q = this.node(p.x, p.z); if (prev) this.link(prev, q); prev = q; if (i - joined > 4 || i === n) { const w = near(p.x, p.z, 26)[0]; if (w) { this.link(w, q); joined = i; } } } }
       else { const x = (box[0] + box[2]) / 2, z = (box[1] + box[3]) / 2; if (areaField(a, x, z) > -4 || !playable(x, z, 3)) continue; const m = this.node(x, z); let last = m; near(x, z, 85).filter((_, i) => i % 3 === 0).slice(0, 6).forEach((w) => { const h = this.node((x * 2 + w.x) / 3, (z * 2 + w.z) / 3); this.link(m, h); this.link(h, w); if (last !== m) this.link(last, h); last = h; }); }
     }
   }

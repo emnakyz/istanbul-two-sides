@@ -2,7 +2,7 @@
 import { INTERIORS, ROOM, ROOM_GRID, type ShopKind } from './interiors';
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
-import { DESTINATIONS, ROADS } from './plan';
+import { DESTINATIONS, ROADS, TUNNEL_SIGNS } from './plan';
 
 export type UV = readonly [number, number, number, number]; // u0 v0 u1 v1
 export type { ShopKind };
@@ -152,7 +152,7 @@ export function roadSignAtlas(): THREE.CanvasTexture {
 /** Every lit sign, shop window and flat window of the city on one 4096² canvas; regions as in layers.ts. */
 /** Boards of the new districts: place names on buildings and direction signs. The order is the position in the atlas. */
 export const NAMES = ['KARTAL İSKELESİ', 'BOSTANCI İSKELESİ', 'KADIKÖY İSKELESİ', 'ÜSKÜDAR İSKELESİ', 'BEYLERBEYİ İSKELESİ', 'BEŞİKTAŞ İSKELESİ', 'KABATAŞ İSKELESİ', 'KARAKÖY İSKELESİ', 'HAYDARPAŞA', 'KARTAL ÇARŞI', 'KARAKÖY LİMANI', 'KABATAŞ FÜNİKÜLER', 'BOĞAZ STADYUMU', 'MEYDAN CAMİİ', 'ORTAKÖY CAMİİ', 'PENDİK ANADOLU LİSESİ', 'KIZ KULESİ', 'GALATA KULESİ', 'MODA ÇAY BAHÇESİ', 'KUMPİR', 'WAFFLE', 'KARTAL KULELERİ', 'EMİNÖNÜ İSKELESİ', 'MISIR ÇARŞISI', 'SİRKECİ GARI', 'TOPKAPI SARAYI', 'GÜLHANE PARKI', 'BALIK EKMEK', 'GALATA BALIKÇISI', 'HALİÇ LOKANTASI', 'MARTI KAHVE', 'TAKSİM CAMİİ', 'ATATÜRK KÜLTÜR MERKEZİ', 'GEZİ PARKI', 'TAKSİM METRO', 'TAKSİM FÜNİKÜLER', 'TÜNEL', 'GALATASARAY LİSESİ', 'ÇİÇEK PASAJI', 'OTEL',
-  'LEVENT METRO', 'MASLAK METRO', 'ERGUVAN AVM', 'OTOPARK', 'LODOS KULESİ', 'KARAYEL PLAZA', 'POYRAZ KULESİ', 'KEŞİŞLEME PLAZA', 'YILDIZ KULESİ', 'SAMYELİ PLAZA', 'İMBAT KULELERİ', 'GÜNBATISI KULESİ', 'BORA KULESİ', 'KUZEY KÖPRÜSÜ'] as const;
+  'LEVENT METRO', 'MASLAK METRO', 'ERGUVAN AVM', 'OTOPARK', 'LODOS KULESİ', 'KARAYEL PLAZA', 'POYRAZ KULESİ', 'KEŞİŞLEME PLAZA', 'YILDIZ KULESİ', 'SAMYELİ PLAZA', 'İMBAT KULELERİ', 'GÜNBATISI KULESİ', 'BORA KULESİ', 'KUZEY KÖPRÜSÜ', TUNNEL_SIGNS.portal] as const;
 const TARGETS = [...new Set(Object.values(DESTINATIONS).flatMap((n) => Object.values(n).flat()))], BOARDS: readonly string[] = [...NAMES, '15 TEMMUZ ŞEHİTLER KÖPRÜSÜ', 'AVRUPA', 'ASYA', '↑', '←', '→', ...TARGETS], BC = 14, BR = 12;
 export const boardUV = (n: string): UV => { const i = BOARDS.indexOf(n); if (i < 0) throw new Error(`no board "${n}"`); return cell(i, BC, BR, 0.006); };
 /** Enamel plates below the boards, 20 × 7 small cells: street names, then house numbers, four to a cell. */
@@ -165,7 +165,7 @@ export const houseUV = (n: number): UV => small(STREETS.length + Math.floor((n %
 function boardAtlas(): HTMLCanvasElement {
   const [c, g] = canvas(4096, 1024), W = 4096 / BC, H = 1024 / BR; if (BOARDS.length > BC * BR * S0 || STREETS.length + HOUSES / 4 > SC * SR) throw new Error('board atlas is full');
   BOARDS.forEach((n, i) => {
-    const x = (i % BC) * W, y = Math.floor(i / BC) * H, place = i < NAMES.length, motorway = /KÖPRÜSÜ|AVRUPA|ASYA|Köprüsü|Yakası/.test(n);
+    const x = (i % BC) * W, y = Math.floor(i / BC) * H, place = i < NAMES.length, motorway = /KÖPRÜSÜ|AVRUPA|ASYA|Köprüsü|Yakası|Tüneli/.test(n);
     g.fillStyle = place ? (i % 3 === 0 ? '#0b2f5c' : i % 3 === 1 ? '#12333c' : '#3a1f1c') : motorway ? '#0d6b3c' : '#0d4a94'; g.fillRect(x, y, W, H);
     g.fillStyle = place ? '#f6efdc' : '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, n, place ? F1 : F4, /[↑←→]/.test(n) ? 82 : 58, W - 40); g.fillText(n, x + W / 2, y + H / 2 + 3);
   });

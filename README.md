@@ -30,6 +30,7 @@ Requirements: a desktop computer with keyboard and mouse, a browser with WebGL2 
 
 | | |
 |---|---|
+| ![The road tunnel under the Bosphorus](docs/images/29-tunnel-niche.jpg) The road tunnel under the Bosphorus | ![Tunnel entrance below Sultanahmet](docs/images/27-tunnel-portal-night.jpg) Tunnel entrance below Sultanahmet |
 | ![The second bridge at dusk](docs/images/21-second-bridge.jpg) The second bridge at dusk | ![The quay of Göksu](docs/images/22-goksu-quay.jpg) The quay of Göksu |
 | ![Crossing to Asia](docs/images/23-second-bridge-day.jpg) Crossing to Asia | ![A street cat of Ortaköy](docs/images/25-street-cat.jpg) A street cat of Ortaköy |
 | ![Levent](docs/images/17-levent.jpg) Levent | ![Maslak from the viaduct](docs/images/18-viaduct.jpg) Maslak from the viaduct |
@@ -45,10 +46,10 @@ Requirements: a desktop computer with keyboard and mouse, a browser with WebGL2 
 
 ## Gameplay features
 
-- Fifteen story missions about the search for a missing friend, Selim, and what follows.
+- Sixteen story missions about the search for a missing friend, Selim, and what follows.
 - On foot: walk, run, jump, talk, pick things up.
 - Cars you can enter, drive, damage and recover.
-- Three road bridges, two of them over the Bosphorus, and two ferry lines across the water.
+- Three road bridges, two of them over the Bosphorus, a road tunnel below it, and two ferry lines across the water.
 - A business district with sixteen towers of their own design and an elevated road you can drive on.
 - The nostalgic red tram of İstiklal Avenue: get in at an open door, walk about inside, get off at the next stop.
 - Traffic with signals, pedestrians who look at shop windows, trams, ships, gulls, pigeons, and street cats that come to you when you stand still.
@@ -178,7 +179,7 @@ docs/          documentation
 ## Testing
 
 ```bash
-npm test                  # 191 unit tests
+npm test                  # 209 unit tests
 npm run assets:validate   # checks shipped models and textures
 npm run check:dist        # after a build: no development tools or unwanted files in dist/
 npm run test:e2e          # browser tests: installed Chrome, real GPU, Windows
@@ -186,7 +187,7 @@ npx playwright install chromium   # once, before the first smoke test: downloads
 npm run test:smoke        # after a build: starts the release build with software WebGL
 ```
 
-Last local run (2026-12-28): 56 of 56 browser tests and 191 of 191 unit tests passed.
+Last local run (2026-12-29): 62 of 62 browser tests and 210 of 210 unit tests passed.
 
 More: [docs/TESTING.md](docs/TESTING.md).
 

@@ -10,13 +10,13 @@ export const test = base.extend<{ game: Page }>({
   },
 });
 export async function open(page: Page): Promise<void> { await page.addInitScript({ path: 'tests/e2e/pilot.js' }); await page.goto('./'); await page.waitForFunction(() => window.dbg, null, { timeout: 90_000 }); const fps = Number(process.env.E2E_FPS); if (fps) await page.evaluate((f) => window.pilot.cap(f), fps); }
-/** Straight into free roam; pointer lock is not available in headless runs. */
-export const roam = (page: Page): Promise<void> => page.evaluate(() => { const d = window.dbg; d.game.input.lock = () => undefined; d.play(); return d.director.apply(null); });
-export async function mission(page: Page, id: string, done: string[], at?: [number, number, number]): Promise<void> { await page.evaluate(async ([id, done, at]) => { const d = window.dbg; d.game.input.lock = () => undefined; d.play(); await d.director.apply(null); d.director.run.completed = done; if (at) await d.game.placePlayer(...at); await d.director.begin(id); }, [id, done, at] as const); }
+/** Straight into free roam; pointer lock is not available in headless runs. The drives and missions are about something else: nobody is arrested for a bump that a patrol happens to see (play.spec.ts has the arrest). */
+export const roam = (page: Page): Promise<void> => page.evaluate(() => { const d = window.dbg; d.game.input.lock = () => undefined; d.game.police.onArrest = () => undefined; d.play(); return d.director.apply(null); });
+export async function mission(page: Page, id: string, done: string[], at?: [number, number, number]): Promise<void> { await page.evaluate(async ([id, done, at]) => { const d = window.dbg; d.game.input.lock = () => undefined; d.game.police.onArrest = () => undefined; d.play(); await d.director.apply(null); d.director.run.completed = done; if (at) await d.game.placePlayer(...at); await d.director.begin(id); }, [id, done, at] as const); }
 export const state = (page: Page): Promise<any> => page.evaluate(() => window.pilot.state());
 
 export type Leg = readonly [name: string, x: number, z: number];
-export interface Ride { left: number; jam?: number[]; err?: string; waits: number; kmh: number; jump: number; air: number; under: number; health: number; rec: number }
+export interface Ride { left: number; jam?: (number | string)[]; err?: string; waits: number; kmh: number; jump: number; air: number; under: number; health: number; rec: number }
 /** Drives a list of legs with one car; `jump` is the largest change of height in one step of 1/60 s, `air` counts steps without a wheel on the ground, `under` steps below a road deck the car should be on (its ends lie on the road before it). */
 export const drive = (page: Page, from: readonly [number, number, number], legs: readonly Leg[], o: { speed: number; fast?: boolean; quiet?: boolean }): Promise<Record<string, Ride>> => page.evaluate(async ({ from, legs, o }) => {
   const g = window.dbg.game, P = window.pilot, net = g.world.net, out: Record<string, Ride> = {}; if (o.quiet) g.traffic.max = 0;
