@@ -137,10 +137,9 @@ export class UI {
   private key(k: string): void { const e = this.e.pKey!, pic = this.touch; if (this.cache.get('pKey') === k && !!e.firstElementChild === pic) return; this.cache.set('pKey', k); e.replaceChildren(pic ? icon(k === 'E' ? 'talk' : 'enter') : k); }
   /** Where the marker of the objective may stand: [x0, x1, y0, y1]. With fingers in charge it keeps off minimap, card and buttons. */
   get pinArea(): readonly [number, number, number, number] {
-    const w = innerWidth, h = innerHeight; if (!this.touch) return [60, w - 60, 90, h - 60]; const side = this.device.kind === 'phone' ? 0 : 1, r = this.radarBox;
-    if (r.at !== w * 1e4 + h) { r.at = w * 1e4 + h; r.right = this.radar.parentElement!.offsetLeft + this.radar.parentElement!.offsetWidth; } return [r.right + 46, w - 72, side ? 185 : 135, h - (side ? 250 : Math.min(190, h * 0.53))];
+    const w = innerWidth, h = innerHeight; if (!this.touch) return [60, w - 60, 90, h - 60]; const phone = this.device.kind === 'phone', r = this.radar.parentElement!; // read every time: the notch may move it after the screen has turned
+    return [r.offsetLeft + r.offsetWidth + 46, w - 72, phone ? 135 : 185, h - (phone ? Math.min(190, h * 0.53) : 250)];
   }
-  private readonly radarBox = { at: 0, right: 0 };
   pin(x: number, y: number, label: string | null, start: boolean): void { if (this.bannerT) label = null; const p = this.e.pin!; p.hidden = label === null; if (label === null) return; this.set('pin', label); p.classList.toggle('start', start); p.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
   toast(s: string, kind: 'info' | 'good' | 'bad' = 'info'): void { const p = h('p', { class: kind }, s), b = this.e.toasts!; b.append(p); while (b.childElementCount > 4) b.firstElementChild!.remove(); setTimeout(() => p.remove(), 3200 + s.length * 45); }
   banner(t: string, sub: string, kind: 'start' | 'done' | 'fail'): void { this.set('bTitle', t); this.set('bSub', sub); const b = this.e.banner!; b.className = `banner on ${kind}`; this.bannerT = performance.now() + 5200; }
