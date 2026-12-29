@@ -1,6 +1,6 @@
 # Controls
 
-Keyboard and mouse only. Click the game view to capture the mouse; Esc releases it and pauses.
+Keyboard and mouse, or fingers on a phone or tablet (see [Touch](#touch)). With a mouse: click the game view to capture it; Esc releases it and pauses.
 
 ## On foot
 
@@ -57,6 +57,19 @@ Keyboard and mouse only. Click the game view to capture the mouse; Esc releases 
 | F8 or Esc | Leave |
 
 F4 (collision view) exists only in development and test builds.
+
+## Touch
+
+The game shows its touch buttons when the main pointer of the device is a finger, or as soon as the screen of a laptop is touched; the next key or mouse click brings the keyboard controls back. *Ayarlar → Kontrol türü* fixes one of them. Hold a phone sideways.
+
+| Where | On foot | In a car |
+|---|---|---|
+| Left thumb | Stick, wherever the thumb lands: half way walks, the rim runs | Steering: arrows, wheel or stick (choice in the settings), all by degrees |
+| Right side | Swipe to look, two fingers for the camera distance; run, jump, camera | Gas and brake/reverse (the higher the finger, the more), handbrake, horn, lights, camera, put back on the road, get out |
+| Appears when useful | Talk or interact, get in, board, get off | |
+| Top right | Map, pause | Map, pause |
+
+Dialogue: tap anywhere. Map: drag, pinch, tap for a waypoint. Photo mode: in the pause menu. The settings offer camera sensitivity, size and visibility of the buttons, a left-handed layout, and *Düğmelerin yerini değiştir* to drag the groups of buttons to another place.
 
 ## Menu words
 

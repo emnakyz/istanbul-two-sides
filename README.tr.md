@@ -16,7 +16,9 @@
 
 **https://emnakyz.github.io/istanbul-two-sides/**
 
-Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım hızlandırma destekli bir tarayıcı (Chrome ile geliştirildi ve denendi), ilk açılışta yaklaşık 70 MB indirme. Mobil cihazlar desteklenmez.
+Gereksinimler: WebGL2 ve donanım hızlandırma destekli bir tarayıcı (masaüstünde Chrome ile geliştirildi ve denendi), ilk açılışta yaklaşık 70 MB indirme. Bilgisayarda klavye ve fareyle oynanır.
+
+**Telefon ve tablet (yeni, deneysel):** dokunmatik kontroller, kendi düzeni ve grafik profilleri var. Şimdiye kadar yalnız öykünmede denendi, gerçek cihazda denenmedi; güncel bir telefon ve Wi-Fi önerilir. Ayrıntılar: [docs/MOBILE_SUPPORT.md](docs/MOBILE_SUPPORT.md).
 
 [Sürümler](https://github.com/emnakyz/istanbul-two-sides/releases)
 
@@ -30,6 +32,7 @@ Gereksinimler: klavye ve fareli bir masaüstü bilgisayar, WebGL2 ve donanım h�
 
 | | |
 |---|---|
+| ![Telefonda sürüş](docs/images/30-phone-driving.jpg) Telefonda sürüş | ![Telefonda yürüyüş](docs/images/31-phone-on-foot.jpg) Telefonda yürüyüş |
 | ![Boğaz’ın altındaki karayolu tüneli](docs/images/29-tunnel-niche.jpg) Boğaz’ın altındaki karayolu tüneli | ![Sultanahmet’in altındaki tünel girişi](docs/images/27-tunnel-portal-night.jpg) Sultanahmet’in altındaki tünel girişi |
 | ![Gün batımında ikinci köprü](docs/images/21-second-bridge.jpg) Gün batımında ikinci köprü | ![Göksu Rıhtımı](docs/images/22-goksu-quay.jpg) Göksu Rıhtımı |
 | ![Anadolu’ya geçiş](docs/images/23-second-bridge-day.jpg) Anadolu’ya geçiş | ![Ortaköy’de bir sokak kedisi](docs/images/25-street-cat.jpg) Ortaköy’de bir sokak kedisi |
@@ -187,7 +190,7 @@ npx playwright install chromium   # ilk smoke testinden önce bir kez: test tara
 npm run test:smoke        # derlemeden sonra: yayın derlemesini yazılım WebGL ile açar
 ```
 
-Son yerel koşu (29.12.2026): 62 tarayıcı testinin 62’si ve 210 birim testinin 210’u geçti.
+Son yerel koşu (29.12.2026): 69 tarayıcı testinin 69’u ve 229 birim testinin 229’u geçti.
 
 Ayrıntılar: [docs/TESTING.md](docs/TESTING.md).
 
@@ -198,7 +201,7 @@ Ayrıntılar: [docs/TESTING.md](docs/TESTING.md).
 ## Bilinen sınırlamalar
 
 - Oyun içi metinler ve diyaloglar yalnızca Türkçedir.
-- Masaüstü klavye ve fare gerekir. Mobil, dokunmatik ve oyun kolu desteği yoktur.
+- Telefon ve tablet desteği deneyseldir: öykünmede denendi, gerçek cihazda denenmedi. Oyun kolu desteği yoktur.
 - WebGL2 gerekir. İlk açılışta yaklaşık 70 MB indirilir.
 - Masaüstü Chrome ile denendi. Diğer tarayıcılar doğrulanmadı.
 - Şehir sıkıştırılmış ve kurgusaldır.

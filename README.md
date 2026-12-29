@@ -16,7 +16,9 @@ English | [Türkçe](README.tr.md)
 
 **https://emnakyz.github.io/istanbul-two-sides/**
 
-Requirements: a desktop computer with keyboard and mouse, a browser with WebGL2 and hardware acceleration (developed and tested with Chrome), and a first download of about 70 MB. Mobile devices are not supported.
+Requirements: a browser with WebGL2 and hardware acceleration (developed and tested with Chrome on a desktop) and a first download of about 70 MB. On a computer it is played with keyboard and mouse.
+
+**Phones and tablets (new, experimental):** touch controls, own layout and graphics profiles. So far this was tested in emulation only, not on real devices; a current phone and Wi-Fi are recommended. Details: [docs/MOBILE_SUPPORT.md](docs/MOBILE_SUPPORT.md).
 
 [Releases](https://github.com/emnakyz/istanbul-two-sides/releases)
 
@@ -30,6 +32,7 @@ Requirements: a desktop computer with keyboard and mouse, a browser with WebGL2 
 
 | | |
 |---|---|
+| ![Driving on a phone](docs/images/30-phone-driving.jpg) Driving on a phone | ![On foot on a phone](docs/images/31-phone-on-foot.jpg) On foot on a phone |
 | ![The road tunnel under the Bosphorus](docs/images/29-tunnel-niche.jpg) The road tunnel under the Bosphorus | ![Tunnel entrance below Sultanahmet](docs/images/27-tunnel-portal-night.jpg) Tunnel entrance below Sultanahmet |
 | ![The second bridge at dusk](docs/images/21-second-bridge.jpg) The second bridge at dusk | ![The quay of Göksu](docs/images/22-goksu-quay.jpg) The quay of Göksu |
 | ![Crossing to Asia](docs/images/23-second-bridge-day.jpg) Crossing to Asia | ![A street cat of Ortaköy](docs/images/25-street-cat.jpg) A street cat of Ortaköy |
@@ -187,7 +190,7 @@ npx playwright install chromium   # once, before the first smoke test: downloads
 npm run test:smoke        # after a build: starts the release build with software WebGL
 ```
 
-Last local run (2026-12-29): 62 of 62 browser tests and 210 of 210 unit tests passed.
+Last local run (2026-12-29): 69 of 69 browser tests and 229 of 229 unit tests passed.
 
 More: [docs/TESTING.md](docs/TESTING.md).
 
@@ -198,7 +201,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md). Feedback is welcome in [Issues](https://
 ## Known limitations
 
 - In-game text and dialogue are in Turkish only.
-- Desktop keyboard and mouse are required. No mobile, touch or gamepad support.
+- Phones and tablets are supported experimentally: tested in emulation, not on real devices. No gamepad support.
 - WebGL2 is required. The first load downloads about 70 MB.
 - Tested with desktop Chrome. Other browsers are not verified.
 - The city is compressed and fictionalised.

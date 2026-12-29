@@ -42,6 +42,13 @@ test('a new game starts on safe ground and the real mouse turns the camera', asy
   expect(b.yaw).toBeLessThan(a.yaw - 0.2); expect(b.pitch).toBeLessThan(a.pitch - 0.05);
 });
 
+test('the sound sleeps while the page is hidden and comes back with a click or a key', async ({ game: page }) => {
+  await page.evaluate(async () => { window.dbg.game.input.lock = () => undefined; }); await page.getByRole('button', { name: 'Yeni Oyun' }).click(); const is = (s: string) => page.waitForFunction((s) => window.dbg.sound.ctx?.state === s, s, { timeout: 15_000 }); await is('running'); await page.waitForTimeout(1500);
+  const hide = () => page.evaluate(async () => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); Reflect.deleteProperty(document, 'hidden'); });
+  await hide(); await is('suspended'); await expect(page.getByRole('heading', { name: 'Duraklatıldı' })).toBeVisible(); await page.getByRole('button', { name: 'Devam Et' }).click(); await is('running');
+  await hide(); await is('suspended'); await page.keyboard.press('Escape'); await is('running'); expect(await page.evaluate(() => [window.dbg.game.state, window.dbg.pads.mode, document.documentElement.className])).toEqual(['playing', 'none', '']);
+});
+
 test('photo mode: the city stands still, the camera flies, a picture is saved; F10 hides the interface', async ({ game: page }) => {
   await roam(page); const hour = await page.evaluate(() => window.dbg.game.hour); await page.keyboard.press('F8'); expect(await page.evaluate(() => window.dbg.game.state)).toBe('photo'); await expect(page.locator('.photo')).toContainText('F8: çık'); await expect(page.locator('.hud')).toBeHidden();
   const at = (): Promise<{ cam: number[]; me: number[] }> => page.evaluate(async () => { const g = window.dbg.game; return { cam: g.view.camera.position.toArray(), me: g.player.pos.toArray() }; }), a = await at();

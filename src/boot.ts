@@ -1,4 +1,6 @@
 /** Checks what the game needs before anything large is downloaded, then starts it. */
+import { device, kindOf } from './core/device';
+
 const root = document.getElementById('ui')!;
 
 function notice(lines: string[], action?: [string, () => void]): void {
@@ -13,8 +15,12 @@ const start = (): void => {
   import('./main').catch((e: unknown) => { console.error(e); notice(['Oyun yüklenemedi. / The game could not be loaded.', String(e)], ['Yeniden dene / Retry', () => location.reload()]); });
 };
 
-if (!document.createElement('canvas').getContext('webgl2'))
-  notice(['Bu oyun WebGL2 gerektirir. Güncel bir masaüstü Chrome veya Edge kullanın ve donanım hızlandırmayı açın.', 'This game needs WebGL2. Use a current desktop Chrome or Edge with hardware acceleration turned on.']);
-else if (!matchMedia('(any-pointer: fine)').matches)
-  notice(['Bu oyun klavye ve fare gerektirir; mobil cihazlar desteklenmiyor.', 'This game needs a keyboard and mouse. Mobile devices are not supported. Please open it on a desktop computer (about 100 MB of data).'], ['Yine de yükle / Load anyway', start]);
+const caps = device(), line = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection;
+if (kindOf(caps) !== 'desktop') document.documentElement.classList.add('touch');
+if (!caps.gl)
+  notice(['Bu oyun WebGL2 gerektirir. Güncel bir Chrome, Edge ya da Safari kullanın ve donanım hızlandırmayı açın.', 'This game needs WebGL2. Use a current Chrome, Edge or Safari with hardware acceleration turned on.']);
+else if (!caps.gl.hdr)
+  notice(['Bu cihazın ekran kartı oyunun ışık hesabını desteklemiyor; görüntü bozuk olabilir.', 'The graphics chip of this device lacks a feature the lighting needs; the picture may be wrong.'], ['Yine de yükle / Load anyway', start]);
+else if (line?.saveData || line?.type === 'cellular')
+  notice(['Oyun ilk açılışta yaklaşık 70 MB indirir. Mobil veri yerine Wi-Fi önerilir.', 'The first start downloads about 70 MB. Wi-Fi is recommended.'], ['Başla / Start', start]);
 else start();

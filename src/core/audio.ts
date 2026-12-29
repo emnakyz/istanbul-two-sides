@@ -8,7 +8,7 @@ export class Sound {
   private ctx: AudioContext | null = null; private master!: GainNode; private eng: { o: OscillatorNode; p: OscillatorNode; f: BiquadFilterNode; g: GainNode } | null = null; private skid!: GainNode; private sea!: GainNode; private air!: GainNode; private rain!: GainNode; /** Hollow rumble and fans of a tunnel, and its echo of everything else: plugged in only while there is one. */ private rumble!: GainNode; private fans!: GainNode; private echo: { c: ConvolverNode; g: GainNode } | null = null; private echoing = false; private horn!: GainNode; private noise!: AudioBuffer; private rpm = 0.2; private vol = 0.7; private step = 0;
   /** Browsers only allow audio after a user gesture. */
   unlock(): void {
-    if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') void this.ctx.resume(); return; }
     Sound.current = this; const c = (this.ctx = new AudioContext()), n = (this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)), d = n.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = b * 0.6 + (Math.random() * 2 - 1) * 0.4; d[i] = b; }
     this.master = c.createGain(); this.master.gain.value = this.vol; this.master.connect(c.destination);
     const loop = (type: BiquadFilterType, freq: number, q: number): GainNode => { const s = c.createBufferSource(); s.buffer = n; s.loop = true; const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(this.master); s.start(0, Math.random()); return g; };
@@ -25,6 +25,8 @@ export class Sound {
     const c = this.ctx!; if (k > 0.01 && !this.echoing) { this.echo ??= this.hall(c); this.master.connect(this.echo.c); this.echoing = true; }
     if (!this.echo) return; this.echo.g.gain.setTargetAtTime(k * 0.55, c.currentTime, 0.12); if (k <= 0.01 && this.echoing && this.echo.g.gain.value < 0.004) { this.master.disconnect(this.echo.c); this.echoing = false; }
   }
+  /** In the background no frame comes that could turn the engine and the sea down. */
+  sleep(): void { if (this.ctx?.state === 'running') void this.ctx.suspend(); }
   volume(v: number): void { this.vol = v; if (this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   private burst(freq: number, q: number, gain: number, len: number): void { const c = this.ctx; if (!c || gain < 0.005) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len); s.connect(f).connect(g).connect(this.master); s.start(t, Math.random() * 1.5, len); }
   impact(dv: number): void { const k = clamp(dv / 14, 0.1, 1); this.burst(190, 0.7, k * 1.6, 0.35); this.burst(1700, 0.8, k * 0.5, 0.2); }

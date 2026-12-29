@@ -89,9 +89,18 @@ export class Vehicle {
   /** Puts the car upright on the nearest carriageway (manual R, overturned, or in the sea). */
   recover(toRoad = false): void {
     this.recoveries++; let x = this.safe.p.x, y: number | undefined = this.safe.p.y, z = this.safe.p.z, yaw = this.safe.yaw;
-    if (toRoad || !Number.isFinite(x)) { const n = this.net.nearest(this.pos.x, this.pos.z, this.pos.y, true), p = along(n.edge, clamp(n.s, n.edge.trimA + 4, n.edge.len - n.edge.trimB - 4)), dir = Math.sin(this.yaw) * p.tx + Math.cos(this.yaw) * p.tz >= 0 ? 1 : -1, o = offsetPose(p, dir * (n.edge.road.median / 2 + n.edge.road.laneW / 2)); [x, z] = o; y = roadY(n.edge, n.s, x, z); yaw = Math.atan2(p.tx * dir, p.tz * dir); }
+    if (toRoad || !Number.isFinite(x) || !this.fits(x, y, z, yaw)) {
+      // Never into another car: both would be stuck for good. The nearest free place in the own lane, then in the oncoming one
+      const n = this.net.nearest(this.pos.x, this.pos.z, this.pos.y, true), { edge: e } = n, q = along(e, n.s), own = Math.sin(this.yaw) * q.tx + Math.cos(this.yaw) * q.tz >= 0 ? 1 : -1; let found = false;
+      for (const [k, dir] of [...Array.from({ length: 21 }, (_, i) => [i, own]), ...Array.from({ length: 21 }, (_, i) => [i, -own]), [0, own]] as [number, 1 | -1][]) {
+        const s = clamp(n.s + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5 * dir, e.trimA + 4, e.len - e.trimB - 4), p = along(e, s), o = offsetPose(p, dir * (e.road.median / 2 + e.road.laneW / 2)); [x, z] = o; y = roadY(e, s, x, z); yaw = Math.atan2(p.tx * dir, p.tz * dir); if ((found = this.fits(x, y, z, yaw))) break;
+      }
+      if (!found) console.info('No free place on the road for the car');
+    }
     this.set(x, z, yaw, y);
   }
+  /** Nothing solid and no other car where this one would stand. */
+  private fits(x: number, y: number, z: number, yaw: number): boolean { const r = this.info.width / 2, d = this.info.length / 2 + 0.3 - r; return [-1, 0, 1].every((k) => this.physics.capsuleFree(x + Math.sin(yaw) * d * k, y, z + Math.cos(yaw) * d * k, r, 0.2, this.body)); }
   set(x: number, z: number, yaw: number, y = heightAt(x, z)): void {
     this.pos.set(x, y + 0.12, z); this.quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw); this.pPos.copy(this.pos); this.pQuat.copy(this.quat); this.body.setTranslation(this.pos, true); this.body.setRotation(this.quat, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.lin.set(0, 0, 0); this.speed = 0; this.flipped = 0; this.steer = 0;
   }

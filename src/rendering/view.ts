@@ -83,7 +83,7 @@ export class View {
     this.g = g;
     this.renderer.shadowMap.enabled = g.shadows > 0;
     // Always three cascades: changing the count would recompile every material in the city
-    const size = [1024, 1280, 2048, 3072][g.shadows]!, far = [110, 120, 240, 320][g.shadows]!;
+    const size = [1024, 1280, 2048, 3072, 1024][g.shadows]!, far = [110, 120, 240, 320, 70][g.shadows]!;
     if (!this.csm) {
       this.csm = new CSM({ camera: this.camera, parent: this.scene, cascades: 3, maxFar: far, mode: 'custom', shadowMapSize: size, lightDirection: new THREE.Vector3(0, -1, 0), lightIntensity: 1, lightNear: 1, lightFar: 900, lightMargin: 260,
         customSplitsCallback: (_n: number, _near: number, f: number, out: number[]) => { out.push(...(f > 150 ? [16 / f, 66 / f, 1] : [12 / f, 40 / f, 1])); } });

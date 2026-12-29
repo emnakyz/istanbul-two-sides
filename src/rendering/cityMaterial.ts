@@ -23,7 +23,7 @@ const floodMap = (): THREE.DataTexture => {
       if (Math.abs(x * c - z * s) < l.foot[0] / 2 + 3 + m && Math.abs(x * s + z * c) < l.foot[1] / 2 + 3 + m) d[j * FW + i] = n + 1; } });
   const t = new THREE.DataTexture(d, FW, FH, THREE.RedFormat); t.unpackAlignment = 1; t.needsUpdate = true; return t;
 };
-const FLOOD = { uFloodA: { value: LIT.map((l) => new THREE.Vector4(l.x, l.z, Math.cos(l.yaw), Math.sin(l.yaw))) }, uFloodB: { value: LIT.map((l) => new THREE.Vector4(l.foot[0] / 2 + 3, l.foot[1] / 2 + 3, l.kind === 'maiden' ? 2 : heightAt(l.x, l.z), l.height)) }, uFloodMap: { value: floodMap() } };
+const FLOOD_A = LIT.map((l) => new THREE.Vector4(l.x, l.z, Math.cos(l.yaw), Math.sin(l.yaw))), FLOOD_B = LIT.map((l) => new THREE.Vector4(l.foot[0] / 2 + 3, l.foot[1] / 2 + 3, l.kind === 'maiden' ? 2 : heightAt(l.x, l.z), l.height)), FLOOD = { uFloodMap: { value: floodMap() } };
 
 /**
  * Shop window: the three pictures of a room (world/interiors.ts) at their depths. The pictures are seen from ROOM.from metres before the glass, so a point q of the
@@ -91,6 +91,11 @@ const table = (): { a: THREE.Vector4[]; b: THREE.Vector4[]; c: THREE.Vector4[]; 
   }
   return t;
 };
+/** Rows of numbers the vertex shader looks up: three per surface, two per floodlit monument. A texture, because 41 % of Android devices offer only 256 uniform vectors (docs/MOBILE_SUPPORT.md) and these tables alone are more. */
+const tableMap = (rows: readonly (readonly THREE.Vector4[])[]): THREE.DataTexture => {
+  const w = Math.max(...rows.map((r) => r.length)), d = new Float32Array(w * rows.length * 4); rows.forEach((r, j) => r.forEach((v, i) => v.toArray(d, (j * w + i) * 4)));
+  const t = new THREE.DataTexture(d, w, rows.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
+};
 const U = { uColors: { value: null as THREE.Texture | null }, uNormals: { value: null as THREE.Texture | null }, uAtlas: { value: null as THREE.Texture | null }, uRooms: { value: null as THREE.Texture | null } };
 
 /** The two texture arrays for other materials; filled once the images are there. */
@@ -119,17 +124,17 @@ export async function loadCityTextures(renderer: THREE.WebGLRenderer, atlas: HTM
 }
 
 export function cityMaterial(o: { decal?: boolean } = {}): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }), t = table(); m.name = 'city';
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }), t = table(), rows = tableMap([t.a, t.b, t.c, FLOOD_A, FLOOD_B]); m.name = 'city';
   if (o.decal) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; }
   patch(m, 'city', (s) => {
-    Object.assign(s.uniforms, U, FLOOD, { uLA: { value: t.a }, uLB: { value: t.b }, uLC: { value: t.c }, uNoise: G.uNoise, uWet: G.uWet, uNight: G.uNight, uRain: G.uRain, uTime: G.uTime, uSky: G.uSky, uHaze: G.uHaze });
+    Object.assign(s.uniforms, U, FLOOD, { uTable: { value: rows }, uNoise: G.uNoise, uWet: G.uWet, uNight: G.uNight, uRain: G.uRain, uTime: G.uTime, uSky: G.uSky, uHaze: G.uHaze });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute float aLayer; attribute float aGlow;
-      uniform vec4 uLA[${N}]; uniform vec4 uLB[${N}]; uniform vec4 uLC[${N}];
-      flat varying vec4 vLA; flat varying vec4 vLB; flat varying vec4 vLC; varying vec2 vCUv; varying vec3 vWPos; varying float vGlow; varying float vFlood; uniform vec4 uFloodA[${LIT.length}]; uniform vec4 uFloodB[${LIT.length}]; uniform sampler2D uFloodMap;`)
+      uniform highp sampler2D uTable;
+      flat varying vec4 vLA; flat varying vec4 vLB; flat varying vec4 vLC; varying vec2 vCUv; varying vec3 vWPos; varying float vGlow; varying float vFlood; uniform sampler2D uFloodMap;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      { int l = int(aLayer + 0.5); vLA = uLA[l]; vLB = uLB[l]; vLC = uLC[l]; vCUv = uv * vLA.x; vWPos = position; vGlow = aGlow * 2.0; ${BRIDGE_LIGHTS}
-        vFlood = 0.0; int fv = int(vLA.z + 0.5); if ((fv & ${FLAG.ground | FLAG.atlas}) == 0) { int i = int(texelFetch(uFloodMap, clamp(ivec2(floor((position.xz - vec2(${FX}.0, ${FZ}.0)) / ${FC}.0)), ivec2(0), ivec2(${FW - 1}, ${FH - 1})), 0).r * 255.0 + 0.5) - 1; if (i >= 0) { vec4 a = uFloodA[i], b = uFloodB[i]; vec2 e = position.xz - a.xy, k = vec2(e.x * a.z - e.y * a.w, e.x * a.w + e.y * a.z); float h = position.y - b.z;
+      { int l = int(aLayer + 0.5); vLA = texelFetch(uTable, ivec2(l, 0), 0); vLB = texelFetch(uTable, ivec2(l, 1), 0); vLC = texelFetch(uTable, ivec2(l, 2), 0); vCUv = uv * vLA.x; vWPos = position; vGlow = aGlow * 2.0; ${BRIDGE_LIGHTS}
+        vFlood = 0.0; int fv = int(vLA.z + 0.5); if ((fv & ${FLAG.ground | FLAG.atlas}) == 0) { int i = int(texelFetch(uFloodMap, clamp(ivec2(floor((position.xz - vec2(${FX}.0, ${FZ}.0)) / ${FC}.0)), ivec2(0), ivec2(${FW - 1}, ${FH - 1})), 0).r * 255.0 + 0.5) - 1; if (i >= 0) { vec4 a = texelFetch(uTable, ivec2(i, 3), 0), b = texelFetch(uTable, ivec2(i, 4), 0); vec2 e = position.xz - a.xy, k = vec2(e.x * a.z - e.y * a.w, e.x * a.w + e.y * a.z); float h = position.y - b.z;
           if (abs(k.x) < b.x && abs(k.y) < b.y && h < b.w * 1.3) vFlood = (0.25 + 0.75 * exp(-max(h, 0.0) / (b.w * 0.55))) * (1.0 - 0.85 * max(normal.y, 0.0)); } } }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray;
